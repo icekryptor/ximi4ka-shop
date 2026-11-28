@@ -24,6 +24,8 @@
     "import:seo-category-texts": "tsx src/seeds/import-seo-category-texts.ts",
     "import:seo-article-refresh": "tsx src/seeds/import-seo-article-refresh.ts",
     "apply:oge-card": "tsx src/seeds/apply-oge-card.ts",
+    "apply:reagent-renders": "tsx src/seeds/apply-reagent-renders.ts",
+    "apply:reagent-concentrations": "tsx src/seeds/apply-reagent-concentrations.ts",
     "apply:himichka-30-composition": "tsx src/seeds/apply-himichka-30-composition.ts",
     "apply:electro-card": "tsx src/seeds/apply-electro-card.ts",
     "apply:mini-himichka-card": "tsx src/seeds/apply-mini-himichka-card.ts",
