@@ -12,7 +12,15 @@ import { Product } from '../../entities/Product.js'
 import { ProductCategory } from '../../entities/ProductCategory.js'
 import { ProductImage } from '../../entities/ProductImage.js'
 import { characteristicsBlock, escapeHtml, h2, p } from './card-html.js'
+import { ELECTRO_REAGENTS_COUNT } from './electro-card.js'
+import { HIMICHKA_30_REAGENTS_COUNT } from './himichka-30-card.js'
+import { OGE_REAGENTS_COUNT } from './oge-card.js'
 import { SHIPPING_OVERRIDES } from './tilda-shipping.js'
+
+// Числа реактивов — из составов наборов, чтобы текст не разошёлся с карточками.
+const H = HIMICHKA_30_REAGENTS_COUNT
+const E = ELECTRO_REAGENTS_COUNT
+const O = OGE_REAGENTS_COUNT
 
 export const HEO_SLUG = 'himichka-elektro-oge'
 export const HEO_SKU = '7VGOGE26'
@@ -36,17 +44,17 @@ export const HEO_SHORT_DESCRIPTION =
 const KIT_LINES: ReadonlyArray<[name: string, what: string]> = [
   [
     'Химичка 3.0 «161 в 1»',
-    '17 реактивов и фенолфталеин, 6 пробирок, штатив, портативный разогреватель, таблица ' +
+    `${H} реактивов и фенолфталеин, 6 пробирок, штатив, портативный разогреватель, таблица ` +
       'Менделеева и растворимости, методичка',
   ],
   [
     'Электрохимичка',
-    '13 реактивов, блок питания, графитовые стержни, провода с крокодилами, светодиод, ' +
+    `${E} реактивов, блок питания, графитовые стержни, провода с крокодилами, светодиод, ` +
       'чашки Петри, защитные очки, Электрометодичка',
   ],
   [
     'Химичка ОГЭ',
-    '29 реактивов и 2 индикатора, 5 пробирок, штатив, методичка на 110+ реакций, месяц ' +
+    `${O} реактивов и 2 индикатора, 5 пробирок, штатив, методичка на 110+ реакций, месяц ` +
       'доступа к модулю ОГЭ на учебной платформе',
   ],
 ]
@@ -76,15 +84,14 @@ export function buildHeoLongDescription(): Block[] {
     ),
     h2('Химичка 3.0 «161 в 1»: основа практической химии'),
     p(
-      'Самый широкий из наборов: 17 реактивов и индикатор фенолфталеин — кислота, щёлочь, ' +
-        'растворы и сухие реактивы. В коробке шесть пробирок, штатив, зажим, портативный ' +
-        'разогреватель, пипетки Пастера, таблица Менделеева и таблица растворимости. Методичка ' +
-        'объясняет, какие реактивы смешивать и что должно получиться, поэтому каждый опыт ' +
-        'связан с теорией из школьного курса.',
+      `Больше всего опытов — «161 в 1». В наборе ${H} реактивов и индикатор фенолфталеин: ` +
+        'кислота, щёлочь, растворы и сухие реактивы. В коробке шесть пробирок, штатив, зажим, ' +
+        'портативный разогреватель, пипетки Пастера, таблица Менделеева и таблица ' +
+        'растворимости. Методичка объясняет, какие реактивы смешивать и что должно получиться.',
     ),
     h2('Электрохимичка: электролиз и окислительно-восстановительные реакции'),
     p(
-      'Набор для следующего шага: 13 реактивов, блок питания, графитовые стержни, провода с ' +
+      `Набор для следующего шага: ${E} реактивов, блок питания, графитовые стержни, провода с ` +
         'крокодилами и светодиод. С ним можно провести электролиз растворов и разобрать ' +
         'окислительно-восстановительные реакции на практике. В комплекте чашки Петри, ' +
         'мерный стаканчик, защитные очки и Электрометодичка с описанием опытов.',
@@ -93,15 +100,15 @@ export function buildHeoLongDescription(): Block[] {
     p(
       'В практической части ОГЭ по химии (задание 23) нужно провести реакции с выданными ' +
         'веществами, определить их по признакам и записать уравнения. Набор собран под эту ' +
-        'задачу: 29 реактивов, 2 индикатора, пробирки и штатив, методичка на 110+ реакций и ' +
+        `задачу: ${O} реактивов, 2 индикатора, пробирки и штатив, методичка на 110+ реакций и ` +
         'месяц доступа к модулю ОГЭ на учебной платформе Химички. Он дополняет учебник и ' +
         'занятия с учителем, но не заменяет их.',
     ),
     h2('Кому подойдёт комплект'),
     p(
       'Подросткам с 14 лет и взрослым, которые готовятся к ОГЭ по химии и хотят выйти за ' +
-        'рамки экзаменационных опытов, химическим кружкам и всем, кто выбирает подарок к ' +
-        'Новому году для того, кто увлекается наукой. Наборы не повторяют друг друга: ' +
+        'рамки экзаменационных опытов, химическим кружкам и всем, кто выбирает подарок ' +
+        'человеку, который увлекается наукой. Наборы не повторяют друг друга: ' +
         'Химичка 3.0 даёт базу, Электрохимичка — электролиз и ОВР, Химичка ОГЭ — отработку ' +
         'экзаменационного задания.',
     ),
@@ -118,7 +125,7 @@ export function buildHeoLongDescription(): Block[] {
     heoContentsBlock(),
     characteristicsBlock([
       ['Наборов в комплекте', '3: Химичка 3.0, Электрохимичка, Химичка ОГЭ'],
-      ['Реактивов', '17 + 13 + 29'],
+      ['Реактивов', `${H} + ${E} + ${O}`],
       ['Методички', '3 бумажные, по одной в каждом наборе'],
       ['Доступ к платформе', '1 месяц, модуль ОГЭ'],
       ['Доставка', '3 коробки, по одной на набор'],
@@ -166,6 +173,11 @@ export interface HeoComboReport {
   priceRub: number
   compareAtPriceRub: number | null
   isPublished: boolean
+  // Что уйдёт в СДЭК и на витрину — проверить в dry-run до записи.
+  stockStatus: StockStatus
+  weightG: number | null
+  shipBoxes: string[]
+  images: number | null
 }
 
 // Статус комбо — худший из статусов входящего: нет хоть одного набора — нет и комбо.
@@ -216,8 +228,25 @@ export async function applyHeoCombo(
         priceRub: existing.priceRub,
         compareAtPriceRub: existing.compareAtPriceRub,
         isPublished: existing.isPublished,
+        stockStatus: existing.stockStatus,
+        weightG: existing.weightG,
+        shipBoxes: existing.shipBoxes,
+        images: null,
       }
     }
+
+    const images = kits.flatMap((k) => {
+      const first = [...(k.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)[0]
+      return first ? [{ url: first.url, alt: `${HEO_NAME}: ${k.name}` }] : []
+    })
+    const weights = kits.map((k) => k.weightG)
+    const rule = SHIPPING_OVERRIDES[HEO_SLUG] ?? {}
+    // Без веса хоть одного набора — вес из таблицы коробок: иначе СДЭК посчитал бы 100 г.
+    const weightG = weights.every((w) => w !== null && w > 0)
+      ? weights.reduce<number>((n, w) => n + (w ?? 0), 0)
+      : (rule.weightG ?? null)
+    const stockStatus = comboStockStatus(kits.map((k) => k.stockStatus))
+    const shipBoxes = rule.shipBoxes ?? []
 
     const report: HeoComboReport = {
       slug: HEO_SLUG,
@@ -227,15 +256,12 @@ export async function applyHeoCombo(
       priceRub: HEO_PRICE_RUB,
       compareAtPriceRub,
       isPublished: publish,
+      stockStatus,
+      weightG,
+      shipBoxes,
+      images: images.length,
     }
     if (dryRun) return report
-
-    const images = kits.flatMap((k) => {
-      const first = [...(k.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)[0]
-      return first ? [{ url: first.url, alt: `${HEO_NAME}: ${k.name}` }] : []
-    })
-    const weights = kits.map((k) => k.weightG)
-    const rule = SHIPPING_OVERRIDES[HEO_SLUG] ?? {}
 
     const created = await em.save(
       em.create(Product, {
@@ -248,14 +274,12 @@ export async function applyHeoCombo(
         metaDescription: HEO_META_DESCRIPTION,
         priceRub: HEO_PRICE_RUB,
         compareAtPriceRub,
-        stockStatus: comboStockStatus(kits.map((k) => k.stockStatus)),
+        stockStatus,
         isPublished: publish,
         sortOrder: HEO_SORT_ORDER,
         ogImage: images[0]?.url ?? null,
-        weightG: weights.every((w) => w !== null && w > 0)
-          ? weights.reduce<number>((n, w) => n + (w ?? 0), 0)
-          : (rule.weightG ?? null),
-        shipBoxes: rule.shipBoxes ?? [],
+        weightG,
+        shipBoxes,
         looseUnits: rule.looseUnits ?? 1,
         minBox: rule.minBox ?? null,
       }),

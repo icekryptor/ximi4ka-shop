@@ -112,6 +112,12 @@ describe('applyHeoCombo на настоящем Postgres', () => {
     await seedCatalog()
     const dry = await applyHeoCombo(AppDataSource, { dryRun: true, publish: true })
     expect(dry.action).toBe('created')
+    expect(dry).toMatchObject({
+      weightG: 3600,
+      shipBoxes: ['large', 'elektro', 'large'],
+      stockStatus: 'in_stock',
+      images: 3,
+    })
     expect(await load()).toBeNull()
 
     await applyHeoCombo(AppDataSource)
@@ -128,6 +134,16 @@ describe('applyHeoCombo на настоящем Postgres', () => {
     const p = await load()
     expect(p!.priceRub).toBe(7000)
     expect(p!.images).toHaveLength(3)
+  })
+
+  it('без веса у набора берёт вес из таблицы коробок, а не 100 г по умолчанию', async () => {
+    await seedCatalog()
+    await AppDataSource.getRepository(Product).update(
+      { slug: 'bolshoi-nabor-dlya-oge' },
+      { weightG: null },
+    )
+    await applyHeoCombo(AppDataSource, { publish: true })
+    expect((await load())!.weightG).toBe(3600)
   })
 
   it('падает, если набора нет в каталоге', async () => {

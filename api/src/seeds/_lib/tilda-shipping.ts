@@ -67,8 +67,9 @@ export const SHIPPING_OVERRIDES: Record<string, ShippingRule> = {
   'mini-himichka': { shipBoxes: ['medium'] },
   'himichka-i-elektrohimichka': { shipBoxes: ['large', 'elektro'] },
   'vse-tri-nabora': { shipBoxes: ['large', 'elektro', 'medium'] },
-  // Химичка 3.0 + Электрохимичка + Химичка ОГЭ (29.11.2026); вес — сумма весов наборов в БД.
-  'himichka-elektro-oge': { shipBoxes: ['large', 'elektro', 'large'] },
+  // Химичка 3.0 + Электрохимичка + Химичка ОГЭ (29.11.2026). Вес берётся суммой весов наборов
+  // в БД; 3600 (1300 + 1000 + 1300) — запас, если у какого-то набора веса нет.
+  'himichka-elektro-oge': { shipBoxes: ['large', 'elektro', 'large'], weightG: 3600 },
   // Товара нет в фиде Тильды, вес — сумма весов четырёх наборов
   // (1300 + 1000 + 1000 + 1300), уточнить после первой отгрузки.
   'vse-chetyre-nabora': { shipBoxes: ['large', 'elektro', 'medium', 'large'], weightG: 4600 },
