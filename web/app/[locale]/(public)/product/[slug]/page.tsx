@@ -40,7 +40,6 @@ import { MobileBuyBarMount } from './_components/MobileBuyBarMount'
 import { ProductViewTracker } from './_components/ProductViewTracker'
 import { SplitWidget } from '@/components/payments/SplitWidget'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
-import { BlackFridayChip } from '@/components/marketing/BlackFridayChip'
 import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine'
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { densityForSlug } from '@/lib/catalogApi'
@@ -298,10 +297,7 @@ export default async function ProductPage({ params }: Props) {
           <div className="flex flex-col gap-10 min-w-0">
             <div className="flex flex-col gap-5">
               <div className="flex flex-col items-start gap-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StockChip status={product.stockStatus} />
-                  <BlackFridayChip slug={product.slug} />
-                </div>
+                <StockChip status={product.stockStatus} />
 
                 <h1 className="font-lj-mazzard font-light italic text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)]">
                   <span className="text-[var(--color-lj-brand)]">{firstWord}</span>
@@ -316,13 +312,16 @@ export default async function ProductPage({ params }: Props) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
-                <ProductPriceBlockLJ
-                  priceRub={product.priceRub}
-                  compareAtPriceRub={product.compareAtPriceRub}
-                />
+                {/* Цена и чип сравнения с WB — в одну строку. */}
+                <div className="flex items-center gap-3">
+                  <ProductPriceBlockLJ
+                    priceRub={product.priceRub}
+                    compareAtPriceRub={product.compareAtPriceRub}
+                  />
+                  <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
+                </div>
                 <AddToCartWithQuantity product={product} />
               </div>
-              <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
               {splitOn && <SplitInstallmentLine priceRub={product.priceRub} />}
               {/* Срок обещаем только тому, что можно отправить сейчас. */}
               {product.stockStatus === 'in_stock' && <DeliveryEtaChip caption />}

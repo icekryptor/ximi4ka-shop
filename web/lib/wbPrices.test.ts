@@ -45,27 +45,45 @@ describe('formatAsOf', () => {
   })
 })
 
-describe('WB_PRICES — цены владельца от 14.11.2026', () => {
+describe('WB_PRICES — цены владельца от 30.11.2026', () => {
   it('наборы — как прислал владелец', () => {
-    expect(WB_PRICES['himichka-30'].priceRub).toBe(3617)
-    expect(WB_PRICES['elektrohimichka'].priceRub).toBe(3617)
-    expect(WB_PRICES['mini-himichka'].priceRub).toBe(1858)
-    expect(WB_PRICES['bolshoi-nabor-dlya-oge'].priceRub).toBe(4114)
+    expect(WB_PRICES['himichka-30'].priceRub).toBe(3655)
+    expect(WB_PRICES['elektrohimichka'].priceRub).toBe(3706)
+    expect(WB_PRICES['mini-himichka'].priceRub).toBe(1923)
+    expect(WB_PRICES['bolshoi-nabor-dlya-oge'].priceRub).toBe(4191)
   })
 
   it('комбо — сумма наборов по отдельности', () => {
     expect(WB_PRICES['all-4-kits']).toEqual({
-      priceRub: 3617 + 3617 + 1858 + 4114,
-      asOf: '2026-11-14',
+      priceRub: 3655 + 3706 + 1923 + 4191,
+      asOf: '2026-11-30',
       sumOfParts: true,
     })
-    expect(WB_PRICES['vse-tri-nabora'].priceRub).toBe(3617 + 3617 + 1858)
-    expect(WB_PRICES['himichka-i-elektrohimichka'].priceRub).toBe(3617 + 3617)
+    expect(WB_PRICES['vse-tri-nabora'].priceRub).toBe(3655 + 3706 + 1923)
+    expect(WB_PRICES['himichka-elektro-oge'].priceRub).toBe(3655 + 3706 + 4191)
+    expect(WB_PRICES['himichka-i-elektrohimichka'].priceRub).toBe(3655 + 3706)
   })
 
-  it('видны до конца акции и гаснут после двух недель', () => {
-    expect(wbComparison('himichka-30', 2949, new Date('2026-11-28T23:00:00+03:00'))).not.toBeNull()
-    expect(wbComparison('himichka-30', 2949, new Date('2026-11-29T01:00:00+03:00'))).toBeNull()
+  it('с новыми ценами сайта у всех наборов и комбо есть выгода', () => {
+    const now = new Date('2026-11-30T12:00:00+03:00')
+    const ours: Record<string, number> = {
+      'himichka-30': 3299,
+      elektrohimichka: 3199,
+      'mini-himichka': 1699,
+      'bolshoi-nabor-dlya-oge': 3690,
+      'himichka-i-elektrohimichka': 5990,
+      'vse-tri-nabora': 6990,
+      'himichka-elektro-oge': 8400,
+      'all-4-kits': 9990,
+    }
+    for (const [slug, price] of Object.entries(ours)) {
+      expect(wbComparison(slug, price, now), slug).not.toBeNull()
+    }
+  })
+
+  it('видны две недели после сверки, по 14.12 включительно, потом гаснут', () => {
+    expect(wbComparison('himichka-30', 3299, new Date('2026-12-14T23:00:00+03:00'))).not.toBeNull()
+    expect(wbComparison('himichka-30', 3299, new Date('2026-12-15T01:00:00+03:00'))).toBeNull()
   })
 })
 

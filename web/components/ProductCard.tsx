@@ -9,7 +9,6 @@ import { imageLoadingProps, type ImageLoading } from '@/lib/imageLoading'
 import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine'
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
-import { BlackFridayChip } from '@/components/marketing/BlackFridayChip'
 
 interface Stats {
   reagents: number
@@ -126,7 +125,6 @@ export function ProductCard({
                 className="absolute inset-0 object-cover opacity-0 transition-[opacity,transform] duration-500 group-hover/pcard:opacity-100 group-hover/pcard:scale-[1.04]"
               />
             )}
-            <BlackFridayChip slug={product.slug} className="absolute left-3.5 top-3.5 z-10" />
             {hoverFormula && (
               <div className="absolute bottom-3.5 left-3.5 z-10 font-lj-mono text-[length:var(--text-lj-mono-xs)] tracking-[0.04em] text-[var(--color-lj-ink)] bg-[var(--color-lj-cream)] px-2.5 py-1.5 border border-[var(--color-lj-ink)] opacity-0 translate-y-2 transition-[opacity,transform] duration-500 group-hover/pcard:opacity-100 group-hover/pcard:translate-y-0">
                 {hoverFormula}
@@ -142,17 +140,20 @@ export function ProductCard({
             <Link href={`/product/${product.slug}`}>{renderName()}</Link>
           </h3>
           <div className="flex flex-wrap justify-between items-center gap-4 border-t border-[var(--color-lj-rule)] pt-5">
-            <span className="flex items-baseline gap-1 whitespace-nowrap">
-              <span className="font-lj-mazzard font-light text-4xl leading-none">
-                {formattedPrice}
+            {/* Цена и чип сравнения с WB — в одну строку; кнопка переносится, если не влезает. */}
+            <span className="flex items-center gap-2.5">
+              <span className="flex items-baseline gap-1 whitespace-nowrap">
+                <span className="font-lj-mazzard font-light text-4xl leading-none">
+                  {formattedPrice}
+                </span>
+                <span className="font-lj-mono text-base opacity-70">₽</span>
               </span>
-              <span className="font-lj-mono text-base opacity-70">₽</span>
+              <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
             </span>
             <Link href={`/product/${product.slug}`} className="lj-btn lj-btn-primary px-3 py-2.5">
               Заказать набор →
             </Link>
           </div>
-          <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
           {splitInstallments && <SplitInstallmentLine priceRub={product.priceRub} />}
           {/* Срок обещаем только тому, что можно отправить сейчас. */}
           {product.stockStatus === 'in_stock' && <DeliveryEtaChip />}
