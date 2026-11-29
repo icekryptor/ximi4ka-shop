@@ -20,6 +20,7 @@
 | `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`  | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                                                 |
 | `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`         | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                                                |
 | `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`     | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
+| `apply:after-black-friday`      | `node api/dist/seeds/apply-after-black-friday.js`      | 4 набора, 4 комбо наборов, 2 комбо реактивов     | **цены** без зачёркнутых и **главное фото** наборов и комбо — откат «Чёрной пятницы» 30.11.2026             |
 
 Исходники — `api/src/seeds/apply-*.ts`, данные наборов — `api/src/seeds/_lib/*-card.ts`.
 Что нового в составе набора — правится там, затем мёрж, затем повторный запуск скрипта.
@@ -163,6 +164,55 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -c "UPDATE pro
 ```
 
 Старые файлы `uploads/tilda/*` скрипт не удаляет, так что откат возвращает картинку сразу.
+
+## После «Чёрной пятницы» (`apply:after-black-friday`)
+
+Решение владельца от 30.11.2026. Одна транзакция, данные — `api/src/seeds/_lib/after-black-friday.ts`:
+
+- цены: Химичка 3.0 — 3299, Электрохимичка — 3199, Мини — 1699, ОГЭ — 3690, Химичка + Электро — 5990, все три — 6990,
+  Химичка + Электро + ОГЭ — 8400, все четыре (`all-4-kits`) — 9990, все реактивы по 1 шт (`zapas-reaktivov-1`) — 4400,
+  все реактивы по 2 шт (`zapas-vseh-reaktivov`) — 8400; **зачёркнутая цена обнуляется у всех десяти** (сравнение
+  остаётся только с WB, `web/lib/wbPrices.ts`);
+- главное фото семи наборов и комбо — новые фото коробок из `api/data/kit-covers/<slug>.webp` (в гите, 1200×1200),
+  копируются в том uploads (`/app/api/uploads/kits/<slug>-<хеш>.webp`); у комбо `himichka-elektro-oge` три фото
+  наборов меняются на их новые обложки, `og_image` — вслед за фото. Остальные фото, alt и порядок не трогаются,
+  у реактивов фото не меняется.
+
+Нет хоть одного товара или файла — падает до записи. Повторный запуск ничего не меняет. Скрипт запускается после
+автодеплоя PR (новый файл в `api/dist/seeds/`).
+
+```bash
+cd /opt/ximishop/app
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+
+# 0. Бэкап базы
+docker exec supabase-db pg_dump -U supabase_admin -Fc ximi4ka_shop > /root/backups/ximi4ka_shop.before-after-bf-2026-11-30.dump
+
+# 1. Файлы обложек в контейнер (каталога api/data там нет)
+docker exec -u 0 ximishop-api sh -c "mkdir -p /app/api/data && chown node:node /app/api/data"
+docker cp api/data/kit-covers ximishop-api:/app/api/data/kit-covers
+
+# 2. Dry-run: все десять товаров найдены; from/compareAtFrom и before — прежние значения (вывод сохранить — по нему откат)
+$C exec -T ximishop-api node api/dist/seeds/apply-after-black-friday.js --dry-run 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 3. Запись
+$C exec -T ximishop-api node api/dist/seeds/apply-after-black-friday.js 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 4. Проверка: цены, зачёркнутых нет, обложки на месте
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -At \
+  -c "SELECT p.slug, p.price_rub, p.compare_at_price_rub, i.url
+        FROM products p
+        LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) i ON true
+       WHERE p.slug IN ('himichka-30','elektrohimichka','mini-himichka','bolshoi-nabor-dlya-oge',
+                        'himichka-i-elektrohimichka','vse-tri-nabora','himichka-elektro-oge','all-4-kits',
+                        'zapas-reaktivov-1','zapas-vseh-reaktivov') ORDER BY p.slug;"
+curl -s https://ximi4ka.ru/api/public/products/himichka-30 | grep -o '"priceRub":[0-9]*,"compareAtPriceRub":[a-z0-9]*'
+```
+
+Если запись падает с `EACCES` на `/app/api/uploads/kits` — `docker exec -u 0 ximishop-api chown -R node:node /app/api/uploads`.
+
+Откат цен — значения `from`/`compareAtFrom` из лога (`UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE
+slug = '…'`), фото — как у рендеров реактивов выше (`before.url` вместо `after`). Старые файлы скрипт не удаляет.
 
 ## Откат
 
