@@ -65,6 +65,14 @@ describe('suggestCombo', () => {
     expect(s?.savingsRub).toBe(3099 + 3099 + 1699 + 3490 - 9000)
   })
 
+  it('Химичка 3.0 + Электро + ОГЭ заменяет три таких набора', () => {
+    const heo = combo('himichka-elektro-oge', 7777)
+    const s = suggestCombo([H(1), E(1), O(1)], new Map([...offers, [heo.slug, heo]]))
+    expect(s?.combo.slug).toBe('himichka-elektro-oge')
+    expect(s?.savingsRub).toBe(3099 + 3099 + 3490 - 7777)
+    expect(s?.nextLines.map((l) => l.slug)).toEqual(['himichka-elektro-oge'])
+  })
+
   it('заменяет только полные комплекты, остаток наборов остаётся в списке', () => {
     const s = suggestCombo([H(2), E(1)], offers)
     expect(s?.times).toBe(1)

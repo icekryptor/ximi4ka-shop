@@ -25,6 +25,7 @@ export const METHODICHKI: MethodichkaSpec[] = [
       'himichka-i-elektrohimichka',
       'vse-tri-nabora',
       'vse-chetyre-nabora',
+      'himichka-elektro-oge',
     ],
   },
   {
@@ -37,13 +38,14 @@ export const METHODICHKI: MethodichkaSpec[] = [
       'himichka-i-elektrohimichka',
       'vse-tri-nabora',
       'vse-chetyre-nabora',
+      'himichka-elektro-oge',
     ],
   },
   {
     fileKey: 'oge-2026.pdf',
     title: 'Методичка «Химичка ОГЭ»',
     fileName: 'metodichka-oge-2026.pdf',
-    slugs: ['bolshoi-nabor-dlya-oge', 'vse-chetyre-nabora'],
+    slugs: ['bolshoi-nabor-dlya-oge', 'vse-chetyre-nabora', 'himichka-elektro-oge'],
   },
 ]
 

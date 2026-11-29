@@ -61,6 +61,7 @@ describe('applyMethodichkiMaterials', () => {
     expect([...report.missingSlugs].sort()).toEqual(
       [
         'elektrometodichka',
+        'himichka-elektro-oge',
         'himichka-i-elektrohimichka',
         'himichka-metodichka',
         'mini-himichka',
