@@ -11,14 +11,15 @@
 
 ## Скрипты
 
-| npm-скрипт (ноутбук)            | Команда в контейнере                                   | Карточка (slug)                                  | Что пишет                                                                      |
-| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`      | `mini-himichka`                                  | блоки «Состав» и «Характеристики»                                              |
-| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`            | `elektrohimichka`                                | блоки «Состав» и «Характеристики»                                              |
-| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js` | `himichka-30`                                    | блоки «Состав» и «Характеристики»                                              |
-| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                | `bolshoi-nabor-dlya-oge`                         | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ |
-| `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`  | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                    |
-| `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`         | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                   |
+| npm-скрипт (ноутбук)            | Команда в контейнере                                   | Карточка (slug)                                  | Что пишет                                                                                                   |
+| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`      | `mini-himichka`                                  | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`            | `elektrohimichka`                                | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js` | `himichka-30`                                    | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                | `bolshoi-nabor-dlya-oge`                         | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ                              |
+| `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`  | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                                                 |
+| `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`         | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                                                |
+| `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`     | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
 
 Исходники — `api/src/seeds/apply-*.ts`, данные наборов — `api/src/seeds/_lib/*-card.ts`.
 Что нового в составе набора — правится там, затем мёрж, затем повторный запуск скрипта.
