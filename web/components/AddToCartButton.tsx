@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Product } from '@ximi4ka-shop/shared'
 import { useCartActions } from '@/lib/cart'
 import { AddToCartBurst } from '@/components/AddToCartBurst'
+import { QUIET_CTA } from '@/components/quietCta'
 
 interface Props {
   // images optional: часть вызовов может не иметь картинок под рукой —
@@ -21,7 +22,8 @@ interface Props {
   compact?: boolean
   // Узкая карточка без места под строку «Товар добавлен ✓» (сайдбар статьи):
   // отклик «Добавлено ✓» пишется в самой кнопке, live-регион остаётся только
-  // для скринридера, кнопка тянется на ширину ячейки.
+  // для скринридера, кнопка тянется на ширину ячейки. Кнопка тихая — светлый
+  // тон бренда вместо яркого градиента, чтобы не спорить с текстом статьи.
   inlineFeedback?: boolean
 }
 
@@ -99,8 +101,8 @@ export function AddToCartButton({
             type="button"
             disabled={disabled}
             onClick={handleClick}
-            className={`inline-flex items-center gap-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright disabled:opacity-50 disabled:cursor-not-allowed ${
-              inlineFeedback ? 'w-full justify-center px-4' : 'px-6'
+            className={`inline-flex items-center gap-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full disabled:opacity-50 disabled:cursor-not-allowed ${
+              inlineFeedback ? `w-full justify-center px-4 ${QUIET_CTA}` : 'px-6 lj-cta-bright'
             }`}
           >
             {inlineFeedback && toastVisible ? 'Добавлено ✓' : label}

@@ -63,27 +63,31 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
                 href={`/product/${kit.slug}`}
                 tabIndex={-1}
                 aria-hidden="true"
-                className="relative block min-h-0 flex-1 overflow-hidden bg-[var(--color-lj-cream-shade)]"
+                className="group relative block min-h-0 flex-1 overflow-hidden bg-[var(--color-lj-cream-shade)]"
               >
-                {img && (
-                  <Image
-                    src={img.url}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 360px, calc(100vw - 48px)"
-                    quality={65}
-                    loading="lazy"
-                    className="object-contain transition-transform duration-300 hover:scale-[1.03] motion-reduce:transition-none"
-                  />
-                )}
+                {/* Рендер меньше ячейки и чуть приглушён: рядом со статьёй он не
+                    должен перетягивать взгляд с текста. */}
+                <span className="absolute inset-8 block">
+                  {img && (
+                    <Image
+                      src={img.url}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1024px) 360px, calc(100vw - 48px)"
+                      quality={65}
+                      loading="lazy"
+                      className="object-contain opacity-90 saturate-[0.8] transition-[filter,opacity] duration-300 group-hover:opacity-100 group-hover:saturate-100 motion-reduce:transition-none"
+                    />
+                  )}
+                </span>
               </Link>
-              <p className="mt-3 line-clamp-2 min-h-[2.5em] text-[1rem] font-semibold leading-[1.25]">
+              <p className="mt-3 line-clamp-2 min-h-[2.5em] text-[0.9375rem] font-semibold leading-[1.3]">
                 {kit.name}
               </p>
               <p className="mt-1 flex items-baseline gap-2 font-lj-mono text-[0.9375rem]">
                 {formatRub(kit.priceRub)} ₽
                 {kit.compareAtPriceRub != null && kit.compareAtPriceRub > kit.priceRub && (
-                  <s className="text-[0.8125rem] opacity-50">
+                  <s className="text-[0.8125rem] text-[#5c5c5c]">
                     {formatRub(kit.compareAtPriceRub)} ₽
                   </s>
                 )}
@@ -92,7 +96,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
                 <Link
                   href={`/product/${kit.slug}`}
                   aria-label={`Подробнее: ${kit.name}`}
-                  className="inline-flex items-center justify-center rounded-full border border-[var(--color-lj-ink)] px-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] transition-colors hover:bg-[var(--color-lj-ink)] hover:text-white"
+                  className="inline-flex items-center justify-center rounded-full border border-[var(--color-lj-rule)] px-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] transition-colors hover:border-[var(--color-lj-ink)] motion-reduce:transition-none"
                 >
                   Подробнее
                 </Link>
@@ -105,7 +109,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
       {kits.length > 1 && (
         <div className="mt-3 flex items-center justify-between">
           <span
-            className="font-lj-mono text-[length:var(--text-lj-mono-xs)] opacity-60"
+            className="font-lj-mono text-[length:var(--text-lj-mono-xs)] text-[#5c5c5c]"
             aria-live="polite"
           >
             {index + 1} / {kits.length}
