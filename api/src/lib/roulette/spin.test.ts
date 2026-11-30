@@ -161,6 +161,28 @@ describe('performSpin', () => {
     await setRoulette(false)
   })
 
+  it('чужая блокировка заказа не держит спин дольше lock_timeout (5 с)', async () => {
+    const order = await paidOrderWithSpin(reagent)
+    const runner = AppDataSource.createQueryRunner()
+    await runner.connect()
+    // Без lock_timeout спин ждал бы вечно; держатель сам отпустит блокировку через 10 с,
+    // чтобы и без исправления тест падал, а не вешал прогон.
+    await runner.query(`SET idle_in_transaction_session_timeout = '10s'`)
+    await runner.startTransaction()
+    try {
+      await runner.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order.id])
+      const started = Date.now()
+      await expect(performSpin(order.id, 'auto', COMMON_FIRST())).rejects.toThrow(/lock timeout/i)
+      const elapsed = Date.now() - started
+      expect(elapsed).toBeGreaterThanOrEqual(4500)
+      expect(elapsed).toBeLessThan(9000)
+    } finally {
+      await runner.rollbackTransaction().catch(() => {})
+      await runner.release()
+    }
+    expect(await spinRow(order.id)).toMatchObject({ status: 'pending' })
+  }, 20_000)
+
   it('спина нет — null', async () => {
     const order = await seedOrder()
     expect(await performSpin(order.id, 'customer', seeded())).toBeNull()

@@ -60,6 +60,36 @@ export async function releaseHeldOrder(em: EntityManager, order: Order): Promise
   await enqueueOrderEvent(em, order.id, 'status:paid')
 }
 
+// Ждать чужую блокировку заказа или спина не дольше 5 с: одна долгая транзакция
+// (админка, сверка) иначе остановила бы весь проход автоспина. Действует до конца
+// транзакции; ошибка lock_timeout — обычное падение спина, автоспин повторит.
+async function setSpinLockTimeout(em: EntityManager): Promise<void> {
+  await em.query(`SET LOCAL lock_timeout = '5s'`)
+}
+
+// Запасной выход для спина, который так и не удалось провести (автоспин падает
+// дольше ROULETTE_STUCK_FALLBACK_MS): своей транзакцией, блокировки в порядке R2 —
+// заказ, потом спин. Спин skipped (spunBy auto), приза нет; оплаченный заказ
+// получает придержанные СДЭК и status:paid. Заказ уже не paid (отменён, отправлен) —
+// только skipped, как в performSpin. Спин уже не pending — ничего не делаем.
+// true — спин пропущен этим вызовом.
+export async function skipStuckSpin(orderId: string): Promise<boolean> {
+  return AppDataSource.transaction(async (em) => {
+    await setSpinLockTimeout(em)
+    const order = await em
+      .getRepository(Order)
+      .findOne({ where: { id: orderId }, lock: { mode: 'pessimistic_write' } })
+    if (!order) return false
+    const spin = await em
+      .getRepository(OrderSpin)
+      .findOne({ where: { orderId }, lock: { mode: 'pessimistic_write' } })
+    if (spin?.status !== 'pending') return false
+    await em.update(OrderSpin, orderId, { status: 'skipped', spunBy: 'auto', spunAt: new Date() })
+    if (order.status === 'paid') await releaseHeldOrder(em, order)
+    return true
+  })
+}
+
 // Ответ витрине. У pending и skipped — только статус: лента и приз появляются
 // только после спина.
 export function toPublicSpin(spin: OrderSpin): PublicOrderSpin {
@@ -90,6 +120,7 @@ export async function performSpin(
   rng: Rng = cryptoRng,
 ): Promise<PublicOrderSpin | null> {
   return AppDataSource.transaction(async (em) => {
+    await setSpinLockTimeout(em)
     const order = await em
       .getRepository(Order)
       .findOne({ where: { id: orderId }, lock: { mode: 'pessimistic_write' } })

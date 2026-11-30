@@ -17,6 +17,8 @@ export type OrderEventKey =
   | 'cdek:track'
   // Заказ не создан в СДЭК (отказ по данным или сутки повторов) — сигнал менеджеру.
   | 'cdek:failed'
+  // Автоспин рулетки падает: СДЭК и карточка заказа придержаны — сигнал менеджеру.
+  | 'roulette:stuck'
 
 export interface OrderNotificationDto {
   channel: NotificationChannel

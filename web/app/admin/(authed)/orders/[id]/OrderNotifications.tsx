@@ -23,6 +23,7 @@ const EVENT_LABELS: Record<OrderEventKey, string> = {
   'ycp:cancel_after_ship': 'Яндекс: отмена оплаченного заказа',
   'cdek:track': 'трек СДЭК',
   'cdek:failed': 'СДЭК: заказ не создан',
+  'roulette:stuck': 'Рулетка: спин не проходит',
 }
 
 function stateLabel(n: OrderNotificationDto): string {

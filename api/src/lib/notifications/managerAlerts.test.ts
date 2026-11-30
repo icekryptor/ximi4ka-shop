@@ -71,3 +71,21 @@ describe('сбой СДЭК и письмо с треком', () => {
     expect(mail.text).not.toMatch(/\n\n\n/)
   })
 })
+
+describe('рулетка: спин не проходит', () => {
+  it('сигнал в Telegram менеджеру', () => {
+    expect(channelsForEvent('roulette:stuck')).toEqual(['telegram'])
+    expect(isManagerAlert('roulette:stuck')).toBe(true)
+  })
+
+  it('текст: заказ оплачен, СДЭК и карточка ждут спина, через час уйдёт без приза', () => {
+    const text = managerAlertText(order, 'roulette:stuck')
+    expect(text).toContain('XM-2026-00042')
+    expect(text).toContain('рулетк')
+    expect(text).toContain('Заказ оплачен')
+    expect(text).toMatch(/без приза/)
+    expect(text).toContain('60 минут')
+    expect(text).toContain('Иван &lt;script&gt;')
+    expect(text).not.toContain('Яндекс')
+  })
+})
