@@ -10,13 +10,19 @@ type Line = {
   unitPriceRub: number
   lineTotalRub?: number | null
   isGift?: boolean
+  isAddon?: boolean
 }
 
 // totalRub — как в чекауте: товары − промокод + доставка; extra может его переопределить.
 function order(lines: Line[], extra: Record<string, unknown> = {}): Order {
   const items = lines.map((l) => ({
     productId: l.productId,
-    productSnapshot: { name: l.name, sku: null, priceRub: l.unitPriceRub },
+    productSnapshot: {
+      name: l.name,
+      sku: null,
+      priceRub: l.unitPriceRub,
+      ...(l.isAddon ? { isAddon: true } : {}),
+    },
     quantity: l.quantity,
     unitPriceRub: l.unitPriceRub,
     lineTotalRub: l.lineTotalRub ?? null,
@@ -209,5 +215,21 @@ describe('buildYandexCart', () => {
       ),
     ).toThrow(/sum of lines/)
     expect(() => buildYandexCart(order([], { items: [] }), 'none')).toThrow(/нет загруженных items/)
+  })
+
+  it('промокод не трогает добавку: открытка целиком, сумма строк = итог', () => {
+    const { cart } = buildYandexCart(
+      order(
+        [
+          { productId: 'p1', name: 'Набор', quantity: 1, unitPriceRub: 3000 },
+          { productId: 'p2', name: 'Открытка', quantity: 1, unitPriceRub: 50, isAddon: true },
+        ],
+        { promoDiscountRub: 150, shippingRub: 0 },
+      ),
+      'none',
+    )
+    expect(cart.items.map((i) => i.total)).toEqual(['2850.00', '50.00'])
+    expect(cart.items[1].unitPrice).toBe('50.00')
+    expect(Number(cart.items[0].total) + Number(cart.items[1].total)).toBe(2900)
   })
 })
