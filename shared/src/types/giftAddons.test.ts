@@ -26,6 +26,12 @@ describe('normalizeGiftMessage', () => {
     ['a\ud800b', 'ab'],
     ['', ''],
     ['   ', ''],
+    ['a\u200bb\u200cc\u200dd\u200ee\u200ff', 'abcdef'],
+    ['a\u202ab\u202bc\u202cd\u202de\u202ef', 'abcdef'],
+    ['a\u2060b\u2061c\u2062d\u2063e\u2064f', 'abcdef'],
+    ['a\u2066b\u2067c\u2068d\u2069e', 'abcde'],
+    ['a\ufeffb', 'ab'],
+    ['строка 1\u2028строка 2\u2029строка 3', 'строка 1\nстрока 2\nстрока 3'],
   ])('normalizeGiftMessage(%j) → %j', (raw, clean) => {
     expect(normalizeGiftMessage(raw)).toBe(clean)
   })

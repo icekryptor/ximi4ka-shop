@@ -15,7 +15,13 @@ import { getMeOrNull } from '@/lib/accountApi'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
 import { useCart } from '@/lib/cart'
 import { giftRemainingRub, saveGiftChoice, useGiftChoice } from '@/lib/gift'
-import { saveGiftAddons, useSelectedGiftAddons } from '@/lib/giftAddons'
+import {
+  productIdsFromCheckoutError,
+  refreshGiftAddons,
+  saveGiftAddons,
+  useGiftAddons,
+  useSelectedGiftAddons,
+} from '@/lib/giftAddons'
 import { GIFT_CARD_SLUG } from '@ximi4ka-shop/shared/types/giftAddons'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
@@ -86,6 +92,7 @@ export default function CheckoutPage() {
   const gift = giftChoice && giftRemainingRub(totals.totalRub) === 0 ? giftChoice : null
   // Открытка и упаковка: только отмеченные и ещё доступные в api. В расчёт
   // доставки они не идут (сервер ответит 400 addons_only), только в заказ.
+  const [giftAddonsState] = useGiftAddons()
   const { selected: addons, addonsRub, giftMessage } = useSelectedGiftAddons(items.length > 0)
   const [hydrated, setHydrated] = useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -346,7 +353,21 @@ export default function CheckoutPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === 'bot_suspected') {
+        // Добавку сняли с продажи или она закончилась, пока покупатель оформлял заказ:
+        // убираем её из выбора и перечитываем список, чтобы повтор прошёл.
+        const failedIds = productIdsFromCheckoutError(err.details)
+        const dropped = addons.filter((a) => failedIds.includes(a.id))
+        if (dropped.length > 0) {
+          saveGiftAddons({
+            card: giftAddonsState.card && !dropped.some((a) => a.slug === GIFT_CARD_SLUG),
+            wrap: giftAddonsState.wrap && !dropped.some((a) => a.slug !== GIFT_CARD_SLUG),
+            message: giftAddonsState.message,
+          })
+          void refreshGiftAddons()
+        }
+        if (dropped.length > 0 && err.status !== 409) {
+          setServerError(`${err.message}. Добавка убрана из заказа, оформите его ещё раз.`)
+        } else if (err.code === 'bot_suspected') {
           // Скорее всего автозаполнение тронуло скрытое поле: чистим его, иначе
           // повтор снова упрётся в отказ. Текст сервера уже начинается с «Не удалось…».
           setTrap('')

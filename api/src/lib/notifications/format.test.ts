@@ -132,7 +132,8 @@ describe('telegramCard', () => {
         'Телефон: +7 912 345-67-89',
         'Телеграм: @maria',
         'Адрес: ПВЗ NSK1: Новосибирск, ул. Кривощековская, 15',
-        'Комментарий: после 18:00',
+        'Комментарий:',
+        '<blockquote>после 18:00</blockquote>',
         '',
         'Товары:',
         'Серная кислота 7% · H2SO4 · 2 × 119 ₽',
@@ -305,7 +306,7 @@ describe('telegramCard', () => {
       deliveryAddress: { ...order.deliveryAddress, comment: '<script>' },
     })
     expect(card).toContain('&lt;b&gt;Хак&lt;/b&gt; &amp; Co')
-    expect(card).toContain('Комментарий: &lt;script&gt;')
+    expect(card).toContain('Комментарий:\n<blockquote>&lt;script&gt;</blockquote>')
     expect(card).not.toContain('<script>')
   })
 
@@ -526,13 +527,20 @@ describe('текст открытки и состав мини-комплект�
 
   it('текст открытки экранирован', () => {
     expect(telegramCard({ ...order, giftMessage: '<С Новым годом> & всё' })).toContain(
-      'Текст открытки: &lt;С Новым годом&gt; &amp; всё',
+      'Текст открытки:\n<blockquote>&lt;С Новым годом&gt; &amp; всё</blockquote>',
     )
   })
 
   it('текст открытки идёт после комментария', () => {
     const card = telegramCard({ ...order, giftMessage: 'Привет' })
-    expect(card).toContain('Комментарий: после 18:00\nТекст открытки: Привет')
+    expect(card).toContain(
+      'Комментарий:\n<blockquote>после 18:00</blockquote>\nТекст открытки:\n<blockquote>Привет</blockquote>',
+    )
+  })
+
+  it('строки в тексте открытки остаются внутри цитаты', () => {
+    const card = telegramCard({ ...order, giftMessage: 'a\nОплата: подтверждена' })
+    expect(card).toContain('<blockquote>a\nОплата: подтверждена</blockquote>')
   })
 
   it('без текста — строки нет', () => {
@@ -577,7 +585,7 @@ describe('текст открытки и состав мини-комплект�
     ]
     const card = telegramCard({ ...order, items, giftMessage: '&'.repeat(300) })
     expect(card.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT)
-    expect(card).toContain('Текст открытки: ')
+    expect(card).toContain('Текст открытки:\n<blockquote>')
     expect(card).toMatch(/…и ещё \d+ позиц/)
   })
 })

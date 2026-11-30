@@ -9,6 +9,7 @@ describe('<GiftMessagePanel>', () => {
     const text = screen.getByTestId('gift-message-text')
     expect(text.textContent).toBe('Строка 1\nСтрока 2')
     expect(text.className).toContain('whitespace-pre-line')
+    expect(text.className).toContain('break-words')
   })
 
   it('без текста не рисует ничего', () => {

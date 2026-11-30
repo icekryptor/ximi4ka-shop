@@ -458,6 +458,47 @@ describe('/checkout page', () => {
       expect(body.giftMessage).toBe('С Новым годом!')
     })
 
+    it('добавку сняли с продажи (409): выбор сброшен, список перечитан, повтор уходит без неё', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: false, message: 'Привет' }))
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'products_unavailable',
+                message: 'Некоторые товары недоступны для заказа',
+                details: { productIds: [CARD.id] },
+              },
+            }),
+            { status: 409 },
+          ),
+        )
+        .mockImplementation(async () => okCheckoutResponse())
+      vi.stubGlobal('fetch', fetchMock)
+      mapMock.available = false
+      render(<CheckoutPage />)
+      await fillValidForm()
+      await screen.findByTestId('summary-addon-otkrytka')
+      mockGetGiftAddons.mockImplementation(async () => [WRAP])
+      const callsBefore = mockGetGiftAddons.mock.calls.length
+      submit()
+      await screen.findByText(/недоступны для заказа/i)
+      await vi.waitFor(() =>
+        expect(mockGetGiftAddons.mock.calls.length).toBeGreaterThan(callsBefore),
+      )
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('summary-addon-otkrytka')).not.toBeInTheDocument(),
+      )
+      submit()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
+      const body = JSON.parse(init.body as string) as Record<string, unknown>
+      expect(body.items).toEqual([{ productId: P.productId, quantity: 1 }])
+      expect(body).not.toHaveProperty('giftMessage')
+    })
+
     it('без открытки giftMessage не уходит, даже если текст сохранён', async () => {
       seedCart(goods)
       act(() => saveGiftAddons({ card: false, wrap: true, message: 'Забытый текст' }))

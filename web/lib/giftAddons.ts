@@ -45,7 +45,8 @@ export function saveGiftAddons(state: GiftAddonsState | null): void {
     if (state) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     else window.localStorage.removeItem(STORAGE_KEY)
   } catch {
-    // Хранилище закрыто (приватный режим): выбор живёт до перезагрузки страницы.
+    // Хранилище закрыто (приватный режим): выбор не сохраняется — резервного хранения в памяти нет,
+    // после перезагрузки страницы он сбросится.
   }
   window.dispatchEvent(new CustomEvent(EVENT_NAME))
 }
@@ -90,7 +91,37 @@ function loadAvailable(): Promise<GiftAddon[]> {
   return pending
 }
 
+const refreshListeners = new Set<(list: GiftAddon[]) => void>()
+
+/** Сбросить кеш и перечитать список добавок (добавку сняли с продажи, пока покупатель оформлял заказ). */
+export function refreshGiftAddons(): Promise<GiftAddon[]> {
+  cached = null
+  pending = null
+  return loadAvailable().then((list) => {
+    refreshListeners.forEach((fn) => fn(list))
+    return list
+  })
+}
+
+/** Ids товаров из `details` ошибки чекаута (`productIds` или `items[].productId`). */
+export function productIdsFromCheckoutError(details: unknown): string[] {
+  if (typeof details !== 'object' || details === null) return []
+  const d = details as { productIds?: unknown; items?: unknown }
+  const ids: string[] = []
+  if (Array.isArray(d.productIds)) {
+    for (const id of d.productIds) if (typeof id === 'string') ids.push(id)
+  }
+  if (Array.isArray(d.items)) {
+    for (const it of d.items) {
+      const id = (it as { productId?: unknown } | null)?.productId
+      if (typeof id === 'string') ids.push(id)
+    }
+  }
+  return ids
+}
+
 export function resetGiftAddonsCacheForTests(): void {
+  refreshListeners.clear()
   cached = null
   pending = null
 }
@@ -101,11 +132,14 @@ export function useAvailableGiftAddons(enabled = true): GiftAddon[] | null {
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
-    void loadAvailable().then((l) => {
+    const apply = (l: GiftAddon[]) => {
       if (!cancelled) setList(l)
-    })
+    }
+    void loadAvailable().then(apply)
+    refreshListeners.add(apply)
     return () => {
       cancelled = true
+      refreshListeners.delete(apply)
     }
   }, [enabled])
   return list

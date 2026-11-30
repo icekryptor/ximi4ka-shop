@@ -14,10 +14,12 @@ export interface GiftAddon {
   priceRub: number
 }
 
-/** Чистый текст открытки: без HTML-тегов, управляющих символов и одиноких суррогатов, ≤ 300 кодовых точек. */
+/** Чистый текст открытки: без HTML-тегов, управляющих и форматирующих символов и одиноких суррогатов, ≤ 300 кодовых точек. */
 export function normalizeGiftMessage(raw: string): string {
   const cleaned = raw
-    .replace(/\r\n?/g, '\n')
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    // Невидимые форматирующие символы (bidi, нулевой ширины): ими можно подделать вид карточки.
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '')
     .replace(/<[^>]*>/g, '')
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, '')

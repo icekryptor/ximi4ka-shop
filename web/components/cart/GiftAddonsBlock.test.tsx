@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
 import { GiftAddonsBlock } from './GiftAddonsBlock'
 import { resetGiftAddonsCacheForTests, useSelectedGiftAddons } from '@/lib/giftAddons'
@@ -40,16 +40,24 @@ describe('GiftAddonsBlock', () => {
   it('нет добавок — блока нет', async () => {
     apiMock.getGiftAddons.mockResolvedValue([])
     const { container } = render(<GiftAddonsBlock />)
-    await waitFor(() => expect(apiMock.getGiftAddons).toHaveBeenCalled())
-    await Promise.resolve()
+    await act(async () => {})
+    expect(apiMock.getGiftAddons).toHaveBeenCalledTimes(1)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('контроль: непустой список после загрузки блок показывает', async () => {
+    apiMock.getGiftAddons.mockResolvedValue([CARD])
+    const { container } = render(<GiftAddonsBlock />)
+    await act(async () => {})
+    expect(container).not.toBeEmptyDOMElement()
+    expect(screen.getByText('Сделать подарком')).toBeInTheDocument()
   })
 
   it('ошибка api — блока нет', async () => {
     apiMock.getGiftAddons.mockRejectedValue(new Error('500'))
     const { container } = render(<GiftAddonsBlock />)
-    await waitFor(() => expect(apiMock.getGiftAddons).toHaveBeenCalled())
-    await Promise.resolve()
+    await act(async () => {})
+    expect(apiMock.getGiftAddons).toHaveBeenCalledTimes(1)
     expect(container).toBeEmptyDOMElement()
   })
 

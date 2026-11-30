@@ -830,7 +830,7 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 # 2. только если владелец другой (для остальных таблиц из вывода — то же самое):
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE blog_posts OWNER TO ximishop_user;'
-# 3. колонки заранее, от superuser (идемпотентно; от владельца таблицы они не меняются)
+# 3. ОБЯЗАТЕЛЬНО до мёржа: колонки заранее, от superuser (идемпотентно; от владельца таблицы они не меняются)
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS author_name varchar(255), ADD COLUMN IF NOT EXISTS author_job_title varchar(255), ADD COLUMN IF NOT EXISTS author_bio text, ADD COLUMN IF NOT EXISTS author_url varchar(500), ADD COLUMN IF NOT EXISTS author_photo_url varchar(500);'
 ```
@@ -856,8 +856,12 @@ DROP COLUMN author_…` от `supabase_admin`.
 Миграция добавляет `products.is_addon boolean NOT NULL DEFAULT false` и
 `orders.gift_message text NULL` (оба `IF NOT EXISTS`, без перезаписи строк:
 `DEFAULT false` в Postgres 11+ — мгновенный). Новый код api читает эти колонки, а
-`deploy.sh` сначала переключает контейнеры и только потом гоняет миграции —
-поэтому колонки лучше добавить **до** мёржа. Если таблицы снова окажутся у
+`deploy.sh` сначала делает `up -d` (строка «переключение контейнеров») и только
+потом запускает `migrate.js`, а после него — smoke-проверку. Пока миграция не
+отработала, каждый запрос к `Product` и `Order` выбирает `is_addon`/`gift_message`
+и падает с 500 (каталог, чекаут, smoke). Поэтому шаг 3 ниже — **обязательный
+предмёржевой**: колонки нужно добавить до мёржа, иначе витрина лежит весь промежуток
+между `up -d` и миграцией. Если таблицы снова окажутся у
 `supabase_admin` (`prod-db-table-ownership`), миграция от `ximishop_user` упадёт
 с «must be owner of table products» — `IF NOT EXISTS` от проверки владельца не
 спасает (владелец проверяется раньше), владельца нужно вернуть заранее.
@@ -873,7 +877,7 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE products OWNER TO ximishop_user;' \
   -c 'ALTER TABLE orders OWNER TO ximishop_user;'
-# 3. колонки заранее, от superuser (идемпотентно; от владельца таблицы они не меняются)
+# 3. ОБЯЗАТЕЛЬНО до мёржа: колонки заранее, от superuser (идемпотентно; от владельца таблицы они не меняются)
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE products ADD COLUMN IF NOT EXISTS is_addon boolean NOT NULL DEFAULT false;' \
   -c 'ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_message text;'

@@ -252,10 +252,20 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -At \
 ```
 
 Ожидаем 8 строк: семь новых (`is_addon = t` только у `otkrytka` и `podarochnaya-upakovka`) и `tri-kisloti` с `555` и пустой
-зачёркнутой ценой. Повторный запуск ничего не создаёт и не меняет.
+зачёркнутой ценой.
 
-Откат: `DELETE` семи товаров по слагу (или снять публикацию в админке) и вернуть цену `tri-kisloti` из `from`/`compareAtFrom`
-в логе: `UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE slug = 'tri-kisloti';`.
+Повторный запуск не создаёт дублей, но **не безвреден**: у товаров, которыми владеет сид (четыре комплекта включая
+`tri-kisloti`, проволока, раствор и две добавки), он возвращает цены к значениям из спеки, а при смене цены очищает
+`compareAtPriceRub`; существующий товар со слагом `otkrytka` или `podarochnaya-upakovka` переводит в `is_addon = true`.
+Цены, которые владелец правил в админке на этих товарах, повторный запуск перезапишет. Перед любым повторным запуском —
+сначала `--dry-run` и прочитать его вывод.
+
+Откат: **без `DELETE`**. `product_category_links.product_id` — `ON DELETE NO ACTION` (миграция `AddProducts`), а удаление
+открытки или упаковки после первых заказов оставило бы в `order_items` ссылки на несуществующий товар. Поэтому: снять с
+публикации семь товаров (в админке или `UPDATE products SET is_published = false WHERE slug IN ('mednaya-provoloka',
+'rastvor-iodata-kaliya','mini-nabor','ovr-nabor','cvetnye-reaktivy','otkrytka','podarochnaya-upakovka');`) и вернуть цену
+`tri-kisloti` из `from`/`compareAtFrom` в отчёте dry-run/запуска:
+`UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE slug = 'tri-kisloti';`.
 
 ## Откат
 

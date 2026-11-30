@@ -261,9 +261,13 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
   if (order.paymentProvider === 'cloudpayments') {
     client.push('Оплата: карта банка другой страны (CloudPayments)')
   }
-  if (comment) client.push(`Комментарий: ${escapeHtml(comment)}`)
+  // Ввод покупателя — в цитате, чтобы его строки нельзя было выдать за поля карточки.
+  if (comment) client.push('Комментарий:', `<blockquote>${escapeHtml(comment)}</blockquote>`)
   if (order.giftMessage) {
-    client.push(`Текст открытки: ${escapeHtml(clip(order.giftMessage, CARD_TEXT_LIMIT))}`)
+    client.push(
+      'Текст открытки:',
+      `<blockquote>${escapeHtml(clip(order.giftMessage, CARD_TEXT_LIMIT))}</blockquote>`,
+    )
   }
 
   const goods = [`Товары ${rub(order.subtotalRub)}`]
