@@ -123,6 +123,9 @@ export const CheckoutSchema = z.object({
   // Промокод: пустая строка — «без промокода». Неизвестный код отклоняет роут
   // (promo_invalid), а не молча игнорирует: покупатель ждёт скидку.
   promoCode: z.string().max(64).optional(),
+  // Текст открытки: роут чистит его (normalizeGiftMessage, ≤ 300 символов) и сохраняет,
+  // только если открытка в заказе. Лимит схемы с запасом: длинную вставку обрезаем, а не отклоняем.
+  giftMessage: z.string().max(2000).optional(),
   // Способ оплаты: нет или tbank — как раньше (PAYMENT_PROVIDER); yandex_* и cloudpayments
   // роут принимает, только когда способ доступен (иначе 400 payment_method_unavailable).
   paymentMethod: z.enum(['tbank', 'yandex_pay', 'yandex_split', 'cloudpayments']).optional(),
