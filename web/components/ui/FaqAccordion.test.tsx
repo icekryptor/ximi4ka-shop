@@ -22,10 +22,10 @@ describe('<FaqAccordion>', () => {
     expect(summaryEl?.className || '').toMatch(/uppercase/)
   })
 
-  it('renders answer in italic', () => {
-    render(<FaqAccordion items={[{ q: 'Q', a: 'Italic answer.' }]} />)
-    const answer = screen.getByText('Italic answer.')
-    expect(answer.className).toContain('italic')
+  it('renders answer upright: the fonts have no italic', () => {
+    render(<FaqAccordion items={[{ q: 'Q', a: 'Plain answer.' }]} />)
+    const answer = screen.getByText('Plain answer.')
+    expect(answer.className).not.toContain('italic')
   })
 
   it('expands when summary is clicked (native details)', () => {

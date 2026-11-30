@@ -38,7 +38,7 @@ export function CisDelivery({ delivery: d, errors, foreignCards }: Props) {
 
   return (
     <section aria-labelledby="checkout-cis-delivery" className="flex flex-col gap-5">
-      <h2 id="checkout-cis-delivery" className={`${LABEL_CLASS} m-0`}>
+      <h2 id="checkout-cis-delivery" className={`${LABEL_CLASS} m-0 font-semibold`}>
         Доставка СДЭК в другую страну *
       </h2>
 

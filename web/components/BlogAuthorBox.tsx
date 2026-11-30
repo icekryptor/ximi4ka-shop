@@ -38,7 +38,7 @@ export function BlogAuthorBox({ post }: Props) {
           </div>
         )}
         <div>
-          <h2 className="font-lj-display font-[700] text-[1.375rem] leading-[1.1] tracking-[-0.03em]">
+          <h2 className="font-lj-display text-[1.375rem] leading-[1.1] tracking-[-0.03em] font-semibold">
             {name}
           </h2>
           {jobTitle && (

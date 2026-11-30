@@ -74,7 +74,7 @@ export function CdekDelivery({ delivery: d, shipping, errors }: Props) {
 
   return (
     <section aria-labelledby="checkout-delivery" className="flex flex-col gap-5">
-      <h2 id="checkout-delivery" className={`${LABEL_CLASS} m-0`}>
+      <h2 id="checkout-delivery" className={`${LABEL_CLASS} m-0 font-semibold`}>
         Доставка СДЭК *
       </h2>
       <p className={HINT_CLASS}>

@@ -299,7 +299,7 @@ export default async function ProductPage({ params }: Props) {
               <div className="flex flex-col items-start gap-5">
                 <StockChip status={product.stockStatus} />
 
-                <h1 className="font-lj-mazzard font-light italic text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)]">
+                <h1 className="font-lj-display text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)] font-bold">
                   <span className="text-[var(--color-lj-brand)]">{firstWord}</span>
                   {restWords.length > 0 && ` ${restWords.join(' ')}`}
                 </h1>
@@ -348,7 +348,7 @@ export default async function ProductPage({ params }: Props) {
       {related.length > 0 && (
         <section className="bg-[var(--color-lj-sand)] text-[var(--color-lj-ink)] px-6 py-16 md:py-24">
           <div className="max-w-[var(--max-lj-content)] mx-auto flex flex-col gap-12 md:gap-16">
-            <h2 className="flex flex-wrap gap-x-3 md:gap-x-5 font-lj-mazzard font-extralight italic text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.92] tracking-[-0.06em]">
+            <h2 className="flex flex-wrap gap-x-3 md:gap-x-5 font-lj-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.92] tracking-[-0.06em] font-semibold">
               <span>Смотрите</span>
               <span className="text-[var(--color-lj-brand)]">также</span>
             </h2>

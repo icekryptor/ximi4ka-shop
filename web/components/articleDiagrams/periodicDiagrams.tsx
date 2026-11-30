@@ -174,7 +174,7 @@ export function ElementCell() {
             <Pin n={1} />
             12
           </span>
-          <span className="mt-1 flex items-center justify-center gap-1.5 font-lj-display text-[3rem] font-[900] leading-none">
+          <span className="mt-1 flex items-center justify-center gap-1.5 font-lj-display text-[3rem] leading-none font-semibold">
             Mg
             <Pin n={2} />
           </span>

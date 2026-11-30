@@ -14,7 +14,7 @@ interface Props {
   autoPlayMs?: number
 }
 
-const CTA_CLASS = 'lj-btn lj-btn-white rounded-[4px] px-7 py-4 max-sm:w-full'
+const CTA_CLASS = 'lj-btn x-btn lj-btn-white rounded-[4px] px-7 py-4 max-sm:w-full'
 
 /**
  * Промо-слайдер первого экрана: три баннера из Figma («баннеры», 1440×760).
@@ -151,7 +151,7 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   slide.leadWidth ? ({ '--lead-w': slide.leadWidth } as CSSProperties) : undefined
                 }
               >
-                <h2 className="font-lj-mazzard text-[clamp(1.625rem,7.6vw,4.5rem)] font-light italic leading-[1.1] tracking-[-0.045em] xl:whitespace-nowrap xl:text-[length:calc(var(--u)*72)]">
+                <h2 className="font-lj-display text-[clamp(1.625rem,7.6vw,4.5rem)] leading-[1.1] tracking-[-0.045em] xl:whitespace-nowrap xl:text-[length:calc(var(--u)*72)] font-semibold">
                   {slide.titleLines.map((line, n) => (
                     <Fragment key={line}>
                       {n > 0 && (

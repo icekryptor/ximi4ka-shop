@@ -83,7 +83,7 @@ export function ProductCard({
     return (
       <>
         {product.name.slice(0, idx)}
-        <em className="italic text-[var(--color-lj-brand)]">{emphasisWord}</em>
+        <em className="text-[var(--color-lj-brand)]">{emphasisWord}</em>
         {product.name.slice(idx + emphasisWord.length)}
       </>
     )
@@ -136,10 +136,10 @@ export function ProductCard({
 
       <div className="pt-5 flex flex-col gap-5">
         <div className="flex flex-col gap-5 md:gap-2.5">
-          <h3 className="font-lj-mazzard font-light text-[1.875rem] leading-[1.2] tracking-[-0.035em] md:text-[2.25rem] md:leading-[1.1] md:tracking-[-0.03em]">
+          <h3 className="font-lj-display text-[1.875rem] leading-[1.2] tracking-[-0.035em] md:text-[2.25rem] md:leading-[1.1] md:tracking-[-0.03em] font-semibold">
             <Link href={`/product/${product.slug}`}>{renderName()}</Link>
           </h3>
-          <div className="flex flex-wrap justify-between items-center gap-4 border-t border-[var(--color-lj-rule)] pt-5">
+          <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2.5 border-t border-[var(--color-lj-rule)] pt-5">
             {/* Цена и чип сравнения с WB — в одну строку; кнопка переносится, если не влезает. */}
             <span className="flex items-center gap-2.5">
               <span className="flex items-baseline gap-1 whitespace-nowrap">
@@ -150,7 +150,10 @@ export function ProductCard({
               </span>
               <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
             </span>
-            <Link href={`/product/${product.slug}`} className="lj-btn lj-btn-primary px-3 py-2.5">
+            <Link
+              href={`/product/${product.slug}`}
+              className="lj-btn x-btn lj-btn-primary px-3 py-2.5"
+            >
               Заказать набор →
             </Link>
           </div>

@@ -1,43 +1,9 @@
 @import 'tailwindcss';
-
-/* Mazzard H — шрифт карточек по макету Figma (лист «Карточки»): названия,
-   цены, кнопки, цифры и метки. Файлы — подмножество TTF из того же семейства
-   (латиница, кириллица, пунктуация, №, стрелки, минус); ₽ и индексы вроде ₂
-   в Mazzard нет — они берутся из следующего шрифта стека.
-   Подключены только Regular 400, Medium 500 и Bold 700, курсивных файлов нет:
-   каждое начертание — отдельный запрос до первой отрисовки (Lighthouse mobile).
-   Остальные веса браузер подбирает по правилам CSS: 200 и 300 → 400, 800 и 900
-   → 700; курсив (`italic`) рисуется синтетическим наклоном обычного начертания.
-   Тест app/mazzard-fonts.test.ts держит этот набор. */
-@font-face {
-  font-family: 'Mazzard H';
-  src: url('/fonts/MazzardH-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  unicode-range:
-    U+0000-024F, U+0400-04FF, U+1E00-1EFF, U+2000-206F, U+2100-214F, U+2190-21FF, U+2212;
-}
-
-@font-face {
-  font-family: 'Mazzard H';
-  src: url('/fonts/MazzardH-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-  unicode-range:
-    U+0000-024F, U+0400-04FF, U+1E00-1EFF, U+2000-206F, U+2100-214F, U+2190-21FF, U+2212;
-}
-
-@font-face {
-  font-family: 'Mazzard H';
-  src: url('/fonts/MazzardH-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-  unicode-range:
-    U+0000-024F, U+0400-04FF, U+1E00-1EFF, U+2000-206F, U+2100-214F, U+2190-21FF, U+2212;
-}
+/* Дизайн-система 2026: токены --x-* и --theme-*, эффекты x-* (стекло, флюидный
+   фон, формы). Эффекты кладём в слой components, чтобы утилиты Tailwind
+   (fixed, sticky, overflow) могли их перебить. */
+@import '@ximi4ka-shop/design-tokens/tokens.css';
+@import '@ximi4ka-shop/design-tokens/effects.css' layer(components);
 
 /* YS Text — только для чипа Сплита (макет владельца). Подмножество: латиница, кириллица,
    цифры, ₽, ×, пробелы — 10 КБ; грузится лишь там, где есть чип. */
@@ -49,16 +15,25 @@
   font-display: swap;
 }
 
-/* Metric-matched Arial stand-ins shown until the fonts from app/fonts.ts load
-   (display: swap). Numbers are the ones next/font/google generated, so the
-   pre-swap layout does not jump more than before the switch to local files. */
+/* Метрические замены на базе Arial: показываются, пока грузятся шрифты из
+   app/fonts.ts (display: swap). Числа для Onest и Geologica посчитаны по метрикам
+   hhea и средней ширине букв с учётом частот, как это делает next/font. */
 @font-face {
-  font-family: 'IBM Plex Sans Fallback';
+  font-family: 'Onest Fallback';
   src: local('Arial');
-  ascent-override: 101.32%;
-  descent-override: 27.18%;
+  ascent-override: 91.51%;
+  descent-override: 28.77%;
   line-gap-override: 0%;
-  size-adjust: 101.17%;
+  size-adjust: 106%;
+}
+
+@font-face {
+  font-family: 'Geologica Fallback';
+  src: local('Arial');
+  ascent-override: 93.91%;
+  descent-override: 26.49%;
+  line-gap-override: 0%;
+  size-adjust: 103.82%;
 }
 
 @font-face {
@@ -70,40 +45,26 @@
   size-adjust: 134.61%;
 }
 
-@font-face {
-  font-family: 'Unbounded Fallback';
-  src: local('Arial');
-  ascent-override: 73.93%;
-  descent-override: 18.2%;
-  line-gap-override: 0%;
-  size-adjust: 134.59%;
-}
-
-@font-face {
-  font-family: 'Inter Fallback';
-  src: local('Arial');
-  ascent-override: 90.44%;
-  descent-override: 22.52%;
-  line-gap-override: 0%;
-  size-adjust: 107.12%;
-}
-
 :root {
-  --background: #ffffff;
-  --foreground: #1c1528;
+  --background: var(--x-paper);
+  --foreground: var(--x-ink);
+  /* Семейства из app/fonts.ts подставляются в токены дизайн-системы. */
+  --x-font-display: var(--font-x-display), 'Geologica', 'Geologica Fallback', system-ui, sans-serif;
+  --x-font-text: var(--font-x-text), 'Onest', 'Onest Fallback', system-ui, sans-serif;
+  --x-font-mono: var(--font-mono-google), 'Roboto Mono', 'Courier New', monospace;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-brand: #836efe;
-  --color-brand-dark: #6703ff;
-  --color-brand-text: #1c1528;
-  --color-brand-text-secondary: #524667;
-  --color-brand-border: #e8e5ef;
-  --color-brand-bg-soft: #eeebf3;
-  --font-sans: var(--font-plex), 'IBM Plex Sans', system-ui, sans-serif;
-  --font-display: 'Mazzard H', 'IBM Plex Sans', system-ui, sans-serif;
+  --color-brand: var(--x-violet);
+  --color-brand-dark: oklch(0.47 0.26 288);
+  --color-brand-text: var(--x-ink);
+  --color-brand-text-secondary: var(--x-ink-2);
+  --color-brand-border: oklch(0.91 0.02 300);
+  --color-brand-bg-soft: var(--x-paper-2);
+  --font-sans: var(--x-font-text);
+  --font-display: var(--x-font-display);
   --font-mono: var(--font-mono-google), 'Roboto Mono', 'Courier New', monospace;
 
   /* Typography scale */
@@ -122,9 +83,9 @@
   --leading-body: 1.5;
 
   /* Color extensions */
-  --gradient-brand: linear-gradient(135deg, rgba(141, 103, 255, 1) 0%, rgba(200, 86, 255, 1) 100%);
+  --gradient-brand: linear-gradient(135deg in oklch, var(--x-violet), var(--x-magenta));
   --color-surface-base: #ffffff;
-  --color-surface-soft: #eeebf3;
+  --color-surface-soft: var(--x-paper-2);
   --color-surface-elevated: #ffffff;
   --color-surface-glass: rgba(255, 255, 255, 0.7);
   --color-text-muted: rgba(82, 70, 103, 0.6);
@@ -180,49 +141,38 @@
   /* Daylight surface family. С 26.09.2026 витрина белая: имена «cream»
      остались от v3 (на них ~30 мест), значения теперь нейтральные —
      фон белый, подложки фото и hover светло-серые вместо бежевых. */
-  --color-lj-cream: #ffffff;
-  --color-lj-cream-shade: #f4f4f4;
+  --color-lj-cream: var(--x-paper);
+  --color-lj-cream-shade: var(--x-paper-2);
   --color-lj-cream-line: rgba(10, 10, 10, 0.05);
   /* Песочная подложка отдельных секций («Смотрите также» на странице
      товара) — в Figma это переменная lj/cream #F2EFE8. */
-  --color-lj-sand: #f2efe8;
+  --color-lj-sand: var(--x-paper-2);
 
   /* Ink Lab — nocturnal surface family */
-  --color-lj-ink: #0a0a0a;
-  --color-lj-ink-elevated: #141414;
-  --color-lj-bone: #efede6;
-  --color-lj-bone-mute: rgba(239, 237, 230, 0.6);
+  --color-lj-ink: var(--x-ink);
+  --color-lj-ink-elevated: var(--x-night-2);
+  --color-lj-bone: var(--x-on-night);
+  --color-lj-bone-mute: var(--x-on-night-2);
   --color-lj-ink-line: rgba(239, 237, 230, 0.06);
 
   /* Brand precision accent (re-exposed under lj- prefix for clarity) */
-  --color-lj-brand: #836efe;
-  --color-lj-brand-deep: #6703ff;
+  --color-lj-brand: var(--x-violet);
+  --color-lj-brand-deep: oklch(0.47 0.26 288);
 
   /* Rules */
-  --color-lj-rule: rgba(10, 10, 10, 0.14);
-  --color-lj-rule-soft: rgba(10, 10, 10, 0.08);
+  --color-lj-rule: var(--x-line);
+  --color-lj-rule-soft: oklch(0.2 0.04 295 / 0.07);
   --color-lj-rule-on-ink: rgba(239, 237, 230, 0.18);
 
-  /* Font families — wired in app/fonts.ts via next/font/local.
-     `var(--font-lj-*)` references the same token name that the layout
-     declares on <html className={fontVariables}> — Tailwind 4
-     resolves the loop by reading the inherited custom property, so the
-     fallback chain only kicks in pre-hydration or if the JS download
-     fails. Keep these alongside the v2 --font-display / --font-sans /
-     --font-mono tokens above; both coexist until Stage 6 cleanup.
-     `--font-lj-mono` no longer loads JetBrains Mono (removed 09.2026):
-     it now resolves to the same IBM Plex Sans as --font-sans. The
-     `-mono` name stays as-is — renaming the utility (font-lj-mono) would
-     touch ~200 call sites across ~60 files, better done as its own pass
-     once the СДЭК branches touching those same files have merged. */
-  --font-lj-display: var(--font-lj-display), 'Unbounded', system-ui, sans-serif;
-  --font-lj-body: var(--font-lj-body), 'Inter', system-ui, sans-serif;
-  --font-lj-mono: var(--font-plex), 'IBM Plex Sans', system-ui, sans-serif;
-  /* Mazzard H (@font-face в начале файла) — названия, цены, кнопки и метки
-     карточек по макету Figma. Unbounded (--font-lj-display) остаётся за
-     крупными заголовками страниц и цифрами статов. */
-  --font-lj-mazzard: 'Mazzard H', var(--font-plex), 'IBM Plex Sans', system-ui, sans-serif;
-  --font-ys-text: 'YS Text', var(--font-plex), 'IBM Plex Sans', system-ui, sans-serif;
+  /* Семейства шрифтов. С дизайн-системы 2026 все утилиты font-lj-* ведут на два
+     шрифта из app/fonts.ts: font-lj-display → Geologica, остальные → Onest.
+     Имена утилит (-mono, -mazzard) остались от прежних гарнитур: их ~400
+     вхождений в ~60 файлах, переименование — отдельным проходом на этапе чистки. */
+  --font-lj-display: var(--x-font-display);
+  --font-lj-body: var(--x-font-text);
+  --font-lj-mono: var(--x-font-text);
+  --font-lj-mazzard: var(--x-font-text);
+  --font-ys-text: 'YS Text', var(--x-font-text);
 
   /* Type scale (additive — old --text-* stay until Stage 5) */
   --text-lj-mega: clamp(2.75rem, 9vw, 9.5rem);
@@ -244,15 +194,11 @@
      См. design-system/ximi4ka-v3/V3_5_BRIGHT_ADDENDUM.md. Фирменный градиент
      Tilda-сайта становится рабочей поверхностью (карточки категорий, CTA,
      hero-панель, тикер фактов). */
-  --gradient-lj-bright: linear-gradient(
-    135deg,
-    rgba(141, 103, 255, 1) 0%,
-    rgba(200, 86, 255, 1) 100%
-  );
+  --gradient-lj-bright: linear-gradient(135deg in oklch, var(--x-violet), var(--x-magenta));
   --gradient-lj-bright-deep: linear-gradient(
-    135deg,
-    rgba(122, 82, 255, 1) 0%,
-    rgba(184, 62, 246, 1) 100%
+    135deg in oklch,
+    oklch(0.49 0.25 290),
+    oklch(0.56 0.27 338)
   );
   --radius-lj-bright: 32px;
   --radius-lj-bright-sm: 24px;
@@ -260,9 +206,28 @@
     0 16px 40px -12px rgba(131, 110, 254, 0.45), 0 6px 16px -6px rgba(200, 86, 255, 0.25);
   /* Сплошной фиолетовый hero (Figma: переменная lj/bright-start) —
      первый цвет градиента --gradient-lj-bright. */
-  --color-lj-bright-start: #8d67ff;
+  --color-lj-bright-start: var(--x-violet);
   --color-lj-on-bright: #ffffff;
   --color-lj-on-bright-mute: rgba(255, 255, 255, 0.78);
+}
+
+/* У Geologica и Onest нет курсивных начертаний, а синтетический наклон выглядит
+   небрежно: курсив на витрине не используется. Смысловое выделение (<em>, <i>)
+   в текстах статей передаётся полужирным. В редакторе админки курсив виден,
+   чтобы кнопка «курсив» не казалась сломанной. */
+em,
+i,
+cite,
+address {
+  font-style: normal;
+}
+.lj-prose em,
+.lj-prose i {
+  font-weight: 600;
+}
+.ProseMirror em,
+.ProseMirror i {
+  font-style: italic;
 }
 
 body {
@@ -440,8 +405,8 @@ body {
 .lj-prose h2,
 .lj-prose h3,
 .lj-prose h4 {
-  font-family: var(--font-lj-display), 'Unbounded', system-ui, sans-serif;
-  font-weight: 700;
+  font-family: var(--font-lj-display);
+  font-weight: var(--x-weight-h2);
   letter-spacing: -0.03em;
   line-height: 1.1;
   color: var(--lj-prose-color, var(--color-lj-ink));
@@ -467,21 +432,15 @@ body {
    более глубокий градиент + лёгкий подъём. Вторичные действия остаются
    ink-пилюлями. */
 .lj-cta-bright {
+  --btn-edge: oklch(0.36 0.2 300);
+  --btn-glow: var(--x-violet);
+  --btn-bubble: var(--color-lj-on-bright);
   border: none;
   background-image: var(--gradient-lj-bright);
   color: var(--color-lj-on-bright);
-  box-shadow: var(--shadow-lj-bright);
-  transition:
-    transform 0.4s var(--ease-out-quart),
-    box-shadow 0.4s var(--ease-out-quart),
-    filter 0.4s var(--ease-out-quart);
 }
 .lj-cta-bright:hover {
   background-image: var(--gradient-lj-bright-deep);
-  transform: translateY(-2px);
-  box-shadow:
-    0 20px 44px -12px rgba(131, 110, 254, 0.55),
-    0 8px 18px -6px rgba(200, 86, 255, 0.35);
 }
 .lj-cta-bright:focus-visible {
   outline: 2px solid var(--color-lj-brand-deep);
@@ -489,7 +448,7 @@ body {
 }
 
 /* === Кнопки карточек по макету (Figma «Атомы / Button») ===
-   Прямоугольник со скруглением 5px, Mazzard H Medium 13/19.5, трекинг 4%,
+   Прямоугольник со скруглением 5px, Onest Medium 13/19.5, трекинг 4%,
    без тени. Размер задаёт место вызова: XS — px-3 py-2.5, S — px-4 py-3.
    В слое components, чтобы утилиты на месте вызова перекрывали базу. */
 @layer components {
@@ -503,11 +462,8 @@ body {
     font-weight: 500;
     font-size: 0.8125rem;
     line-height: 1.5;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.01em;
     white-space: nowrap;
-    transition:
-      background-color 0.3s var(--ease-out-quart),
-      color 0.3s var(--ease-out-quart);
   }
   .lj-btn:focus-visible {
     outline: 2px solid var(--color-lj-brand-deep);
@@ -517,9 +473,32 @@ body {
     opacity: 0.5;
     cursor: not-allowed;
   }
+  /* Цвета слоёв .x-btn (объём, тень, пузырьки) для каждого вида кнопки. */
   .lj-btn-primary {
+    --btn-edge: oklch(0.36 0.2 300);
+    --btn-glow: var(--x-violet);
+    --btn-bubble: var(--color-lj-on-bright);
     background-image: var(--gradient-lj-bright);
     color: var(--color-lj-on-bright);
+  }
+  .lj-btn-outline {
+    --btn-edge: color-mix(in oklch, var(--color-lj-brand-deep) 45%, transparent);
+    --btn-glow: var(--x-violet);
+    --btn-bubble: var(--color-lj-brand-deep);
+    --btn-bubble-strong: 22%;
+    --btn-bubble-soft: 13%;
+  }
+  .lj-btn-white {
+    --btn-edge: oklch(0.2 0.04 295 / 0.28);
+    --btn-glow: var(--x-ink);
+    --btn-bubble: var(--x-ink);
+    --btn-bubble-strong: 18%;
+    --btn-bubble-soft: 11%;
+  }
+  .lj-btn-outline-light {
+    --btn-edge: oklch(1 0 0 / 0.4);
+    --btn-glow: var(--x-ink);
+    --btn-bubble: var(--color-lj-on-bright);
   }
   .lj-btn-primary:hover {
     background-image: var(--gradient-lj-bright-deep);
@@ -580,8 +559,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lj-cta-bright,
-  .lj-cta-bright:hover,
   .lj-lift,
   .lj-lift:hover {
     transition: none;

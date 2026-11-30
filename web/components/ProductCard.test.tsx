@@ -103,7 +103,7 @@ describe('<ProductCard> v3', () => {
     expect(cta).toHaveAttribute('href', '/product/himichka-3')
   })
 
-  it('sets the title and price in Mazzard', () => {
+  it('sets the title in the display font at heading weight, the price in the text font', () => {
     render(
       <ProductCard
         product={baseProduct}
@@ -112,7 +112,10 @@ describe('<ProductCard> v3', () => {
         images={[]}
       />,
     )
-    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass('font-lj-mazzard')
+    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass(
+      'font-lj-display',
+      'font-semibold',
+    )
     expect(screen.getByText(/3.{0,3}399/)).toHaveClass('font-lj-mazzard')
   })
 

@@ -18,7 +18,7 @@ const BANNER =
   'flex h-[580px] flex-col overflow-hidden border border-[var(--color-lj-rule-soft)] bg-white text-[var(--color-lj-ink)]'
 /** Приглушённый текст: #5c5c5c на белом — 6.7:1, на #f4f4f4 — 6.1:1 (WCAG AA). */
 const MUTED = 'text-[#5c5c5c]'
-const cardTitle = 'font-lj-display font-[800] text-[1.25rem] leading-[1.1] tracking-[-0.03em]'
+const cardTitle = 'font-lj-display font-semibold text-[1.25rem] leading-[1.1] tracking-[-0.03em]'
 const eyebrow = `font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] inline-flex items-center gap-2 ${MUTED}`
 
 /**

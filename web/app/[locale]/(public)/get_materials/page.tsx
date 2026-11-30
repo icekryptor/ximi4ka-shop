@@ -15,7 +15,7 @@ export default function GetMaterialsPage() {
   return (
     <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-        <h1 className="font-lj-display font-[900] text-[clamp(2rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-6 text-[var(--color-lj-ink)] uppercase max-w-[20ch]">
+        <h1 className="font-lj-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-6 text-[var(--color-lj-ink)] uppercase max-w-[20ch] font-bold">
           Получить видеоуроки и обучающие материалы
         </h1>
 

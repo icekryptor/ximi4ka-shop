@@ -31,7 +31,7 @@ export function LearnBanner() {
         </p>
         <h2
           id="account-learn-heading"
-          className="m-0 font-lj-display font-[900] text-2xl tracking-[-0.03em]"
+          className="m-0 font-lj-display text-2xl tracking-[-0.03em] font-semibold"
         >
           Наша обучающая платформа
         </h2>

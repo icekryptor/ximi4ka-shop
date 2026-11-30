@@ -22,7 +22,7 @@ export default async function AccountLoginPage({
   return (
     <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[80vh]">
       <div className="max-w-[480px] mx-auto">
-        <h1 className="font-lj-display font-[900] text-[clamp(2.25rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-10 text-[var(--color-lj-ink)]">
+        <h1 className="font-lj-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-10 text-[var(--color-lj-ink)] font-bold">
           {ssoClient ? `Вход в ${ssoClient}` : 'Вход в личный кабинет'}
         </h1>
         {ssoClient && (

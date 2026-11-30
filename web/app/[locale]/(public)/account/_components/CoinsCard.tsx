@@ -57,7 +57,7 @@ export function CoinsCard({ cashbackPercent }: Props) {
         <section aria-labelledby="account-coins-heading" className={CARD_CLASS}>
           <h2
             id="account-coins-heading"
-            className="m-0 font-lj-display font-[900] text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)]"
+            className="m-0 font-lj-display text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold"
           >
             Химикоины
           </h2>
@@ -90,7 +90,7 @@ export function CoinsCard({ cashbackPercent }: Props) {
         <div className="flex flex-col gap-1">
           <h2
             id="account-coins-heading"
-            className="m-0 font-lj-display font-[900] text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)]"
+            className="m-0 font-lj-display text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold"
           >
             Химикоины
           </h2>
@@ -100,7 +100,7 @@ export function CoinsCard({ cashbackPercent }: Props) {
             </span>
             <span
               data-testid="coins-balance"
-              className="font-lj-display font-[900] text-4xl tracking-[-0.03em] text-[var(--color-lj-ink)]"
+              className="font-lj-display text-4xl tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold"
             >
               {formatCoins(data.balance)}
             </span>

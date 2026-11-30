@@ -19,7 +19,7 @@ export function WholesaleHomeSection({ href }: Props) {
     <LabSection variant="cream" id="wholesale" className="px-6 py-32">
       <div className="mx-auto grid max-w-[var(--max-lj-content)] gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-6">
-          <h2 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] font-[900] leading-[0.95] tracking-[-0.045em]">
+          <h2 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] leading-[0.95] tracking-[-0.045em] font-semibold">
             Оптом дешевле
           </h2>
           <ul className="flex flex-col gap-2 font-lj-body text-base">

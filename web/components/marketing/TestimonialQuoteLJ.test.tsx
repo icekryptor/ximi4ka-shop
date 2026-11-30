@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { TestimonialQuoteLJ } from './TestimonialQuoteLJ'
 
 describe('<TestimonialQuoteLJ>', () => {
-  it('renders body in italic and attribution as mono citation', () => {
+  it('renders body upright and attribution as mono citation', () => {
     render(
       <TestimonialQuoteLJ
         body="Дети в восторге, всё работает с первого раза."
@@ -12,7 +12,7 @@ describe('<TestimonialQuoteLJ>', () => {
       />,
     )
     const body = screen.getByText(/Дети в восторге/)
-    expect(body.className).toContain('italic')
+    expect(body.className).not.toContain('italic')
     expect(screen.getByText(/А\. ИВАНОВА/)).toBeInTheDocument()
     expect(screen.getByText(/МОСКВА.*2024-03-15.*12 опытов/i)).toBeInTheDocument()
   })

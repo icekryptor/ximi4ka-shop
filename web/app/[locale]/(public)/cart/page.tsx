@@ -32,7 +32,7 @@ export default function CartPage() {
           </p>
         )}
 
-        <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-12 text-[var(--color-lj-ink)]">
+        <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-12 text-[var(--color-lj-ink)] font-bold">
           Корзина
         </h1>
 
@@ -43,7 +43,7 @@ export default function CartPage() {
             <p className="text-xl text-[var(--color-lj-ink)] opacity-70">Корзина пуста</p>
             <Link
               href="/categories"
-              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
             >
               Открыть каталог →
             </Link>
@@ -60,7 +60,7 @@ export default function CartPage() {
                   <div className="flex flex-col gap-2 min-w-0">
                     <Link
                       href={`/product/${item.slug}`}
-                      className="font-lj-display font-[700] text-xl tracking-[-0.025em] text-[var(--color-lj-ink)] hover:text-[var(--color-lj-brand-deep)] truncate"
+                      className="font-lj-display text-xl tracking-[-0.025em] text-[var(--color-lj-ink)] hover:text-[var(--color-lj-brand-deep)] truncate font-semibold"
                     >
                       {item.name}
                     </Link>
@@ -73,7 +73,7 @@ export default function CartPage() {
                       value={item.quantity}
                       onChange={(qty) => setQty(item.productId, qty)}
                     />
-                    <span className="font-lj-display font-[900] text-2xl tracking-[-0.04em] min-w-[7rem] text-right text-[var(--color-lj-ink)]">
+                    <span className="font-lj-display text-2xl tracking-[-0.04em] min-w-[7rem] text-right text-[var(--color-lj-ink)] font-semibold">
                       {formatRub(item.priceRub * item.quantity)}
                     </span>
                     <button
@@ -100,7 +100,7 @@ export default function CartPage() {
                 <span>Доставка</span>
                 <span>при оформлении</span>
               </div>
-              <div className="flex justify-between border-t border-[var(--color-lj-rule)] pt-4 font-lj-display font-[900] text-2xl tracking-[-0.04em] text-[var(--color-lj-ink)]">
+              <div className="flex justify-between border-t border-[var(--color-lj-rule)] pt-4 font-lj-display text-2xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold">
                 <span>Итого</span>
                 <span data-testid="cart-total">{formatRub(totals.totalRub)}</span>
               </div>
@@ -111,7 +111,7 @@ export default function CartPage() {
             <div className="flex justify-end">
               <Link
                 href="/checkout"
-                className="inline-flex items-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+                className="inline-flex items-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
               >
                 Оформить заказ →
               </Link>

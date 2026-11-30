@@ -28,7 +28,7 @@ export function HowItWorksStepLJ({ index, verb, title, body }: Props) {
           {verb}
         </div>
         <div className="flex flex-col gap-2">
-          <h3 className="font-lj-mazzard text-[1.125rem] leading-[1.15] tracking-[-0.02em] text-[var(--color-lj-bone)]">
+          <h3 className="font-lj-display text-[1.125rem] leading-[1.15] tracking-[-0.02em] text-[var(--color-lj-bone)] font-semibold">
             {title}
           </h3>
           <p className="font-lj-body text-[0.9375rem] leading-[1.5] text-[var(--color-lj-bone-mute)]">
