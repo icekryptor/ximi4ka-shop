@@ -6,9 +6,12 @@ export const EMAIL = 'info@ximi4ka.ru'
 /** Чат поддержки в Telegram. */
 export const SUPPORT_URL = 'https://t.me/ximi4ka_support'
 
+/** Публичный Telegram-канал бренда. */
+export const TELEGRAM_CHANNEL_URL = 'https://t.me/ximi4kapublic'
+
 /** Публичные профили бренда — для schema.org `sameAs`. */
 export const SOCIAL_URLS = [
-  'https://t.me/ximi4kapublic',
+  TELEGRAM_CHANNEL_URL,
   'https://www.instagram.com/ximi4kaaa/',
   'https://www.tiktok.com/@ximi4ka',
   'https://www.youtube.com/@chemxenia',
