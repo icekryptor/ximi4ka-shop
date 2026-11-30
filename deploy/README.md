@@ -859,18 +859,21 @@ DROP COLUMN author_…` от `supabase_admin`.
 `deploy.sh` сначала переключает контейнеры и только потом гоняет миграции —
 поэтому колонки лучше добавить **до** мёржа. Если таблицы снова окажутся у
 `supabase_admin` (`prod-db-table-ownership`), миграция от `ximishop_user` упадёт
-с «must be owner of table products» — проверьте владельца и права заранее.
+с «must be owner of table products» — `IF NOT EXISTS` от проверки владельца не
+спасает (владелец проверяется раньше), владельца нужно вернуть заранее.
 
 ```bash
-# 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма)
+# 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма).
+#    migrations тоже в списке: раннер вставляет в неё строку уже после DDL.
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('products','orders','migrations');" \
   -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tableowner <> 'ximishop_user';"
-# 2. только если владелец другой (для остальных таблиц из вывода — то же самое):
+# 2. ОБЯЗАТЕЛЕН, если шаг 1 показал любого другого владельца (для остальных таблиц
+#    из вывода — то же самое, включая migrations):
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE products OWNER TO ximishop_user;' \
   -c 'ALTER TABLE orders OWNER TO ximishop_user;'
-# 3. колонки заранее, от superuser (идемпотентно)
+# 3. колонки заранее, от superuser (идемпотентно; от владельца таблицы они не меняются)
 docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE products ADD COLUMN IF NOT EXISTS is_addon boolean NOT NULL DEFAULT false;' \
   -c 'ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_message text;'
