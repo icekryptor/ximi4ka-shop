@@ -13,6 +13,7 @@ import {
   getPublicSettings,
   submitCheckout,
   getOrderStatus,
+  spinOrder,
   searchCatalog,
   suggestCdekCities,
   getCdekPoints,
@@ -585,6 +586,34 @@ describe('api client', () => {
       await expect(getOrderStatus('XM-0000-00000')).rejects.toMatchObject({
         status: 404,
         code: 'order_not_found',
+      })
+    })
+  })
+
+  describe('spinOrder', () => {
+    it('POST на спин заказа с секретом в ?t= и без кэша, разворачивает data', async () => {
+      const spin = { status: 'skipped' }
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { data: spin }))
+      vi.stubGlobal('fetch', fetchMock)
+
+      const result = await spinOrder('XM-2026-00001', 'a b&c')
+
+      expect(result).toEqual(spin)
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('http://localhost:3001/api/public/orders/XM-2026-00001/spin?t=a%20b%26c')
+      expect(init.method).toBe('POST')
+      expect(init.cache).toBe('no-store')
+    })
+
+    it('ошибка api → ApiError', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(jsonResponse(404, { error: { code: 'spin_not_found', message: 'нет' } }))
+      vi.stubGlobal('fetch', fetchMock)
+
+      await expect(spinOrder('XM-2026-00001', 'tok')).rejects.toMatchObject({
+        status: 404,
+        code: 'spin_not_found',
       })
     })
   })

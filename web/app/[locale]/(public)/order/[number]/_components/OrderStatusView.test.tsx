@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { PublicOrderStatus } from '@ximi4ka-shop/shared'
 import { OrderStatusView } from './OrderStatusView'
 import { rememberPendingPurchase, setMetrikaCounterId } from '@/lib/metrika'
+import type { PublicOrderSpin, RouletteReelCard } from '@ximi4ka-shop/shared/types/roulette'
+
+// Рулетка без прокрутки: результат сразу после ответа спина (R9 — LazyMotion настоящий).
+vi.mock('framer-motion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('framer-motion')>()),
+  useReducedMotion: () => true,
+}))
 
 afterEach(() => {
   cleanup()
@@ -577,5 +584,99 @@ describe('<OrderStatusView>: покупка для Метрики', () => {
     await screen.findByTestId('order-status-label')
     // Покупка уходит эффектом после отрисовки статуса — на медленном CI позже метки.
     await waitFor(() => expect(packages()).toHaveLength(1))
+  })
+})
+
+describe('<OrderStatusView>: рулетка', () => {
+  const reel: RouletteReelCard[] = Array.from({ length: 50 }, (_, i) => ({
+    slug: `r-${i}`,
+    name: i === 44 ? 'Мини-химичка' : `Реактив ${i}`,
+    imageUrl: null,
+    tier: i === 44 ? 'epic' : 'common',
+  }))
+  const SPUN: PublicOrderSpin = {
+    status: 'spun',
+    reel,
+    winIndex: 44,
+    prize: reel[44],
+    spunBy: 'customer',
+  }
+  const paid = (spin: PublicOrderSpin | null | undefined) =>
+    statusPayload({
+      status: 'paid',
+      paymentProvider: 'tbank',
+      paidAt: '2026-12-01T10:00:00.000Z',
+      ...(spin === undefined ? {} : { spin }),
+    })
+
+  // GET статуса отдаёт payloads по очереди, POST спина — spinResult.
+  function routedFetch(statusPayloads: PublicOrderStatus[], spinResult: PublicOrderSpin = SPUN) {
+    let statusCall = 0
+    return vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes('/spin')) {
+        expect(init?.method).toBe('POST')
+        return new Response(JSON.stringify({ data: spinResult }), { status: 200 })
+      }
+      const payload = statusPayloads[Math.min(statusCall, statusPayloads.length - 1)]
+      statusCall += 1
+      return new Response(JSON.stringify({ data: payload }), { status: 200 })
+    })
+  }
+  const statusCalls = (fetchMock: ReturnType<typeof routedFetch>) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).includes('/status')).length
+
+  it('оплаченный заказ со спином и секретом — блок рулетки с кнопкой', async () => {
+    vi.stubGlobal('fetch', routedFetch([paid({ status: 'pending' })]))
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok" />)
+
+    expect(await screen.findByRole('heading', { name: /новогодняя рулетка/i })).toBeInTheDocument()
+    expect(screen.getByTestId('roulette-spin')).toBeEnabled()
+  })
+
+  it('без спина (null или нет поля) — блока нет', async () => {
+    vi.stubGlobal('fetch', routedFetch([paid(null)]))
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok" />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByRole('heading', { name: /новогодняя рулетка/i })).not.toBeInTheDocument()
+  })
+
+  it('без секрета в адресе — блока нет, даже если api что-то прислал', async () => {
+    vi.stubGlobal('fetch', routedFetch([paid({ status: 'pending' })]))
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByRole('heading', { name: /новогодняя рулетка/i })).not.toBeInTheDocument()
+  })
+
+  it('оплата ещё не подтверждена — блока нет', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch([statusPayload({ paymentProvider: 'tbank', spin: { status: 'pending' } })]),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok" />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByRole('heading', { name: /новогодняя рулетка/i })).not.toBeInTheDocument()
+  })
+
+  it('после спина статус запрашивается заново, выигрыш остаётся на странице', async () => {
+    const fetchMock = routedFetch([paid({ status: 'pending' }), paid(SPUN)])
+    vi.stubGlobal('fetch', fetchMock)
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok" />)
+
+    fireEvent.click(await screen.findByTestId('roulette-spin'))
+
+    expect(await screen.findByTestId('roulette-win')).toHaveTextContent('Мини-химичка')
+    await waitFor(() => expect(statusCalls(fetchMock)).toBe(2))
+    const spinCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/spin'))
+    expect(String(spinCall?.[0])).toContain('/api/public/orders/XM-2026-00042/spin?t=tok')
+    expect(screen.getByTestId('roulette-win')).toHaveTextContent('эпический')
+  })
+
+  it('спин уже выполнен при загрузке — сразу выигрыш, без запроса спина', async () => {
+    const fetchMock = routedFetch([paid({ ...SPUN, spunBy: 'auto' })])
+    vi.stubGlobal('fetch', fetchMock)
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok" />)
+
+    expect(await screen.findByTestId('roulette-win')).toHaveTextContent('Мини-химичка')
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/spin'))).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { PaymentProvider, PublicOrderStatus } from '@ximi4ka-shop/shared'
 import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
@@ -17,6 +17,7 @@ import {
   orderTimelineSteps,
   type OrderTimelineStep,
 } from '@/lib/orderStatus'
+import { RouletteBlock } from './RouletteBlock'
 
 interface Props {
   orderNumber: string
@@ -180,6 +181,16 @@ export function OrderStatusView({
     return () => clearInterval(id)
   }, [pollMode, orderNumber, token])
 
+  // Спин докрутился на странице: перечитать статус — после приза заказ уходит в
+  // СДЭК, и включается поллинг трека.
+  const refreshAfterSpin = useCallback(() => {
+    getOrderStatus(orderNumber, token)
+      .then(setOrder)
+      .catch(() => {
+        // Не вышло — выигрыш уже на экране, трек подтянется при следующем заходе.
+      })
+  }, [orderNumber, token])
+
   if (error === 'not_found') {
     return (
       <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
@@ -236,6 +247,16 @@ export function OrderStatusView({
               Статус заказа
             </h1>
           </header>
+        )}
+
+        {/* Новогодняя рулетка: только с секретом заказа и после подтверждения оплаты. */}
+        {token && order?.spin && paid && (
+          <RouletteBlock
+            orderNumber={orderNumber}
+            token={token}
+            spin={order.spin}
+            onSpun={refreshAfterSpin}
+          />
         )}
 
         {/* Ink instrument readout — приборная панель заказа. */}
