@@ -1116,6 +1116,8 @@ describe('POST /api/checkout', () => {
         expect(giftItem.unitPriceRub).toBe(0)
         expect(giftItem.lineTotalRub).toBe(0)
         expect(giftItem.productSnapshot.priceRub).toBe(199)
+        expect(giftItem.giftSource).toBe('threshold')
+        expect(order!.items.find((i) => i.productId === kit.id)!.giftSource).toBeNull()
         expect(order!.items.find((i) => i.productId === kit.id)!.isGift).toBe(false)
       },
     )

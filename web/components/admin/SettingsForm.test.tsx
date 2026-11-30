@@ -37,6 +37,7 @@ const baseSettings: SiteSettings = {
   cloudpaymentsSurchargePercent: 0,
   coinsEnabled: false,
   coinsCashbackPercent: 10,
+  rouletteEnabled: false,
   headerPromoText: null,
   trustStripItems: [],
   testimonials: [],
@@ -314,4 +315,25 @@ describe('SettingsForm', () => {
       expect(adminUpdateSettings).not.toHaveBeenCalled()
     },
   )
+
+  // --- Новогодняя рулетка ---
+
+  it('Рулетка: чекбокс отражает initial и уходит в сохранение', async () => {
+    const { unmount } = render(
+      <SettingsForm initial={{ ...baseSettings, rouletteEnabled: true }} />,
+    )
+    expect(screen.getByLabelText('Новогодняя рулетка')).toBeChecked()
+    unmount()
+
+    vi.mocked(adminUpdateSettings).mockResolvedValueOnce(baseSettings)
+    render(<SettingsForm initial={baseSettings} />)
+    const box = screen.getByLabelText('Новогодняя рулетка')
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    fireEvent.submit(screen.getByRole('form', { name: /Настройки сайта/ }))
+    await waitFor(() => {
+      expect(adminUpdateSettings).toHaveBeenCalledTimes(1)
+    })
+    expect(vi.mocked(adminUpdateSettings).mock.calls[0][0]).toMatchObject({ rouletteEnabled: true })
+  })
 })

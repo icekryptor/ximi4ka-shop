@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import request from 'supertest'
 import { AppDataSource } from '../config/dataSource.js'
 import { createApp } from '../app.js'
-import { authHeaders, loginAsAdmin, type AdminAuth } from './testUtils.js'
+import { authHeaders, loginAsAdmin, loginAsEditor, type AdminAuth } from './testUtils.js'
 
 // SiteSettings is a singleton — we never truncate it across tests (the
 // migration seeds the row), but we DO reset it to default values between
@@ -46,6 +46,7 @@ describe('Site settings', () => {
         cloudpayments_surcharge_percent = 0,
         coins_enabled = false,
         coins_cashback_percent = 10,
+        roulette_enabled = false,
         header_promo_text = NULL,
         trust_strip_items = '[]'::jsonb,
         testimonials = '[]'::jsonb
@@ -366,6 +367,38 @@ describe('Site settings', () => {
     expect((await adminPatch({ coinsCashbackPercent: 51 })).status).toBe(400)
     expect((await adminPatch({ coinsCashbackPercent: -1 })).status).toBe(400)
     expect((await adminPatch({ coinsCashbackPercent: 7.5 })).status).toBe(400)
+  })
+
+  it('рулетка: по умолчанию выключена, админ включает, публичные настройки отдают флаг', async () => {
+    const def = await request(app).get('/api/public/settings')
+    expect(def.body.data.rouletteEnabled).toBe(false)
+    expect(
+      (await request(app).get('/api/admin/settings').set(authHeaders(auth))).body.data
+        .rouletteEnabled,
+    ).toBe(false)
+
+    const ok = await request(app)
+      .patch('/api/admin/settings')
+      .set(authHeaders(auth))
+      .send({ rouletteEnabled: true })
+    expect(ok.status).toBe(200)
+    expect(ok.body.data.rouletteEnabled).toBe(true)
+    expect((await request(app).get('/api/public/settings')).body.data.rouletteEnabled).toBe(true)
+
+    const bad = await request(app)
+      .patch('/api/admin/settings')
+      .set(authHeaders(auth))
+      .send({ rouletteEnabled: 'yes' })
+    expect(bad.status).toBe(400)
+  })
+
+  it('рулетка: редактор без прав админа получает 403', async () => {
+    const editor = await loginAsEditor(app)
+    const res = await request(app)
+      .patch('/api/admin/settings')
+      .set(authHeaders(editor))
+      .send({ rouletteEnabled: true })
+    expect(res.status).toBe(403)
   })
 
   it('публичные настройки: coins null при выключенной программе, { cashbackPercent } при включённой', async () => {

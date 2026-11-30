@@ -28,6 +28,7 @@ import { LearningMaterial } from '../entities/LearningMaterial.js'
 import { LearningMaterialProduct } from '../entities/LearningMaterialProduct.js'
 import { MaterialGrant } from '../entities/MaterialGrant.js'
 import { CoinTransaction } from '../entities/CoinTransaction.js'
+import { OrderSpin } from '../entities/OrderSpin.js'
 import { Media } from '../entities/Media.js'
 import { SiteSettings } from '../entities/SiteSettings.js'
 
@@ -100,6 +101,7 @@ export const AppDataSource = new DataSource({
     BlogPost,
     Order,
     OrderItem,
+    OrderSpin,
     OrderNotification,
     CdekShipment,
     MetrikaConversion,

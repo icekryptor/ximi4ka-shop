@@ -899,6 +899,82 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 DROP COLUMN is_addon` и `ALTER TABLE orders DROP COLUMN gift_message` от
 `supabase_admin`.
 
+## Новогодняя рулетка: миграция `AddRoulette1790890000000`
+
+Миграция создаёт таблицу `order_spins` (PK `order_id`, FK на `orders` ON DELETE
+CASCADE и на `products` ON DELETE SET NULL, CHECK статуса и `spun_by`, индекс
+`(status, created_at)`), добавляет `order_items.gift_source varchar(16) NULL` и
+`site_settings.roulette_enabled boolean NOT NULL DEFAULT false`, а строкам с
+`is_gift = true` без источника ставит `gift_source = 'threshold'` (все подарки до
+рулетки пороговые). Всё `IF NOT EXISTS`, `DEFAULT false` в Postgres 11+ мгновенный.
+
+Новый код api читает `order_items.gift_source` и `site_settings.roulette_enabled` в
+каждом запросе к заказам и настройкам, а `deploy.sh` делает `up -d` раньше
+`migrate.js`: пока миграция не отработала, каждый такой запрос падает с 500 (чекаут,
+каталог, smoke). Поэтому шаги 2–4 ниже — **обязательные предмёржевые**. Таблицу
+`order_spins` нужно создать **от владельца** `ximishop_user` (`SET ROLE` в одном
+сеансе с `supabase_admin`): созданная от `supabase_admin` она получит не того
+владельца, и последующие ALTER из миграций будут падать «must be owner» (см.
+`prod-db-table-ownership`). `IF NOT EXISTS` проверку владельца не обходит: Postgres
+проверяет владельца раньше. Если рулетку выключить (по умолчанию так и есть), заказы
+спины не получают, но схема должна быть на месте до выкатки кода.
+
+```bash
+# 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма).
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('orders','products','order_items','site_settings','migrations');" \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tableowner <> 'ximishop_user';"
+# 2. ОБЯЗАТЕЛЕН, если шаг 1 показал любого другого владельца (для всех таблиц из вывода, включая migrations):
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE order_items OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE site_settings OWNER TO ximishop_user;'
+# 3. ОБЯЗАТЕЛЬНО до мёржа: колонки заранее (идемпотентно) и бэкфилл
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE order_items ADD COLUMN IF NOT EXISTS gift_source varchar(16);' \
+  -c "UPDATE order_items SET gift_source = 'threshold' WHERE is_gift = true AND gift_source IS NULL;" \
+  -c 'ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS roulette_enabled boolean NOT NULL DEFAULT false;'
+# 4. ОБЯЗАТЕЛЬНО до мёржа: таблица от имени ximishop_user (владелец = ximishop_user)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop <<'SQL'
+SET ROLE ximishop_user;
+CREATE TABLE IF NOT EXISTS order_spins (
+  order_id uuid NOT NULL,
+  status varchar(16) NOT NULL DEFAULT 'pending',
+  tier varchar(16),
+  prize_product_id uuid,
+  reel jsonb,
+  win_index smallint,
+  spun_by varchar(16),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  spun_at timestamptz,
+  CONSTRAINT "PK_order_spins" PRIMARY KEY (order_id),
+  CONSTRAINT "CHK_order_spins_status" CHECK (status IN ('pending', 'spun', 'skipped')),
+  CONSTRAINT "CHK_order_spins_spun_by" CHECK (spun_by IS NULL OR spun_by IN ('customer', 'auto')),
+  CONSTRAINT "FK_order_spins_order" FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  CONSTRAINT "FK_order_spins_prize_product" FOREIGN KEY (prize_product_id) REFERENCES products(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_order_spins_status_created" ON order_spins (status, created_at);
+RESET ROLE;
+SQL
+# 5. проверка владельца новой таблицы (ожидаем ximishop_user)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE tablename='order_spins';"
+```
+
+Дальше обычный мёрж: деплой накатит миграцию как no-op и отметит её в таблице
+`migrations`. Проверка после деплоя — в логе деплоя строка `миграция применена:
+AddRoulette1790890000000`, и:
+
+```bash
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
+  -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE (table_name='order_items' AND column_name='gift_source') OR (table_name='site_settings' AND column_name='roulette_enabled') ORDER BY 1;"
+```
+
+Откат: старый код новые колонки и таблицу игнорирует, откат кода безопасен без правок
+схемы; при необходимости `DROP TABLE order_spins`, `ALTER TABLE order_items DROP
+COLUMN gift_source`, `ALTER TABLE site_settings DROP COLUMN roulette_enabled` от
+`supabase_admin`.
+
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 
 Спека — `docs/superpowers/specs/2026-09-29-ximi4ka-id-sso-design.md`. Магазин

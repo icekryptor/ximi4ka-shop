@@ -415,6 +415,7 @@ checkoutRouter.post('/', async (req, res, next) => {
                 unitPriceRub: 0,
                 lineTotalRub: 0,
                 isGift: true,
+                giftSource: 'threshold',
               }),
             ),
           )

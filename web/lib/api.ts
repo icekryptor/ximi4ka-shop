@@ -350,6 +350,7 @@ export interface PublicSettings {
   cloudPayments?: PublicCloudPayments | null
   /** Химикоины: null — программа выключена. */
   coins?: PublicCoins | null
+  rouletteEnabled?: boolean
 }
 
 // fresh — мимо HTTP-кеша браузера (у ответа max-age=60): перечитать после того, как
