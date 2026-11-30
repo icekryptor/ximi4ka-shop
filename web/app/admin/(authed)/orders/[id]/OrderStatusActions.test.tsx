@@ -5,12 +5,25 @@ const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 
 const setStatus = vi.fn(async (..._args: unknown[]) => ({}))
+const ApiError = vi.hoisted(
+  () =>
+    class ApiError extends Error {
+      constructor(
+        public status: number,
+        public code: string,
+        message: string,
+      ) {
+        super(message)
+      }
+    },
+)
 vi.mock('@/lib/adminApi', () => ({
   adminSetOrderStatus: (...args: unknown[]) => setStatus(...args),
-  ApiError: class ApiError extends Error {},
+  ApiError,
 }))
 
 import { OrderStatusActions } from './OrderStatusActions'
+import { SPIN_PENDING_MESSAGE } from '../orderUi'
 
 describe('<OrderStatusActions>', () => {
   beforeEach(() => {
@@ -25,6 +38,16 @@ describe('<OrderStatusActions>', () => {
     fireEvent.click(screen.getByRole('button', { name: /отметить отправленным/i }))
     await vi.waitFor(() => expect(setStatus).toHaveBeenCalledWith('o1', { status: 'shipped' }))
     expect(refresh).toHaveBeenCalled()
+  })
+
+  it('409 spin_pending на «Отправлен» — то же сообщение про рулетку, что в панели СДЭК', async () => {
+    setStatus.mockRejectedValueOnce(new ApiError(409, 'spin_pending', 'raw server text'))
+    render(<OrderStatusActions orderId="o1" status="paid" />)
+    fireEvent.click(screen.getByRole('button', { name: /отметить отправленным/i }))
+    expect(await screen.findByText(SPIN_PENDING_MESSAGE)).toBeInTheDocument()
+    expect(SPIN_PENDING_MESSAGE).toMatch(/^Сначала рулетка/)
+    expect(screen.queryByText('raw server text')).toBeNull()
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('у ожидающего — «оплачен» и «отменить», без «отправлен»', () => {

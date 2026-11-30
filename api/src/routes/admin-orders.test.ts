@@ -234,6 +234,37 @@ describe('Admin orders', () => {
     expect(res.body.error.code).toBe('order_not_paid')
   })
 
+  it('«Отправлен», пока спин рулетки pending — 409 spin_pending, статус и спин не меняются', async () => {
+    const order = await seedOrder({ status: 'paid', paidAt: new Date() })
+    await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status: 'pending' })
+    const res = await request(app)
+      .patch(`/api/admin/orders/${order.id}/status`)
+      .set(authHeaders(auth))
+      .send({ status: 'shipped' })
+    expect(res.status).toBe(409)
+    expect(res.body.error.code).toBe('spin_pending')
+    expect(
+      (await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })).status,
+    ).toBe('paid')
+    expect(
+      await AppDataSource.getRepository(OrderSpin).findOneByOrFail({ orderId: order.id }),
+    ).toMatchObject({ status: 'pending' })
+  })
+
+  it.each(['spun', 'skipped'] as const)(
+    '«Отправлен» после спина (%s) — можно',
+    async (spinStatus) => {
+      const order = await seedOrder({ status: 'paid', paidAt: new Date() })
+      await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status: spinStatus })
+      const res = await request(app)
+        .patch(`/api/admin/orders/${order.id}/status`)
+        .set(authHeaders(auth))
+        .send({ status: 'shipped' })
+      expect(res.status).toBe(200)
+      expect(res.body.data.status).toBe('shipped')
+    },
+  )
+
   it('409 на изменение отправленного заказа', async () => {
     const shipped = await seedOrder({ status: 'shipped', paidAt: new Date() })
     const res = await request(app)

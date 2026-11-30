@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { CdekShipmentDto, CdekShipmentState, OrderStatus } from '@ximi4ka-shop/shared'
 import { adminRetryCdekShipment, ApiError } from '@/lib/adminApi'
-import { formatDateTime } from '../orderUi'
+import { formatDateTime, SPIN_PENDING_MESSAGE } from '../orderUi'
 
 const STATE_LABELS: Record<CdekShipmentState, string> = {
   queued: 'в очереди',
@@ -12,9 +12,6 @@ const STATE_LABELS: Record<CdekShipmentState, string> = {
   created: 'создан',
   failed: 'ошибка',
 }
-
-const SPIN_PENDING_MESSAGE =
-  'Сначала рулетка: заказ уйдёт в СДЭК после спина или автоспина через 15 минут'
 
 export function cdekTrackingUrl(cdekNumber: string): string {
   return `https://www.cdek.ru/ru/tracking?order_id=${encodeURIComponent(cdekNumber)}`

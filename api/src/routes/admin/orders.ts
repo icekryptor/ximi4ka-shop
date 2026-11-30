@@ -176,6 +176,17 @@ adminOrdersRouter.patch('/:id/status', async (req, res, next) => {
       if (status === 'shipped' && order.status !== 'paid') {
         throw conflict('order_not_paid', 'Отправить можно только оплаченный заказ')
       }
+      // Спин рулетки ещё не прокручен — приз не выбран, СДЭК и карточка заказа
+      // придержаны: «Отправлен» сейчас сделал бы спин skipped, и карточку для
+      // склада никто бы не поставил. Как и повтор СДЭК — ждём спина (не дольше
+      // 15 минут до автоспина). Заказ уже заблокирован, так что спин не сменится
+      // между проверкой и записью (performSpin берёт заказ первым, R2).
+      if (status === 'shipped') {
+        const spin = await em.findOneBy(OrderSpin, { orderId: order.id })
+        if (spin?.status === 'pending') {
+          throw conflict('spin_pending', 'Ждём спин рулетки — отправить заказ можно после него')
+        }
+      }
       if (status === 'delivered' && order.status !== 'shipped') {
         throw conflict('order_not_shipped', 'Получен можно поставить только отправленному заказу')
       }
