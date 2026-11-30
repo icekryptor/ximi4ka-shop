@@ -5,6 +5,7 @@ import {
   ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_POOL_RULES,
+  ROULETTE_STUCK_FALLBACK_MS,
   ROULETTE_TIER_LABELS,
   ROULETTE_TIER_WEIGHTS,
   ROULETTE_TIERS,
@@ -12,7 +13,7 @@ import {
 } from '@ximi4ka-shop/shared/types/roulette'
 import { AGE_FORMULA } from '@ximi4ka-shop/shared/content/kidsPositioning'
 import { LabSection } from '@/components/ui/LabSection'
-import { GIFT_THRESHOLD_RUB } from '@/lib/gift'
+import { GIFT_THRESHOLD_RUB } from '@/lib/giftThreshold'
 import { isLocale } from '@/lib/i18n'
 import { buildMetadata } from '@/lib/metadata'
 import { formatOddsPercent } from '@/lib/roulette'
@@ -49,6 +50,7 @@ export default async function RouletteRulesPage({ params }: Props) {
   if (!isLocale(rawLocale)) notFound()
 
   const autospinMinutes = Math.round(ROULETTE_AUTOSPIN_AFTER_MS / 60_000)
+  const stuckMinutes = Math.round(ROULETTE_STUCK_FALLBACK_MS / 60_000)
   const sections: { title: string; paragraphs: string[] }[] = [
     {
       title: 'Организатор',
@@ -73,7 +75,8 @@ export default async function RouletteRulesPage({ params }: Props) {
     {
       title: 'Как проходит спин',
       paragraphs: [
-        `На один заказ полагается один спин. Покупатель нажимает «Крутить» на странице заказа. Если не нажать в течение ${autospinMinutes} минут после оплаты, спин выполнится автоматически, результат от этого не зависит. Спин не проводится, если заказ отменён до спина.`,
+        `На один заказ полагается один спин. Покупатель нажимает «Крутить» на странице заказа. Если не нажать в течение ${autospinMinutes} минут после оплаты, спин выполнится автоматически, результат от этого не зависит.`,
+        `Если спин не удаётся провести в течение ${stuckMinutes} минут после оплаты по техническим причинам или призов нет в наличии ни в одной редкости, заказ отправляется без приза.`,
         'Приз определяется случайно на сервере по шансам ниже; прокрутка ленты на странице только показывает уже выпавший результат.',
       ],
     },
