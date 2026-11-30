@@ -1,12 +1,15 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 import type { PublicOrderShipment } from '@ximi4ka-shop/shared'
+import type { PublicOrderSpin } from '@ximi4ka-shop/shared/types/roulette'
 import { AppDataSource } from '../../config/dataSource.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
+import { OrderSpin } from '../../entities/OrderSpin.js'
 import { cdekTrackingUrl } from '../../lib/cdek/trackingUrl.js'
 import { sendMaterialFile } from '../../lib/materials/files.js'
 import { findOrderMaterial, isUuid, listOrderMaterials } from '../../lib/materials/queries.js'
+import { performSpin, toPublicSpin } from '../../lib/roulette/spins.js'
 import { notFound } from '../errors.js'
 import { rateLimit } from '../middleware/rateLimit.js'
 
@@ -38,6 +41,12 @@ async function shipmentFor(orderId: string): Promise<PublicOrderShipment | null>
     trackingNumber: null,
     trackingUrl: null,
   }
+}
+
+// Спин рулетки заказа в публичном виде; null — у заказа нет спина.
+export async function publicSpinFor(orderId: string): Promise<PublicOrderSpin | null> {
+  const spin = await AppDataSource.getRepository(OrderSpin).findOneBy({ orderId })
+  return spin ? toPublicSpin(spin) : null
 }
 
 // Public order-status lookup for the "спасибо за заказ" page. The payload is
@@ -78,9 +87,32 @@ publicOrdersRouter.get(
           paidAt: order.paidAt,
           ...(withSecret ? { shipment: await shipmentFor(order.id) } : {}),
           ...(withSecret ? { materials: await listOrderMaterials(order.id) } : {}),
+          ...(withSecret ? { spin: await publicSpinFor(order.id) } : {}),
           ...(payLink ? { paymentUrl: payLink } : {}),
         },
       })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
+
+// Кнопка «Крутить»: только с секретом заказа. Любой отказ по заказу — один и
+// тот же 404, как у скачивания материала. Повтор отдаёт сохранённый результат.
+publicOrdersRouter.post(
+  '/:number/spin',
+  rateLimit({ limit: 30, windowMs: 60_000 }),
+  async (req, res, next) => {
+    try {
+      const order = await AppDataSource.getRepository(Order).findOneBy({
+        orderNumber: req.params.number,
+      })
+      if (!order || !tokenMatches(req.query.t, order.publicToken)) {
+        throw notFound('order_not_found', 'Заказ не найден')
+      }
+      const spin = await performSpin(order.id, 'customer')
+      if (!spin) throw notFound('spin_not_found', 'Рулетка для заказа недоступна')
+      res.json({ data: spin })
     } catch (err) {
       next(err)
     }
