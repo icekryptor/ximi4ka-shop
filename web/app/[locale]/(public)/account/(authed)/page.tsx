@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { getPublicSettings } from '@/lib/api'
 import { CoinsCard } from '../_components/CoinsCard'
+import { LearnBanner } from '../_components/LearnBanner'
 import { MaterialsLink } from '../_components/MaterialsLink'
 import { OrdersList } from '../_components/OrdersList'
 import { ProfileCard } from '../_components/ProfileCard'
@@ -10,21 +11,28 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-// Одна страница: сверху плашка с личными данными, ниже история заказов.
-async function coinsProgramEnabled(): Promise<boolean> {
+// Одна страница: сверху плашка с личными данными, под ней рядом химикоины и баннер
+// обучающей платформы, ниже история заказов.
+// Процент кэшбека; null — программа выключена или настройки не пришли.
+async function coinsCashbackPercent(): Promise<number | null> {
   try {
-    return Boolean((await getPublicSettings())?.coins)
+    return (await getPublicSettings())?.coins?.cashbackPercent ?? null
   } catch {
-    return false
+    return null
   }
 }
 
 export default async function AccountPage() {
-  const programEnabled = await coinsProgramEnabled()
+  const cashbackPercent = await coinsCashbackPercent()
   return (
     <div className="flex flex-col gap-10">
       <ProfileCard />
-      <CoinsCard programEnabled={programEnabled} />
+      {/* Колонки поровну; выключенная программа без баланса — карточки нет, баннер
+          растягивается на всю ширину. */}
+      <div className="flex flex-col gap-6 md:flex-row [&>*]:md:flex-1">
+        <CoinsCard cashbackPercent={cashbackPercent} />
+        <LearnBanner />
+      </div>
       <MaterialsLink />
       <section aria-labelledby="account-orders-heading" className="flex flex-col gap-4">
         <h2
