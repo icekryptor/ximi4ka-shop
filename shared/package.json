@@ -13,6 +13,7 @@
     "./types/promo": "./src/types/promo.ts",
     "./types/miniKits": "./src/types/miniKits.ts",
     "./types/giftAddons": "./src/types/giftAddons.ts",
+    "./types/roulette": "./src/types/roulette.ts",
     "./types/payment": "./src/types/payment.ts",
     "./types/product": "./src/types/product.ts",
     "./types/category": "./src/types/category.ts",

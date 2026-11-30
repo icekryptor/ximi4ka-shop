@@ -3,6 +3,7 @@ import type { OrderNotificationDto } from './notifications.js'
 import type { CdekShipmentDto } from './cdek.js'
 import type { CisCountry, CisDeliveryDestination } from './cis.js'
 import type { PublicOrderMaterial } from './materials.js'
+import type { GiftSource, PublicOrderSpin, RouletteTier } from './roulette.js'
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'failed' | 'cancelled'
 
@@ -56,6 +57,8 @@ export interface OrderItemSnapshot {
   priceRub: number
   /** Добавка (открытка, упаковка): не входит в порог подарка, доставку и скидки. */
   isAddon?: true
+  /** Редкость выпавшего приза рулетки (у остальных строк нет). */
+  rouletteTier?: RouletteTier
 }
 
 export interface OrderItem {
@@ -69,6 +72,8 @@ export interface OrderItem {
   lineTotalRub: number | null
   /** Подарок к заказу: строка за 0 ₽, в чек оплаты не входит. */
   isGift?: boolean
+  /** Откуда подарок: порог заказа или рулетка; null у обычных строк и старых заказов. */
+  giftSource?: GiftSource | null
 }
 
 export interface DeliveryAddress {
@@ -274,4 +279,9 @@ export interface PublicOrderStatus {
    * Яндекс Пэй: ссылка на форму Яндекса для кнопки «Оплатить».
    */
   paymentUrl?: string | null
+  /**
+   * Только при верном секрете заказа (?t=): рулетка. null или нет поля — заказ
+   * не участвует в рулетке.
+   */
+  spin?: PublicOrderSpin | null
 }
