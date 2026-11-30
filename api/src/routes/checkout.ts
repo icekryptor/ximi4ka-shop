@@ -32,7 +32,11 @@ import { isYandexPayAvailable } from '../lib/payments/yandexPay/config.js'
 import { loadGift } from '../lib/gift.js'
 import { loadCart } from '../lib/shipping/cart.js'
 import { packCart, type PackLine } from '../lib/shipping/pack.js'
-import { deliveryConfigFromEnv, quoteDelivery } from '../lib/shipping/quote.js'
+import {
+  DeliveryUnavailableError,
+  deliveryConfigFromEnv,
+  quoteDelivery,
+} from '../lib/shipping/quote.js'
 import { nextOrderNumber } from '../lib/orderNumber.js'
 import { isUniqueViolation } from '../lib/pgErrors.js'
 import { findCustomerSession } from '../lib/account/session.js'
@@ -228,11 +232,24 @@ checkoutRouter.post('/', async (req, res, next) => {
     if (delivery.method === 'cdek_manual_cis') {
       shippingRub = cisShippingRub(delivery.country, subtotalRub - discountRub)
     } else {
-      // Порог бесплатной доставки — по сумме, которую платят за товары.
-      quote = await quoteDelivery(
-        { destination: delivery, subtotalRub: subtotalRub - discountRub, packages: quotePackages },
-        { cdek: getCdekClient(), config: deliveryConfigFromEnv() },
-      )
+      // Порог бесплатной доставки — по сумме, которую платят за товары. СДЭК
+      // отказал в тарифе — заказ не создаём: иначе покупатель оплатит доставку,
+      // которую СДЭК потом не примет (XM-2026-00153).
+      try {
+        quote = await quoteDelivery(
+          {
+            destination: delivery,
+            subtotalRub: subtotalRub - discountRub,
+            packages: quotePackages,
+          },
+          { cdek: getCdekClient(), config: deliveryConfigFromEnv() },
+        )
+      } catch (err) {
+        if (err instanceof DeliveryUnavailableError) {
+          throw badRequest('delivery_unavailable', err.message)
+        }
+        throw err
+      }
       shippingRub = quote.customerPriceRub
     }
     // Промо берётся с суммы товаров после оптовых скидок. Доставка и порог

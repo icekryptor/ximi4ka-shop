@@ -4,8 +4,13 @@ import { getCdekClient } from '../../lib/cdek/index.js'
 import { loadCart } from '../../lib/shipping/cart.js'
 import { deliveryEta } from '../../lib/shipping/eta.js'
 import { packCart } from '../../lib/shipping/pack.js'
-import { deliveryConfigFromEnv, quoteDelivery } from '../../lib/shipping/quote.js'
+import {
+  DeliveryUnavailableError,
+  deliveryConfigFromEnv,
+  quoteDelivery,
+} from '../../lib/shipping/quote.js'
 import { CheckoutSchema, QuoteDestinationSchema } from '../checkout.schemas.js'
+import { badRequest } from '../errors.js'
 import { rateLimit } from '../middleware/rateLimit.js'
 
 export const publicShippingRouter: Router = Router()
@@ -39,7 +44,13 @@ publicShippingRouter.post(
       const tariffs = { pvz: config.tariffPvz, courier: config.tariffCourier }
       res.json({ data: { subtotalRub, discountRub, packages, quote, tariffs } })
     } catch (err) {
-      next(err)
+      // СДЭК не везёт выбранным способом — тот же код, что вернёт чекаут: витрина
+      // покажет текст вместо цены и не даст оформить.
+      next(
+        err instanceof DeliveryUnavailableError
+          ? badRequest('delivery_unavailable', err.message)
+          : err,
+      )
     }
   },
 )

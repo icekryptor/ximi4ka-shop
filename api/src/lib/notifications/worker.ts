@@ -1,15 +1,30 @@
 import type { NotificationChannel } from '@ximi4ka-shop/shared'
 import { AppDataSource } from '../../config/dataSource.js'
+import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
 import { Product } from '../../entities/Product.js'
 import { OrderNotification } from '../../entities/OrderNotification.js'
+import { cdekTrackingUrl } from '../cdek/trackingUrl.js'
 import { GoogleSheetsClient, SheetsConfigError } from '../google/sheets.js'
+import {
+  getMailHealth,
+  getMailer,
+  recordMailFailure,
+  recordMailSuccess,
+  type Mailer,
+} from '../mail/mailer.js'
 import { TelegramBot, TelegramConfigError } from '../telegram/bot.js'
-import { allReagentsPerSet, managerAlertText, sheetRow, telegramCard } from './format.js'
-import { CHANNELS, TELEGRAM_EVENT, isManagerAlert } from './outbox.js'
+import {
+  allReagentsPerSet,
+  managerAlertText,
+  sheetRow,
+  telegramCard,
+  trackEmail,
+} from './format.js'
+import { TELEGRAM_EVENT, isManagerAlert } from './outbox.js'
 import { RateLimitError } from './rateLimit.js'
 
-// Доставка очереди order_notifications в Google Таблицу и Telegram. Тик —
+// Доставка очереди order_notifications в Google Таблицу, Telegram и почту покупателю. Тик —
 // раз в 10 с, одна обработка за раз внутри процесса: api — один контейнер,
 // поэтому блокировки строк не нужны. Доставка «хотя бы один раз»: если
 // процесс упал между отправкой и отметкой, запись уйдёт повторно — строка
@@ -29,12 +44,20 @@ const BATCH_SIZE = 20
 export const MAX_DELIVERIES_PER_TICK: Record<NotificationChannel, number> = {
   sheets: 3,
   telegram: 3,
+  email: 3,
 }
+// Каналы, которые обходит обработчик, — по порядку.
+const WORKER_CHANNELS: NotificationChannel[] = ['sheets', 'telegram', 'email']
+// SMTP не пускает ящик (EAUTH: 17.11.2026 Яндекс отключал SMTP на дни) — письма
+// ждут почту, не тратя попытки, но не дольше недели: трек после вручения не нужен.
+export const MAIL_DOWN_PAUSE_MS = 15 * 60_000
+export const EMAIL_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 // Пауза после 429 не короче этой, даже если сервис просит меньше.
 export const MIN_RATE_LIMIT_PAUSE_MS = 30_000
 const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   sheets: 'Google Таблицы',
   telegram: 'Telegram',
+  email: 'почты',
 }
 
 export function nextDelayMs(attempts: number): number {
@@ -55,6 +78,8 @@ export function retryWindowMs(attempts: number): number {
 export interface NotificationChannels {
   sheets: Pick<GoogleSheetsClient, 'upsertOrderRow'> | null
   telegram: Pick<TelegramBot, 'sendMessage'> | null
+  // Почта покупателю. null — SMTP не настроен (в проде без SMTP_HOST): письма ждут.
+  email: Pick<Mailer, 'send'> | null
 }
 
 // Битый ключ Google не должен ронять api: канал выключается, причина — в лог.
@@ -65,11 +90,52 @@ export function channelsFromEnv(env: NodeJS.ProcessEnv = process.env): Notificat
   } catch (err) {
     console.error(`notifications: Google Таблица выключена — ${(err as Error).message}`)
   }
-  return { sheets, telegram: TelegramBot.fromEnv(env) }
+  // Письма покупателям — только через настоящий SMTP: в dev без SMTP_HOST
+  // getMailer отдал бы ящик в памяти, и письма отмечались бы доставленными.
+  const email = env.SMTP_HOST?.trim() ? getMailer(env) : null
+  return { sheets, telegram: TelegramBot.fromEnv(env), email }
+}
+
+// Письмо, которое нельзя доставить по существу: нет данных для письма.
+class EmailDataError extends Error {
+  override name = 'EmailDataError'
+}
+
+// Почтовый сервер отверг получателя (EENVELOPE): повтор того же адреса не поможет.
+function isRejectedRecipient(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === 'EENVELOPE'
 }
 
 function isConfigError(err: unknown): boolean {
-  return err instanceof SheetsConfigError || err instanceof TelegramConfigError
+  return (
+    err instanceof SheetsConfigError ||
+    err instanceof TelegramConfigError ||
+    err instanceof EmailDataError ||
+    isRejectedRecipient(err)
+  )
+}
+
+function isMailAuthError(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === 'EAUTH'
+}
+
+const MAILBOX_DOWN_CODES = new Set(['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'])
+
+function isMailboxDown(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return typeof code === 'string' && MAILBOX_DOWN_CODES.has(code)
+}
+
+function mailErrorCode(err: unknown): string {
+  if (err instanceof EmailDataError) return err.message
+  const code = (err as { code?: unknown; responseCode?: unknown } | null) ?? {}
+  if (typeof code.code === 'string') return code.code
+  if (typeof code.responseCode === 'number') return `SMTP ${code.responseCode}`
+  return err instanceof Error ? err.name : 'unknown_error'
+}
+
+function shipmentOf(orderId: string): Promise<CdekShipment | null> {
+  return AppDataSource.getRepository(CdekShipment).findOneBy({ orderId })
 }
 
 // Реактивы, из которых собирается «Запас всех реактивов»: опубликованные товары
@@ -97,15 +163,48 @@ async function deliver(
   row: OrderNotification,
   order: Order,
   channels: NotificationChannels,
+  env: NodeJS.ProcessEnv,
+  now: Date,
 ): Promise<{ telegramMessageId?: number }> {
   if (row.channel === 'sheets') {
     await channels.sheets!.upsertOrderRow(order.orderNumber, sheetRow(order))
     return {}
   }
+  if (row.channel === 'email') {
+    if (row.eventKey !== 'cdek:track') {
+      throw new EmailDataError(`Письмо для события ${row.eventKey} не предусмотрено`)
+    }
+    if (now.getTime() - row.createdAt.getTime() >= EMAIL_MAX_AGE_MS) {
+      // Почта не работала дольше недели — трек уже не новость, а покупатель,
+      // скорее всего, получил посылку. Менеджер видит это в админке.
+      throw new EmailDataError('Письмо устарело: почта не работала дольше недели — не отправлено')
+    }
+    const shipment = await shipmentOf(order.id)
+    const cdekNumber = shipment?.cdekNumber
+    if (!cdekNumber) throw new EmailDataError('У заказа нет трек-номера СДЭК')
+    if (!order.customerEmail.trim()) throw new EmailDataError('У покупателя нет почты')
+    try {
+      await channels.email!.send(
+        trackEmail(order, cdekNumber, {
+          webOrigin: env.WEB_ORIGIN ?? '',
+          trackingUrl: cdekTrackingUrl(cdekNumber),
+        }),
+      )
+      recordMailSuccess()
+    } catch (err) {
+      // Почту целиком считаем сломанной только по отказу ящика или сети —
+      // не по отказу одного письма (иначе скрылся бы вход по почте для всех).
+      if (isMailboxDown(err)) recordMailFailure(err)
+      throw err
+    }
+    return {}
+  }
   const bot = channels.telegram!
   if (isManagerAlert(row.eventKey)) {
     // Сигнал менеджеру — отдельное сообщение, не карточка: id не сохраняем.
-    await bot.sendMessage(managerAlertText(order, row.eventKey))
+    const cdekError =
+      row.eventKey === 'cdek:failed' ? ((await shipmentOf(order.id))?.lastError ?? null) : null
+    await bot.sendMessage(managerAlertText(order, row.eventKey, { cdekError }))
     return {}
   }
   if (row.eventKey !== TELEGRAM_EVENT) {
@@ -163,6 +262,7 @@ async function processRow(
   row: OrderNotification,
   channels: NotificationChannels,
   now: Date,
+  env: NodeJS.ProcessEnv,
 ): Promise<RowOutcome> {
   const repo = AppDataSource.getRepository(OrderNotification)
   const attempts = row.attempts + 1
@@ -172,7 +272,7 @@ async function processRow(
       relations: { items: true },
     })
     if (!order) throw new SheetsConfigError('Заказ удалён')
-    const delivery = await deliver(row, order, channels)
+    const delivery = await deliver(row, order, channels, env, now)
     // Id карточки в чате и отметка «доставлено» — одной транзакцией: узкое
     // окно дубля карточки при падении процесса между двумя отдельными
     // записями (найдено ревью).
@@ -205,8 +305,28 @@ async function processRow(
       return 'rateLimited'
     }
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000)
+    if (
+      row.channel === 'email' &&
+      isMailAuthError(err) &&
+      now.getTime() - row.createdAt.getTime() < EMAIL_MAX_AGE_MS
+    ) {
+      // Ящик не пускает — дело не в письме: ждём почту, остальные письма тоже
+      // (канал до конца тика не трогаем — 'rateLimited').
+      await repo.update(row.id, {
+        lastError: `почта не пускает (${mailErrorCode(err)}), повтор через ${MAIL_DOWN_PAUSE_MS / 60_000} мин`,
+        nextAttemptAt: new Date(now.getTime() + MAIL_DOWN_PAUSE_MS),
+      })
+      console.warn(
+        `notifications: email/${row.eventKey} заказа ${row.orderId} — SMTP не пускает, ждём почту`,
+      )
+      return 'rateLimited'
+    }
     const outcome: RowOutcome =
-      isConfigError(err) || retryWindowMs(attempts) >= GIVE_UP_AFTER_MS ? 'failed' : 'retried'
+      isConfigError(err) ||
+      retryWindowMs(attempts) >= GIVE_UP_AFTER_MS ||
+      (row.channel === 'email' && now.getTime() - row.createdAt.getTime() >= EMAIL_MAX_AGE_MS)
+        ? 'failed'
+        : 'retried'
     if (outcome === 'failed') {
       await repo.update(row.id, { attempts, lastError: message, failedAt: now })
     } else {
@@ -216,22 +336,27 @@ async function processRow(
         nextAttemptAt: new Date(now.getTime() + nextDelayMs(attempts)),
       })
     }
-    console.error(
-      `notifications: ${row.channel}/${row.eventKey} заказа ${row.orderId} — ${message}`,
-    )
+    // Ошибка почты может содержать адрес покупателя — в лог только код,
+    // полный текст виден в админке (last_error).
+    const logged = row.channel === 'email' ? mailErrorCode(err) : message
+    console.error(`notifications: ${row.channel}/${row.eventKey} заказа ${row.orderId} — ${logged}`)
     return outcome
   }
 }
 
 export async function processDueNotifications(
   channels: NotificationChannels,
-  { now = new Date() }: { now?: Date } = {},
+  { now = new Date(), env = process.env }: { now?: Date; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ sent: number; retried: number; failed: number }> {
   const result = { sent: 0, retried: 0, failed: 0 }
   const repo = AppDataSource.getRepository(OrderNotification)
 
-  for (const channel of CHANNELS) {
+  for (const channel of WORKER_CHANNELS) {
     if (channels[channel] === null) continue
+    // Ящик не пускает (вход отклонён или сервер недоступен) — письма ждут, пока
+    // проверка почты (startMailHealthProbe, раз в 5 мин) не увидит её живой:
+    // не долбим SMTP попыткой каждые 10 с.
+    if (channel === 'email' && !getMailHealth().healthy) continue
     let deliveries = 0
     for (const row of await dueRows(channel, now)) {
       // Остальное — в следующем тике: записи остаются готовыми к отправке.
@@ -252,7 +377,7 @@ export async function processDueNotifications(
       if (blocked) continue
 
       deliveries += 1
-      const outcome = await processRow(row, channels, now)
+      const outcome = await processRow(row, channels, now, env)
       // Упёрлись в лимит сервиса — до конца тика канал не трогаем.
       if (outcome === 'rateLimited') {
         result.retried += 1
@@ -269,7 +394,7 @@ export function startNotificationWorker(
   channels: NotificationChannels = channelsFromEnv(),
   intervalMs: number = WORKER_INTERVAL_MS,
 ): NodeJS.Timeout | null {
-  if (!channels.sheets && !channels.telegram) return null
+  if (!channels.sheets && !channels.telegram && !channels.email) return null
   let running = false
   const timer = setInterval(() => {
     if (running) return

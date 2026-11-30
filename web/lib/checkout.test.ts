@@ -144,6 +144,12 @@ describe('validateCheckoutForm — доставка', () => {
       'Не удалось рассчитать доставку — нажмите «Повторить расчёт»',
     )
   })
+
+  it('СДЭК не везёт выбранным способом — оформить нельзя', () => {
+    expect(
+      validateCheckoutForm(validFields, { ...PVZ_READY, quoteStatus: 'unavailable' }).delivery,
+    ).toBe('СДЭК не доставляет выбранным способом — выберите другой')
+  })
 })
 
 describe('normalizeTelegramHandle (форма)', () => {

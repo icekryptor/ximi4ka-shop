@@ -14,7 +14,7 @@ import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
 import { OrderItem } from '../../entities/OrderItem.js'
 import { ProductImage } from '../../entities/ProductImage.js'
-import { cdekTrackingUrl } from '../../routes/public/orders.js'
+import { cdekTrackingUrl } from '../cdek/trackingUrl.js'
 import { badRequest } from '../../routes/errors.js'
 
 export function toProfile(c: Customer, last: LastDelivery | null): CustomerProfile {

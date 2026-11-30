@@ -4,14 +4,18 @@ import { AppDataSource } from '../../config/dataSource.js'
 import { Order } from '../../entities/Order.js'
 import { OrderItem } from '../../entities/OrderItem.js'
 import { OrderNotification } from '../../entities/OrderNotification.js'
+import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Product } from '../../entities/Product.js'
 import { ProductCategory } from '../../entities/ProductCategory.js'
 import { SheetsConfigError } from '../google/sheets.js'
 import { enqueueOrderEvent } from './outbox.js'
 import { RateLimitError } from './rateLimit.js'
 import { TelegramBot } from '../telegram/bot.js'
+import { getMailHealth, resetMailHealthForTests } from '../mail/mailer.js'
 import {
+  EMAIL_MAX_AGE_MS,
   GIVE_UP_AFTER_MS,
+  MAIL_DOWN_PAUSE_MS,
   MAX_DELIVERIES_PER_TICK,
   channelsFromEnv,
   nextDelayMs,
@@ -76,7 +80,7 @@ async function enqueue(
   )
 }
 
-function row(orderId: string, channel: 'sheets' | 'telegram', eventKey: string) {
+function row(orderId: string, channel: 'sheets' | 'telegram' | 'email', eventKey: string) {
   return AppDataSource.getRepository(OrderNotification).findOneByOrFail({
     orderId,
     channel,
@@ -87,11 +91,18 @@ function row(orderId: string, channel: 'sheets' | 'telegram', eventKey: string) 
 function fakeChannels(): NotificationChannels & {
   sheets: { upsertOrderRow: ReturnType<typeof vi.fn> }
   telegram: { sendMessage: ReturnType<typeof vi.fn> }
+  email: { send: ReturnType<typeof vi.fn> }
 } {
   return {
     sheets: { upsertOrderRow: vi.fn().mockResolvedValue(undefined) },
     telegram: { sendMessage: vi.fn().mockResolvedValue(501) },
+    email: { send: vi.fn().mockResolvedValue(undefined) },
   }
+}
+
+async function seedCdekShipment(orderId: string, overrides: Partial<CdekShipment> = {}) {
+  const repo = AppDataSource.getRepository(CdekShipment)
+  return repo.save(repo.create({ orderId, ...overrides }))
 }
 
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000)
@@ -114,6 +125,7 @@ describe('processDueNotifications', () => {
   })
   beforeEach(async () => {
     await AppDataSource.query('TRUNCATE orders, order_items RESTART IDENTITY CASCADE')
+    resetMailHealthForTests()
   })
 
   it('created: строка в таблицу, в чат ничего — неоплаченный заказ складу не нужен', async () => {
@@ -209,6 +221,204 @@ describe('processDueNotifications', () => {
     expect(text).toContain('оплатой при получении')
     expect(replyTo).toBeUndefined()
     // Карточка заказа уже была — сигнал её id не перезаписывает.
+    const saved = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
+    expect(saved.telegramMessageId).toBe(777)
+  })
+
+  it('трек СДЭК — письмо покупателю: номер, ссылка СДЭК и страница заказа; в таблицу и чат ничего', async () => {
+    const order = await seedOrder({
+      status: 'paid',
+      customerName: 'Мария <b>',
+      customerEmail: 'buyer@example.com',
+    })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', minutesAgo(1))
+    const channels = fakeChannels()
+
+    const result = await processDueNotifications(channels, {
+      now: NOW,
+      env: { WEB_ORIGIN: 'https://ximi4ka.ru/' },
+    })
+
+    expect(result).toEqual({ sent: 1, retried: 0, failed: 0 })
+    expect(channels.sheets.upsertOrderRow).not.toHaveBeenCalled()
+    expect(channels.telegram.sendMessage).not.toHaveBeenCalled()
+    expect(channels.email.send).toHaveBeenCalledTimes(1)
+    const msg = channels.email.send.mock.calls[0][0]
+    expect(msg.to).toBe('buyer@example.com')
+    expect(msg.subject).toContain(order.orderNumber)
+    expect(msg.subject).toContain('10325990882')
+    for (const body of [msg.text, msg.html]) {
+      expect(body).toContain('10325990882')
+      expect(body).toContain('https://www.cdek.ru/ru/tracking?order_id=10325990882')
+      expect(body).toContain(
+        `https://ximi4ka.ru/order/${order.orderNumber}#t=${encodeURIComponent(order.publicToken)}`,
+      )
+    }
+    expect(msg.html).toContain('Мария &lt;b&gt;')
+    expect(msg.html).not.toContain('Мария <b>')
+    expect((await row(order.id, 'email', 'cdek:track')).sentAt).toEqual(NOW)
+  })
+
+  it('трек СДЭК: адрес отклонён почтовым сервером — сразу сдаёмся, без повторов', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'nobody@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', minutesAgo(1))
+    const channels = fakeChannels()
+    channels.email.send.mockRejectedValue(
+      Object.assign(new Error('Recipient rejected'), { code: 'EENVELOPE' }),
+    )
+    const errorSpy = silenceConsoleError()
+
+    const result = await processDueNotifications(channels, { now: NOW })
+
+    expect(result).toEqual({ sent: 0, retried: 0, failed: 1 })
+    expect((await row(order.id, 'email', 'cdek:track')).failedAt).toEqual(NOW)
+    errorSpy.mockRestore()
+  })
+
+  it('трек СДЭК: почта недоступна — повтор по расписанию', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'buyer@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', minutesAgo(1))
+    const channels = fakeChannels()
+    channels.email.send.mockRejectedValue(new Error('535 Authentication failed'))
+    const errorSpy = silenceConsoleError()
+
+    const result = await processDueNotifications(channels, { now: NOW })
+
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0 })
+    const saved = await row(order.id, 'email', 'cdek:track')
+    expect(saved.failedAt).toBeNull()
+    expect(saved.nextAttemptAt).toEqual(new Date(NOW.getTime() + nextDelayMs(1)))
+    errorSpy.mockRestore()
+  })
+
+  it('SMTP не пускает (EAUTH) — письмо ждёт почту, попытки не тратятся, остальные письма — до следующего раза', async () => {
+    const first = await seedOrder({ status: 'paid', customerEmail: 'a@example.com' })
+    const second = await seedOrder({ status: 'paid', customerEmail: 'b@example.com' })
+    // Разное время постановки: при равном порядок решал бы случайный uuid.
+    for (const [o, age] of [
+      [first, 2],
+      [second, 1],
+    ] as const) {
+      await seedCdekShipment(o.id, { state: 'created', cdekNumber: '10325990882' })
+      await enqueue(o.id, 'cdek:track', minutesAgo(age))
+    }
+    const channels = fakeChannels()
+    channels.email.send.mockRejectedValue(
+      Object.assign(new Error('Invalid login: 525 5.7.13 Error: SMTP disabled'), { code: 'EAUTH' }),
+    )
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const result = await processDueNotifications(channels, { now: NOW })
+
+    expect(result).toEqual({ sent: 0, retried: 1, failed: 0 })
+    expect(channels.email.send).toHaveBeenCalledTimes(1)
+    const saved = await row(first.id, 'email', 'cdek:track')
+    expect(saved.attempts).toBe(0)
+    expect(saved.failedAt).toBeNull()
+    expect(saved.nextAttemptAt).toEqual(new Date(NOW.getTime() + MAIL_DOWN_PAUSE_MS))
+    expect(warnSpy.mock.calls.flat().join(' ')).not.toContain('a@example.com')
+    expect(getMailHealth().healthy).toBe(false)
+
+    // Пока проверка почты не увидит её живой, канал не трогаем вовсе.
+    channels.email.send.mockClear()
+    const later = new Date(NOW.getTime() + MAIL_DOWN_PAUSE_MS + 1000)
+    expect(await processDueNotifications(channels, { now: later })).toEqual({
+      sent: 0,
+      retried: 0,
+      failed: 0,
+    })
+    expect(channels.email.send).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
+  it('отказ одного письма (не ящика) — почта считается живой', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'nobody@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', minutesAgo(1))
+    const channels = fakeChannels()
+    channels.email.send.mockRejectedValue(
+      Object.assign(new Error('Recipient rejected'), { code: 'EENVELOPE' }),
+    )
+    const errorSpy = silenceConsoleError()
+
+    await processDueNotifications(channels, { now: NOW })
+
+    expect(getMailHealth().healthy).toBe(true)
+    errorSpy.mockRestore()
+  })
+
+  it('письмо старше недели не отправляем, даже если почта работает', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'a@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', new Date(NOW.getTime() - EMAIL_MAX_AGE_MS - 60_000))
+    const channels = fakeChannels()
+    const errorSpy = silenceConsoleError()
+
+    expect(await processDueNotifications(channels, { now: NOW })).toEqual({
+      sent: 0,
+      retried: 0,
+      failed: 1,
+    })
+    expect(channels.email.send).not.toHaveBeenCalled()
+    expect((await row(order.id, 'email', 'cdek:track')).lastError).toContain('устарело')
+    errorSpy.mockRestore()
+  })
+
+  it('SMTP не пускает больше недели — письмо сдаётся', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'a@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', new Date(NOW.getTime() - EMAIL_MAX_AGE_MS - 60_000))
+    const channels = fakeChannels()
+    channels.email.send.mockRejectedValue(
+      Object.assign(new Error('Invalid login'), { code: 'EAUTH' }),
+    )
+    const errorSpy = silenceConsoleError()
+
+    expect(await processDueNotifications(channels, { now: NOW })).toEqual({
+      sent: 0,
+      retried: 0,
+      failed: 1,
+    })
+    expect((await row(order.id, 'email', 'cdek:track')).failedAt).toEqual(NOW)
+    errorSpy.mockRestore()
+  })
+
+  it('почта не настроена — письма ждут, остальные каналы работают', async () => {
+    const order = await seedOrder({ status: 'paid', customerEmail: 'buyer@example.com' })
+    await seedCdekShipment(order.id, { state: 'created', cdekNumber: '10325990882' })
+    await enqueue(order.id, 'cdek:track', minutesAgo(1))
+    const channels = { ...fakeChannels(), email: null }
+
+    expect(await processDueNotifications(channels, { now: NOW })).toEqual({
+      sent: 0,
+      retried: 0,
+      failed: 0,
+    })
+    expect((await row(order.id, 'email', 'cdek:track')).sentAt).toBeNull()
+  })
+
+  it('СДЭК не принял заказ — сигнал в чат с текстом ошибки и что делать', async () => {
+    const order = await seedOrder({ status: 'paid', telegramMessageId: 777 })
+    await seedCdekShipment(order.id, {
+      state: 'failed',
+      lastError: 'По данному направлению выбранный тариф <недоступен>',
+    })
+    await enqueue(order.id, 'cdek:failed', minutesAgo(1))
+    const channels = fakeChannels()
+
+    const result = await processDueNotifications(channels, { now: NOW })
+
+    expect(result).toEqual({ sent: 1, retried: 0, failed: 0 })
+    expect(channels.sheets.upsertOrderRow).not.toHaveBeenCalled()
+    expect(channels.email.send).not.toHaveBeenCalled()
+    const [text] = channels.telegram.sendMessage.mock.calls[0]
+    expect(text).toContain(order.orderNumber)
+    expect(text).toContain('не создан в СДЭК')
+    expect(text).toContain('тариф &lt;недоступен&gt;')
+    expect(text).toContain('трек')
     const saved = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
     expect(saved.telegramMessageId).toBe(777)
   })
@@ -446,7 +656,7 @@ describe('processDueNotifications', () => {
   it('за тик не больше лимита доставок на канал, остальное ждёт следующего тика', async () => {
     // 3 за тик (10 с) — около 18 в минуту: Telegram пускает ~20 сообщений в
     // минуту в группу, Google — ~60 запросов в минуту (upsert — 2–3 запроса).
-    expect(MAX_DELIVERIES_PER_TICK).toEqual({ sheets: 3, telegram: 3 })
+    expect(MAX_DELIVERIES_PER_TICK).toEqual({ sheets: 3, telegram: 3, email: 3 })
     const perTick = Math.max(...Object.values(MAX_DELIVERIES_PER_TICK))
     const orders: Order[] = []
     for (let i = 0; i < 2 * perTick + 1; i += 1) {
@@ -559,6 +769,8 @@ describe('channelsFromEnv', () => {
     })
     expect(channels.sheets).toBeNull()
     expect(channels.telegram).toBeInstanceOf(TelegramBot)
+    // Без SMTP_HOST писем покупателям нет — и в dev тоже.
+    expect(channels.email).toBeNull()
     expect(errorSpy).toHaveBeenCalledTimes(1)
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Google Таблица выключена — GOOGLE_SERVICE_ACCOUNT_JSON'),

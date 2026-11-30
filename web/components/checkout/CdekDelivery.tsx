@@ -36,6 +36,7 @@ function methodLabel(method: DeliveryMethod, view: QuoteView): string {
   const title = METHOD_TITLES[method]
   if (view.status === 'loading') return `${title} — ${view.refining ? 'пересчитываем' : 'считаем'}…`
   if (view.status === 'error') return `${title} — не удалось рассчитать`
+  if (view.status === 'unavailable') return `${title} — недоступно`
   if (!view.quote) return title
   const price =
     view.quote.customerPriceRub === 0 ? 'бесплатно' : formatRub(view.quote.customerPriceRub)
@@ -52,7 +53,12 @@ export function CdekDelivery({ delivery: d, shipping, errors }: Props) {
   const streetError = d.courier.street.trim() === '' ? errors.street : undefined
   const postalCode = d.courier.postalCode.trim()
   const postalError = postalCode === '' || isPostalCode(postalCode) ? undefined : errors.postalCode
-  const deliveryError = d.quotes[d.method].status === 'ready' ? undefined : errors.delivery
+  const selected = d.quotes[d.method]
+  // Отказ СДЭК виден сразу текстом сервера — ошибку формы поверх не дублируем.
+  const unavailableMessage =
+    selected.status === 'unavailable' ? (selected.unavailableMessage ?? null) : null
+  const deliveryError =
+    selected.status === 'ready' || unavailableMessage ? undefined : errors.delivery
   const quoteFailed = METHODS.some((m) => d.quotes[m].status === 'error')
 
   // Карта стоит вне условия «город выбран»: первая буква в поле «Город»
@@ -105,6 +111,11 @@ export function CdekDelivery({ delivery: d, shipping, errors }: Props) {
             >
               Повторить расчёт
             </button>
+          )}
+          {unavailableMessage && (
+            <p role="alert" className={ERROR_CLASS}>
+              {unavailableMessage}
+            </p>
           )}
         </fieldset>
       )}

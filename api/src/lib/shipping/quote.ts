@@ -5,6 +5,7 @@ import type {
   ShippingPackage,
 } from '@ximi4ka-shop/shared'
 import { handoverDateTime } from '@ximi4ka-shop/shared/types/deliveryDates'
+import { CdekError } from '../cdek/client.js'
 import { SHIPPING_RULES } from './rates.js'
 
 // Отгрузка всегда одна: магазин относит посылку в ПВЗ СДЭК в Москве.
@@ -97,10 +98,48 @@ function toLocation(destination: QuoteDestination): Record<string, unknown> {
   return loc
 }
 
+const UNAVAILABLE_MESSAGES: Record<DeliveryDestination['method'], string> = {
+  cdek_pvz:
+    'СДЭК не доставляет до пунктов выдачи в этот город — выберите доставку курьером или другой город',
+  cdek_courier:
+    'СДЭК не доставляет курьером по этому адресу — выберите пункт выдачи или другой адрес',
+}
+
+// СДЭК ответил, но везти отказался: тариф недоступен по направлению, нет
+// склада в городе, не подходит посылка. Запасная ставка тут не спасает —
+// покупатель заплатил бы за доставку, которую СДЭК не примет (XM-2026-00153).
+export class DeliveryUnavailableError extends Error {
+  constructor(
+    public method: DeliveryDestination['method'],
+    public tariffCode: number,
+    public cdekCode: string,
+  ) {
+    super(UNAVAILABLE_MESSAGES[method])
+    this.name = 'DeliveryUnavailableError'
+  }
+}
+
+// Коды калькулятора СДЭК «так не везём» (проверено в песочнице 28.11.2026):
+// тариф недоступен по направлению — тот же отказ, что получил XM-2026-00153 при
+// создании заказа, — и нет склада СДЭК в городе. Только явный список: любой
+// другой 4xx (вес, габариты, дата, нераспознанный адрес) может быть ошибкой
+// нашего запроса, и запрет оформления для всех покупателей хуже запасной ставки.
+const CDEK_REFUSAL_CODES = new Set(['err_result_service_empty', 'err_pvz_with_tariff_mistake'])
+
+function isCdekRefusal(err: unknown): err is CdekError {
+  return (
+    err instanceof CdekError &&
+    err.status >= 400 &&
+    err.status < 500 &&
+    CDEK_REFUSAL_CODES.has(err.code)
+  )
+}
+
 // Единственное место, где считается цена доставки для покупателя — его
 // вызывают и расчёт в корзине, и чекаут. Бесплатный порог: ПВЗ — от 2900 ₽,
 // курьер — от 5000 ₽ (SHIPPING_RULES). Ниже порога — цена СДЭК. Если СДЭК не
-// ответил, заказ не теряем: берём прежнюю фиксированную ставку.
+// ответил, заказ не теряем: берём прежнюю фиксированную ставку. Если СДЭК
+// ответил, что так не везёт, — DeliveryUnavailableError, цены нет.
 export async function quoteDelivery(
   input: { destination: QuoteDestination; subtotalRub: number; packages: ShippingPackage[] },
   { cdek, config, now = () => new Date() }: QuoteDeps,
@@ -135,7 +174,12 @@ export async function quoteDelivery(
       free,
       source: 'cdek',
     }
-  } catch {
+  } catch (err) {
+    if (isCdekRefusal(err)) {
+      // В лог — только код СДЭК, без адреса покупателя.
+      console.warn(`[shipping] СДЭК отказал в тарифе ${tariffCode}: ${err.code}`)
+      throw new DeliveryUnavailableError(destination.method, tariffCode, err.code)
+    }
     return {
       method: destination.method,
       tariffCode,

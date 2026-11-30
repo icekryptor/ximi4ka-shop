@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import request from 'supertest'
 import { AppDataSource } from '../../config/dataSource.js'
 import { createApp } from '../../app.js'
+import { CdekError } from '../../lib/cdek/client.js'
 import { setCdekClientForTests } from '../../lib/cdek/index.js'
 import { clearCdekLocationCache } from '../../lib/cdek/locations.js'
 import { setPickupPointsForTests } from '../../lib/ycp/pickupPoints.js'
@@ -70,6 +71,25 @@ describe('POST /api/v1/checkout/delivery/options', () => {
       '/calculator/tariff',
       expect.objectContaining({ tariff_code: 136, to_location: { code: 44 } }),
     )
+  })
+
+  it('СДЭК не везёт тарифом в город пункта — вариантов нет, а не запасная цена', async () => {
+    const p = await seedYcpProduct()
+    setPickupPointsForTests([makePickupEntry('PIT4', 24221)])
+    stubCdek(async () => {
+      throw new CdekError(400, 'err_result_service_empty', 'тариф недоступен', [
+        { code: 'err_result_service_empty', message: 'тариф недоступен' },
+      ])
+    })
+    const res = await request(app)
+      .post(URL)
+      .set(ycpAuth)
+      .send({
+        items: [{ id: p.id, quantity: 1 }],
+        delivery_target: { delivery_method: 'pickup_point', address: { pickup_point_id: 'PIT4' } },
+      })
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ options: [], delivery_options: [] })
   })
 
   it('от 2900 ₽ за товары до ПВЗ — бесплатно', async () => {

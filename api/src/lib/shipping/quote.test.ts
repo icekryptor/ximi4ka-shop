@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CdekError } from '../cdek/client.js'
-import { quoteDelivery, deliveryConfigFromEnv } from './quote.js'
+import { DeliveryUnavailableError, quoteDelivery, deliveryConfigFromEnv } from './quote.js'
 import type { ShippingPackage } from '@ximi4ka-shop/shared'
 
 const packages: ShippingPackage[] = [
@@ -138,6 +138,79 @@ describe('quoteDelivery', () => {
       { cdek, config },
     )
     expect(quote).toMatchObject({ customerPriceRub: 0, free: true, source: 'fallback' })
+  })
+
+  // Так отвечает калькулятор СДЭК (песочница api.edu.cdek.ru, 28.11.2026, тариф
+  // 136 в Анадырь), и тот же текст пришёл с прода по заказу XM-2026-00153.
+  const tariffUnavailable = () =>
+    new CdekError(
+      400,
+      'err_result_service_empty',
+      'По данному направлению при заданных условиях выбранный тариф недоступен',
+      [
+        {
+          code: 'err_result_service_empty',
+          additional_code: '0xBC236B02',
+          message: 'По данному направлению при заданных условиях выбранный тариф недоступен',
+        },
+      ],
+    )
+
+  it('СДЭК ответил «тариф недоступен» — не цена по запасной ставке, а отказ', async () => {
+    const cdek = { post: vi.fn().mockRejectedValue(tariffUnavailable()) }
+    const err = await quoteDelivery(
+      { destination: pvz, subtotalRub: 1000, packages },
+      { cdek, config },
+    ).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DeliveryUnavailableError)
+    expect(err).toMatchObject({
+      method: 'cdek_pvz',
+      tariffCode: 136,
+      cdekCode: 'err_result_service_empty',
+    })
+    expect((err as Error).message).toMatch(/СДЭК не доставляет/)
+  })
+
+  it('отказ и от порога бесплатной доставки: бесплатно туда, куда СДЭК не везёт, нельзя', async () => {
+    const cdek = { post: vi.fn().mockRejectedValue(tariffUnavailable()) }
+    await expect(
+      quoteDelivery({ destination: courier, subtotalRub: 9000, packages }, { cdek, config }),
+    ).rejects.toMatchObject({ method: 'cdek_courier', tariffCode: 137 })
+  })
+
+  it('нет склада СДЭК в городе (err_pvz_with_tariff_mistake) — тоже недоступно', async () => {
+    const err = new CdekError(400, 'err_pvz_with_tariff_mistake', 'склада нет', [
+      { code: 'err_pvz_with_tariff_mistake', message: 'склада нет' },
+    ])
+    const cdek = { post: vi.fn().mockRejectedValue(err) }
+    await expect(
+      quoteDelivery({ destination: pvz, subtotalRub: 1000, packages }, { cdek, config }),
+    ).rejects.toBeInstanceOf(DeliveryUnavailableError)
+  })
+
+  it.each([
+    ['5xx', new CdekError(502, 'http_error', 'СДЭК ответил 502')],
+    ['429', new CdekError(429, 'too_many_requests', 'лимит')],
+    ['401', new CdekError(401, 'unauthorized', 'токен')],
+    ['403', new CdekError(403, 'forbidden', 'нет доступа')],
+    ['408', new CdekError(408, 'timeout', 'долго')],
+    ['токен не выдан', new CdekError(400, 'auth_failed', 'СДЭК не выдал токен')],
+    ['4xx без тела', new CdekError(404, 'http_error', 'СДЭК ответил 404')],
+    ['сеть', new CdekError(0, 'network_error', 'СДЭК недоступен')],
+    // Ошибка в нашем запросе (вес, габариты, дата) — не «СДЭК туда не возит»:
+    // запрет оформления для всех покупателей хуже запасной ставки.
+    [
+      'ошибка нашего запроса',
+      new CdekError(400, 've_calc_weight', 'вес', [{ code: 've_calc_weight', message: 'вес' }]),
+    ],
+    ['город не распознан', new CdekError(400, 'v2_recipient_location_not_recognized', 'город')],
+  ])('СДЭК недоступен (%s) — по-прежнему запасная ставка', async (_name, error) => {
+    const cdek = { post: vi.fn().mockRejectedValue(error) }
+    const quote = await quoteDelivery(
+      { destination: pvz, subtotalRub: 1000, packages },
+      { cdek, config },
+    )
+    expect(quote).toMatchObject({ customerPriceRub: 350, source: 'fallback' })
   })
 })
 

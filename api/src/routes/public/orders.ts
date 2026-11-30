@@ -4,6 +4,7 @@ import type { PublicOrderShipment } from '@ximi4ka-shop/shared'
 import { AppDataSource } from '../../config/dataSource.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
+import { cdekTrackingUrl } from '../../lib/cdek/trackingUrl.js'
 import { sendMaterialFile } from '../../lib/materials/files.js'
 import { findOrderMaterial, isUuid, listOrderMaterials } from '../../lib/materials/queries.js'
 import { notFound } from '../errors.js'
@@ -20,9 +21,7 @@ function tokenMatches(given: unknown, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-export function cdekTrackingUrl(cdekNumber: string): string {
-  return `https://www.cdek.ru/ru/tracking?order_id=${encodeURIComponent(cdekNumber)}`
-}
+export { cdekTrackingUrl }
 
 async function shipmentFor(orderId: string): Promise<PublicOrderShipment | null> {
   const s = await AppDataSource.getRepository(CdekShipment).findOneBy({ orderId })

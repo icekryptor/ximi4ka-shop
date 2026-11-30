@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { channelsForEvent, isManagerAlert } from './outbox.js'
-import { managerAlertText } from './format.js'
+import { managerAlertText, trackEmail } from './format.js'
 
 const order = {
   orderNumber: 'XM-2026-00042',
@@ -19,6 +19,13 @@ describe('сигналы менеджеру по заказам из Яндек�
     expect(channelsForEvent('status:paid')).toEqual(['sheets', 'telegram'])
   })
 
+  it('сбой СДЭК — сигнал в Telegram, трек — письмо покупателю', () => {
+    expect(channelsForEvent('cdek:failed')).toEqual(['telegram'])
+    expect(isManagerAlert('cdek:failed')).toBe(true)
+    expect(channelsForEvent('cdek:track')).toEqual(['email'])
+    expect(isManagerAlert('cdek:track')).toBe(false)
+  })
+
   it('оплата при получении: что случилось и что делать', () => {
     const text = managerAlertText(order, 'ycp:on_delivery')
     expect(text).toContain('XM-2026-00042')
@@ -34,5 +41,33 @@ describe('сигналы менеджеру по заказам из Яндек�
     expect(text).toContain('отмените её в СДЭК вручную')
     expect(text).toContain('возврат')
     expect(text).not.toContain('Заказ в Яндексе')
+  })
+})
+
+describe('сбой СДЭК и письмо с треком', () => {
+  it('сбой СДЭК без текста ошибки — сигнал без пустой строки «СДЭК:»', () => {
+    const text = managerAlertText(order, 'cdek:failed')
+    expect(text).toContain('не создан в СДЭК')
+    expect(text).toContain('«Создать в СДЭК»')
+    expect(text).not.toContain('СДЭК: ')
+  })
+
+  it('письмо без WEB_ORIGIN — без ссылки на заказ, ссылка СДЭК на месте', () => {
+    const mail = trackEmail(
+      {
+        orderNumber: 'XM-2026-00042',
+        customerName: '  ',
+        customerEmail: ' buyer@example.com ',
+        publicToken: 'tok',
+      },
+      '10325990882',
+      { webOrigin: '', trackingUrl: 'https://www.cdek.ru/ru/tracking?order_id=10325990882' },
+    )
+    expect(mail.to).toBe('buyer@example.com')
+    expect(mail.text.startsWith('Здравствуйте!')).toBe(true)
+    expect(mail.text).not.toContain('Страница заказа')
+    expect(mail.html).not.toContain('#t=')
+    expect(mail.text).toContain('https://www.cdek.ru/ru/tracking?order_id=10325990882')
+    expect(mail.text).not.toMatch(/\n\n\n/)
   })
 })

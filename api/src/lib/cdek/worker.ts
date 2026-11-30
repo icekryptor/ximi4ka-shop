@@ -183,7 +183,12 @@ async function submit(
   return 'submitted'
 }
 
-async function poll(s: CdekShipment, { cdek }: CdekShipmentDeps, now: Date): Promise<Outcome> {
+async function poll(
+  s: CdekShipment,
+  order: Order,
+  { cdek }: CdekShipmentDeps,
+  now: Date,
+): Promise<Outcome> {
   const repo = AppDataSource.getRepository(CdekShipment)
   if (!s.cdekUuid) {
     // Не должно случаться: без uuid опрашивать нечего — отправляем заново.
@@ -195,14 +200,23 @@ async function poll(s: CdekShipment, { cdek }: CdekShipmentDeps, now: Date): Pro
   if (request?.state === 'INVALID') throw new CdekDataError(errorsText(request))
   const cdekNumber = info?.entity?.cdek_number
   if (request?.state === 'SUCCESSFUL' && cdekNumber) {
-    await repo.update(s.id, {
-      state: 'created',
-      cdekNumber,
-      lastError: null,
-      // Дальше следим за вручением (tracking.ts); отправления, созданные до этой
-      // версии, остаются в 'none' и не опрашиваются.
-      trackingState: 'tracking',
-      nextTrackAt: new Date(now.getTime() + CDEK_TRACK_INTERVAL_MS),
+    await AppDataSource.transaction(async (em) => {
+      await em.getRepository(CdekShipment).update(s.id, {
+        state: 'created',
+        cdekNumber,
+        lastError: null,
+        // Дальше следим за вручением (tracking.ts); отправления, созданные до этой
+        // версии, остаются в 'none' и не опрашиваются.
+        trackingState: 'tracking',
+        nextTrackAt: new Date(now.getTime() + CDEK_TRACK_INTERVAL_MS),
+      })
+      // Трек — письмом: страницу «спасибо» гость мог закрыть, а в кабинет он не
+      // заходит. Без почты (она необязательна) трек остаётся на странице заказа.
+      // Заказ отменили, пока СДЭК регистрировал отправку, — письмо «передан в
+      // СДЭК» покупателю не шлём (отмену с посылкой разбирает менеджер).
+      if (isPaidOrderStatus(order.status) && order.customerEmail.trim()) {
+        await enqueueOrderEvent(em, order.id, 'cdek:track')
+      }
     })
     return 'created'
   }
@@ -224,13 +238,18 @@ async function processShipment(
   now: Date,
 ): Promise<Outcome> {
   const repo = AppDataSource.getRepository(CdekShipment)
+  // Оплаченный заказ, которому обещан трек: сбой по нему — сигнал менеджеру.
+  let paidOrder: Order | null = null
   try {
     const order = await AppDataSource.getRepository(Order).findOne({
       where: { id: s.orderId },
       relations: { items: true },
     })
     if (!order) throw new CdekDataError('Заказ удалён')
-    return s.state === 'queued' ? await submit(s, order, deps, now) : await poll(s, deps, now)
+    paidOrder = isPaidOrderStatus(order.status) ? order : null
+    return s.state === 'queued'
+      ? await submit(s, order, deps, now)
+      : await poll(s, order, deps, now)
   } catch (err) {
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000)
     if (err instanceof CdekError && err.status === 429) {
@@ -243,7 +262,16 @@ async function processShipment(
     }
     const attempts = s.attempts + 1
     if (isPermanent(err) || retryWindowMs(attempts) >= GIVE_UP_AFTER_MS) {
-      await repo.update(s.id, { state: 'failed', attempts, lastError: message })
+      const failed = paidOrder
+      await AppDataSource.transaction(async (em) => {
+        await em
+          .getRepository(CdekShipment)
+          .update(s.id, { state: 'failed', attempts, lastError: message })
+        // Покупатель видит «трек сообщит менеджер» — менеджер должен об этом
+        // узнать. Повторный сбой после ручного повтора — без нового сигнала
+        // (уникальный индекс outbox): менеджер видит его в админке сам.
+        if (failed) await enqueueOrderEvent(em, failed.id, 'cdek:failed')
+      })
       console.error(`cdek: заказ ${s.orderId} не создан в СДЭК — ${errCode(err)}`)
       return 'failed'
     }

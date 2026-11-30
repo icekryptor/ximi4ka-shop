@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { getCdekClient } from '../../lib/cdek/index.js'
+import { DeliveryUnavailableError } from '../../lib/shipping/quote.js'
 import { ycpCdekTimeoutMs } from '../../lib/ycp/config.js'
 import {
   UnknownPickupPointError,
@@ -48,6 +49,12 @@ ycpDeliveryRouter.post('/options', async (req, res, next) => {
     // Схема Яндекса называет ключ delivery_options, а пример — options: отдаём оба.
     res.json({ options: [option], delivery_options: [option] })
   } catch (err) {
+    // СДЭК не везёт выбранным способом: вариантов доставки нет. Запасную цену
+    // не предлагаем — Яндекс принял бы оплату за доставку, которую СДЭК не возьмёт.
+    if (err instanceof DeliveryUnavailableError) {
+      res.json({ options: [], delivery_options: [] })
+      return
+    }
     next(err instanceof UnknownPickupPointError ? ycpBadRequest('Unknown pickup point') : err)
   }
 })
