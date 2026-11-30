@@ -11,6 +11,8 @@
     "./types/cis": "./src/types/cis.ts",
     "./types/coins": "./src/types/coins.ts",
     "./types/promo": "./src/types/promo.ts",
+    "./types/miniKits": "./src/types/miniKits.ts",
+    "./types/giftAddons": "./src/types/giftAddons.ts",
     "./types/payment": "./src/types/payment.ts",
     "./types/product": "./src/types/product.ts",
     "./types/category": "./src/types/category.ts",

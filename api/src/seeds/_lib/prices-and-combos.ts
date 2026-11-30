@@ -21,6 +21,7 @@
 import type { DataSource, EntityManager } from 'typeorm'
 import { In, IsNull } from 'typeorm'
 import type { Block, StockStatus } from '@ximi4ka-shop/shared'
+import { REAGENT_COMBO_SLUGS } from '@ximi4ka-shop/shared/types/miniKits'
 import { Product } from '../../entities/Product.js'
 import { ProductCategory } from '../../entities/ProductCategory.js'
 import { ProductImage } from '../../entities/ProductImage.js'
@@ -46,8 +47,6 @@ export const ONE_OF_EACH_SKU = 'RRR1'
 const ALL_REAGENTS_SOURCE_SLUG = 'zapas-vseh-reaktivov'
 const COMBO_CATEGORY_SLUG = 'combo'
 const REAGENTS_CATEGORY_SLUG = 'reagents'
-// Комбо из реактивов внутри категории «Реактивы» — не реактив (как в web/lib/allReagents.ts).
-const REAGENT_COMBO_SLUGS: readonly string[] = ['tri-kisloti']
 
 interface NewComboSpec {
   slug: string

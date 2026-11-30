@@ -44,6 +44,25 @@ describe('withAllReagentsContents', () => {
     expect(html).toContain('1 реактив, каждого по 2 шт.')
   })
 
+  it('не включает мини-комплекты — это комбо из реактивов, а не реактив', () => {
+    const html = extractContentsHtml(
+      withAllReagentsContents(
+        [stub],
+        [
+          reagent('mini-nabor', 'Мини-набор', 48),
+          reagent('ovr-nabor', 'ОВР-набор', 49),
+          reagent('cvetnye-reaktivy', 'Цветные реактивы', 50),
+          reagent('sulfat-medi-ii', 'Сульфат меди (II)', 20),
+        ],
+      ),
+    )
+    expect(html).not.toContain('Мини-набор')
+    expect(html).not.toContain('ОВР-набор')
+    expect(html).not.toContain('Цветные реактивы')
+    expect(html).toContain('Сульфат меди (II)')
+    expect(html).toContain('1 реактив, каждого по 2 шт.')
+  })
+
   it('экранирует название реактива', () => {
     const html = extractContentsHtml(
       withAllReagentsContents([stub], [reagent('x', 'Соль <b>& кислота</b>', 1)]),
