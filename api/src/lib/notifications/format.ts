@@ -303,20 +303,10 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
       : ''
   const totals = `${goods.join(' · ')} · ${shipping}${surcharge} · итого ${rub(order.totalRub)}`
 
-  // Позиции добавляем, пока влезает в лимит, оставляя место на хвост и на
-  // строку «…и ещё N позиций».
-  const reserve = 40
-  let length = [title, ...client, 'Товары:', totals].join('\n').length + 4 + reserve
-  const lines: string[] = []
-  let shown = 0
-  for (const item of giftLast(order.items)) {
-    const line = escapeHtml(itemLine(item))
-    if (length + line.length + 1 > TELEGRAM_TEXT_LIMIT) break
-    lines.push(line)
-    length += line.length + 1
-    shown += 1
+  // Строка позиции и состав под ней (реактивы каталога для комплектов «все
+  // реактивы», компоненты — для мини-комплектов).
+  const blockOf = (item: NotifiableOrder['items'][number]) => {
     const perSet = allReagentsPerSet(item.productSnapshot.sku)
-    // Состав: реактивы каталога для комплектов «все реактивы», компоненты — для мини-комплектов.
     const kitNames = miniKitBySku(item.productSnapshot.sku)?.components?.map((c) => c.name)
     const composition =
       perSet !== null && reagentNames.length > 0
@@ -324,9 +314,38 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
         : kitNames
           ? compositionLines(kitNames, 1, item.quantity)
           : null
-    if (composition) {
+    return { line: escapeHtml(itemLine(item)), parts: (composition ?? []).map(escapeHtml) }
+  }
+  // Приз рулетки склад кладёт в посылку по этой карточке — его строку и состав
+  // резервируем в бюджете заранее и показываем всегда; при нехватке места
+  // обрезаются оплаченные строки и обычный подарок.
+  const sorted = giftLast(order.items)
+  const prizeLines = sorted
+    .filter((i) => i.giftSource === 'roulette')
+    .flatMap((i) => {
+      const { line, parts } = blockOf(i)
+      return [line, ...parts]
+    })
+  const rest = sorted.filter((i) => i.giftSource !== 'roulette')
+
+  // Позиции добавляем, пока влезает в лимит, оставляя место на хвост, на
+  // строку «…и ещё N позиций» и на строки приза.
+  const reserve = 40
+  let length =
+    [title, ...client, 'Товары:', totals].join('\n').length +
+    4 +
+    reserve +
+    prizeLines.reduce((n, l) => n + l.length + 1, 0)
+  const lines: string[] = []
+  let shown = 0
+  for (const item of rest) {
+    const { line, parts } = blockOf(item)
+    if (length + line.length + 1 > TELEGRAM_TEXT_LIMIT) break
+    lines.push(line)
+    length += line.length + 1
+    shown += 1
+    if (parts.length > 0) {
       // Состав — сколько влезет: хвост, который не поместился, считаем строкой.
-      const parts = composition.map(escapeHtml)
       let added = 0
       for (const part of parts) {
         if (length + part.length + 1 > TELEGRAM_TEXT_LIMIT) break
@@ -337,8 +356,9 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
       if (added < parts.length) lines.push(`…и ещё ${parts.length - added} реактивов`)
     }
   }
-  const hidden = order.items.length - shown
+  const hidden = rest.length - shown
   if (hidden > 0) lines.push(`…и ещё ${hidden} ${pluralPositions(hidden)}`)
+  lines.push(...prizeLines)
 
   return [title, client.join('\n'), ['Товары:', ...lines].join('\n'), totals].join('\n\n')
 }

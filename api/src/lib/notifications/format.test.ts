@@ -684,8 +684,67 @@ describe('приз рулетки', () => {
         },
       ],
     })
+    expect(card).toContain(
+      [
+        '🎰 приз рулетки (редкий): Мини-набор · MINI26',
+        '— Набор для электролиза — 1 шт',
+        '— Хлорид олова (II) — 1 шт',
+        '— Медная проволока — 1 шт',
+        '— Гидросульфат натрия — 1 шт',
+      ].join('\n'),
+    )
+  })
+
+  it('длинная карточка: приз и его состав видны всегда, обрезаются оплаченные строки', () => {
+    const long = 'Очень длинный текст покупателя & ещё '.repeat(20)
+    const paid = Array.from({ length: 120 }, (_, i) => ({
+      productSnapshot: {
+        name: `Реактив номер ${i + 1} с длинным названием`,
+        sku: `R${i}`,
+        priceRub: 99,
+      },
+      quantity: 1,
+      unitPriceRub: 99,
+      lineTotalRub: 99,
+    }))
+    const card = telegramCard({
+      ...order,
+      deliveryAddress: { ...order.deliveryAddress, address: long, comment: long },
+      giftMessage: long,
+      items: [
+        ...paid,
+        {
+          productSnapshot: { name: 'Йодат калия', sku: 'KIO3', priceRub: 249 },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'threshold' as const,
+        },
+        {
+          productSnapshot: {
+            name: 'Мини-набор',
+            sku: 'MINI26',
+            priceRub: 555,
+            rouletteTier: 'rare' as const,
+          },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette' as const,
+        },
+      ],
+    })
+    expect(card.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT)
     expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MINI26')
-    expect(card).toMatch(/^— /m)
+    expect(card).toContain('— Набор для электролиза — 1 шт')
+    expect(card).toContain('— Гидросульфат натрия — 1 шт')
+    expect(card).toMatch(/…и ещё \d+ позици/)
+    expect(card).toContain('Реактив номер 1 с длинным')
+    expect(card).not.toContain('Реактив номер 120 с длинным')
+    // оба блока цитат на месте
+    expect(card.match(/<blockquote>/g)).toHaveLength(2)
   })
 
   it('цитата комментария и открытки не затронута', () => {
