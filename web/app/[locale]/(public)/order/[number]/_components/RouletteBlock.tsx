@@ -67,14 +67,17 @@ const START_INDEX = 2
 /** Карточки рядом с выигрышной грузим сразу: на них лента замедляется. */
 const EAGER_AROUND_WIN = 4
 
-/** До нажатия — заглушки рамок редкостей; по центру — золотая. */
-const PLACEHOLDER_TIERS: RouletteTier[] = [
+/**
+ * До нажатия — заглушки рамок редкостей; под указателем — нейтральная, без редкости
+ * (null): золотая по центру читалась как обещание легендарного приза.
+ */
+const PLACEHOLDER_TIERS: (RouletteTier | null)[] = [
   'common',
   'uncommon',
   'rare',
-  'legendary',
+  null,
   'epic',
-  'uncommon',
+  'legendary',
   'common',
 ]
 const PLACEHOLDER_CENTER = 3
@@ -186,17 +189,29 @@ function ReelCard({
   )
 }
 
-function PlaceholderCard({ tier, width }: { tier: RouletteTier; width: number }) {
+const NEUTRAL_FRAME = 'border-[var(--color-lj-bone-mute)] [--tier:var(--color-lj-bone-mute)]'
+
+function PlaceholderCard({
+  tier,
+  width,
+  centre,
+}: {
+  tier: RouletteTier | null
+  width: number
+  centre: boolean
+}) {
   return (
     <div
-      className={`shrink-0 flex flex-col overflow-hidden rounded-[6px] border-2 bg-[var(--color-lj-ink-elevated)] ${ROULETTE_TIER_FRAME[tier]}`}
+      data-placeholder={tier ?? 'neutral'}
+      data-centre={centre ? 'true' : undefined}
+      className={`shrink-0 flex flex-col overflow-hidden rounded-[6px] border-2 bg-[var(--color-lj-ink-elevated)] ${tier ? ROULETTE_TIER_FRAME[tier] : NEUTRAL_FRAME}`}
       style={{ width }}
     >
       <div className="aspect-square flex items-center justify-center text-[var(--tier)]">
         <FlaskConical className="w-1/2 h-1/2" strokeWidth={1.5} />
       </div>
       <p className="m-0 px-2 pt-2 h-[3.4em] font-lj-mono text-[0.625rem] uppercase tracking-[0.08em] text-[var(--tier)]">
-        {ROULETTE_TIER_LABELS[tier]}
+        {tier ? ROULETTE_TIER_LABELS[tier] : '?'}
       </p>
       <span className="block h-1 bg-[var(--tier)]" />
     </div>
@@ -343,7 +358,7 @@ export function RouletteBlock({ orderNumber, token, spin, onSpun }: Props) {
         }}
       >
         {PLACEHOLDER_TIERS.map((tier, i) => (
-          <PlaceholderCard key={i} tier={tier} width={card} />
+          <PlaceholderCard key={i} tier={tier} width={card} centre={i === PLACEHOLDER_CENTER} />
         ))}
       </div>
     )

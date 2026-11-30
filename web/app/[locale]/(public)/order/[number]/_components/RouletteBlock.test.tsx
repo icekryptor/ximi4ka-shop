@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import type {
-  PublicOrderSpin,
-  RouletteReelCard,
-  RouletteTier,
+import {
+  ROULETTE_TIER_LABELS,
+  type PublicOrderSpin,
+  type RouletteReelCard,
+  type RouletteTier,
 } from '@ximi4ka-shop/shared/types/roulette'
 import { spinOrder } from '@/lib/api'
 import { RouletteBlock } from './RouletteBlock'
@@ -86,6 +87,20 @@ describe('<RouletteBlock>', () => {
     expect(reel).toHaveAttribute('aria-hidden', 'true')
     expect(reel.querySelectorAll('svg.lucide-flask-conical').length).toBeGreaterThan(3)
     expect(reel.querySelectorAll('img')).toHaveLength(0)
+  })
+
+  it('до нажатия под указателем — нейтральная заглушка, не золотая и без редкости', () => {
+    render(<RouletteBlock orderNumber="XM-1" token="tok" spin={PENDING} onSpun={vi.fn()} />)
+
+    const reel = screen.getByTestId('roulette-reel')
+    const cards = [...reel.querySelectorAll<HTMLElement>('[data-placeholder]')]
+    const centre = cards.filter((c) => c.dataset.centre === 'true')
+    expect(centre).toHaveLength(1)
+    expect(centre[0].dataset.placeholder).toBe('neutral')
+    expect(centre[0].className).not.toMatch(/f5c542/)
+    for (const label of Object.values(ROULETTE_TIER_LABELS)) {
+      expect(centre[0]).not.toHaveTextContent(label)
+    }
   })
 
   it('клик: один запрос спина, кнопка заблокирована, приз — только после остановки ленты', async () => {
