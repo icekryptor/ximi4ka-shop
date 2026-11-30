@@ -978,7 +978,7 @@ docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_
 AddRoulette1790890000000`, и:
 
 ```bash
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
   -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE (table_name='order_items' AND column_name='gift_source') OR (table_name='site_settings' AND column_name='roulette_enabled') ORDER BY 1;"
 ```
@@ -998,51 +998,64 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 
 Откат. Старый код не знает про придержанные заказы: у него нет автоспина и
 `releaseHeldOrder`, поэтому заказ, чей спин в момент отката `pending`, так и остался бы
-без СДЭК и без карточки в рабочем чате. Порядок:
+без СДЭК и без карточки в рабочем чате. Порядок — три шага ниже, строго по очереди.
 
-1. Выключить рулетку в админке (новые спины перестают выдаваться).
-2. Дождаться, пока все выданные спины прокрутятся (автоспин — через 15 минут после
-   оплаты, проверка раз в минуту, то есть не дольше ~16 минут; спин, который падает, —
-   не дольше часа):
+**Шаг 1.** Выключить рулетку в админке (новые спины перестают выдаваться).
 
-   ```bash
-   docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
-     -c "SELECT count(*) FROM order_spins WHERE status = 'pending';"
-   ```
+**Шаг 2.** Дождаться, пока все выданные спины прокрутятся (автоспин — через 15 минут
+после оплаты, проверка раз в минуту, то есть обычно не дольше ~16 минут; спин, который
+падает, — не дольше часа). Откатывать только при `0`:
 
-   Откатывать только при `0`. Если ждать нельзя, выпустить такие заказы без приза
-   одной транзакцией (то же, что делает код: спин `skipped`, заказ в очередь СДЭК и
-   карточка `status:paid` в таблицу и чат). Строку `cdek_shipments` вставлять, только
-   если в `deploy/app.env` `CDEK_ORDERS_ENABLED=true`:
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT count(*) FROM order_spins WHERE status = 'pending';"
+```
 
-   ```bash
-   docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
-   BEGIN;
-   CREATE TEMP TABLE released ON COMMIT DROP AS
-     SELECT s.order_id, o.status, o.delivery_method
-       FROM order_spins s JOIN orders o ON o.id = s.order_id
-      WHERE s.status = 'pending'
-      FOR UPDATE OF o, s;
-   UPDATE order_spins SET status = 'skipped', spun_by = 'auto', spun_at = now()
-    WHERE order_id IN (SELECT order_id FROM released);
-   INSERT INTO order_notifications (order_id, channel, event_key)
-     SELECT order_id, ch, 'status:paid' FROM released, unnest(ARRAY['sheets', 'telegram']) AS ch
-      WHERE status = 'paid'
-   ON CONFLICT DO NOTHING;
-   -- только при CDEK_ORDERS_ENABLED=true:
-   INSERT INTO cdek_shipments (order_id)
-     SELECT order_id FROM released
-      WHERE status = 'paid' AND delivery_method IN ('cdek_pvz', 'cdek_courier')
-   ON CONFLICT DO NOTHING;
-   SELECT * FROM released;
-   COMMIT;
-   SQL
-   ```
+Если ждать нельзя, выпустить такие заказы без приза одной транзакцией (то же, что делает
+код: спин `skipped`, карточка `status:paid` в таблицу и чат). Этот блок СДЭК не трогает:
 
-3. Только после этого откатывать код. Старый код новые колонки и таблицу игнорирует,
-   откат безопасен без правок схемы; при необходимости `DROP TABLE order_spins`,
-   `ALTER TABLE order_items DROP COLUMN gift_source`, `ALTER TABLE site_settings DROP
-COLUMN roulette_enabled` от `supabase_admin`.
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+BEGIN;
+CREATE TEMP TABLE released ON COMMIT DROP AS
+  SELECT s.order_id, o.status, o.delivery_method
+    FROM order_spins s JOIN orders o ON o.id = s.order_id
+   WHERE s.status = 'pending'
+   FOR UPDATE OF o, s;
+UPDATE order_spins SET status = 'skipped', spun_by = 'auto', spun_at = now()
+ WHERE order_id IN (SELECT order_id FROM released);
+INSERT INTO order_notifications (order_id, channel, event_key)
+  SELECT order_id, ch, 'status:paid' FROM released, unnest(ARRAY['sheets', 'telegram']) AS ch
+   WHERE status = 'paid'
+ON CONFLICT DO NOTHING;
+SELECT * FROM released;
+COMMIT;
+SQL
+```
+
+Только если `CDEK_ORDERS_ENABLED=true` в `deploy/app.env` — сразу после блока выше
+поставить те же заказы в очередь СДЭК. Берутся оплаченные заказы с доставкой СДЭК, чей
+спин пропущен за последние 30 минут и у которых ещё нет записи СДЭК (заказы, пропущенные
+самим кодом, запись уже получили):
+
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+INSERT INTO cdek_shipments (order_id)
+  SELECT s.order_id
+    FROM order_spins s JOIN orders o ON o.id = s.order_id
+   WHERE s.status = 'skipped' AND s.spun_by = 'auto'
+     AND s.spun_at >= now() - interval '30 minutes'
+     AND o.status = 'paid' AND o.delivery_method IN ('cdek_pvz', 'cdek_courier')
+     AND NOT EXISTS (SELECT 1 FROM cdek_shipments c WHERE c.order_id = s.order_id)
+ON CONFLICT DO NOTHING
+RETURNING order_id;
+SQL
+```
+
+**Шаг 3.** Только после этого откатывать код. Старый код новые колонки и таблицу
+игнорирует, откат безопасен без правок схемы; при необходимости `DROP TABLE
+order_spins`, `ALTER TABLE order_items DROP COLUMN gift_source`, `ALTER TABLE
+site_settings DROP COLUMN roulette_enabled` от `supabase_admin`.
 
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 

@@ -75,7 +75,7 @@ describe('<CdekShipmentPanel>', () => {
     render(<CdekShipmentPanel orderId="o1" orderStatus="paid" shipment={null} enabled />)
     fireEvent.click(screen.getByRole('button', { name: 'Создать в СДЭК' }))
     expect(await screen.findByText(/Сначала рулетка/)).toHaveTextContent(
-      'заказ уйдёт в СДЭК после спина или автоспина через 15 минут',
+      'заказ уйдёт в СДЭК после спина покупателя или автоспина (обычно до 15 минут, при сбое — до часа)',
     )
     expect(screen.queryByText('raw server text')).toBeNull()
   })
