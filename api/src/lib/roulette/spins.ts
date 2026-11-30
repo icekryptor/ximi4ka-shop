@@ -1,16 +1,27 @@
 import type { EntityManager } from 'typeorm'
-import type { Order } from '../../entities/Order.js'
+import type { PublicOrderSpin, SpunBy } from '@ximi4ka-shop/shared/types/roulette'
+import { AppDataSource } from '../../config/dataSource.js'
+import { CdekShipment } from '../../entities/CdekShipment.js'
+import { Order } from '../../entities/Order.js'
+import { OrderItem } from '../../entities/OrderItem.js'
 import { OrderSpin } from '../../entities/OrderSpin.js'
 import { SiteSettings } from '../../entities/SiteSettings.js'
+import { packOrderItems } from '../cdek/orderInput.js'
 import { enqueueCdekShipment } from '../cdek/queue.js'
 import { GIFT_THRESHOLD_RUB, giftThresholdBaseRub } from '../gift.js'
+import { grantMaterialsForOrder } from '../materials/grants.js'
 import { enqueueOrderEvent } from '../notifications/outbox.js'
+import { cryptoRng, pickPrize, type Rng } from './pick.js'
+import { loadRoulettePools } from './pools.js'
 
 // Право на спин решается в момент оплаты: выключатель рулетки включён, заказ не
 // из Яндекса (YCP), за товары после оптовых скидок не меньше порога подарка.
 // Выключатель читаем через em — той же транзакцией, что пишет оплату.
+// Заказ, уже заведённый в СДЭК (оплата после отмены отправленного заказа), спина
+// не получает: посылка оформлена, приз в неё не положить.
 async function isEligible(em: EntityManager, order: Order): Promise<boolean> {
   if (order.source === 'ycp') return false
+  if (await em.existsBy(CdekShipment, { orderId: order.id })) return false
   const settings = await em.findOneBy(SiteSettings, { id: 'default' })
   if (!settings?.rouletteEnabled) return false
   return (await giftThresholdBaseRub(em, order.id)) >= GIFT_THRESHOLD_RUB
@@ -47,4 +58,99 @@ export async function createPendingSpinIfEligible(
 export async function releaseHeldOrder(em: EntityManager, order: Order): Promise<void> {
   await enqueueCdekShipment(em, order)
   await enqueueOrderEvent(em, order.id, 'status:paid')
+}
+
+// Ответ витрине. У pending и skipped — только статус: лента и приз появляются
+// только после спина.
+export function toPublicSpin(spin: OrderSpin): PublicOrderSpin {
+  if (spin.status !== 'spun' || !spin.reel || spin.winIndex == null) return { status: spin.status }
+  return {
+    status: 'spun',
+    reel: spin.reel,
+    winIndex: spin.winIndex,
+    prize: spin.reel[spin.winIndex],
+    ...(spin.spunBy ? { spunBy: spin.spunBy } : {}),
+  }
+}
+
+// Крутит рулетку заказа: кнопка покупателя или автоспин. Всё — одной
+// транзакцией под блокировками в порядке R2, как у оплаты и админки: сначала
+// строка заказа (FOR UPDATE без relations — Postgres не блокирует outer join),
+// потом строка спина. Поэтому параллельные вызовы идут по очереди: второй видит
+// уже прокрученный спин и отдаёт сохранённый результат, не крутя заново.
+// Заказ перестал быть оплаченным (отменён, отправлен), пока спин ждал, — спин
+// skipped, СДЭК и карточку не ставим. Пусты все пулы — skipped, заказ уходит
+// без приза. Иначе — строка приза за 0 ₽, места СДЭК по всем строкам заказа,
+// материалы приза, затем придержанные СДЭК и status:paid.
+// Выключатель рулетки здесь не читаем: выданный спин живёт и после выключения.
+// null — у заказа нет спина.
+export async function performSpin(
+  orderId: string,
+  spunBy: SpunBy,
+  rng: Rng = cryptoRng,
+): Promise<PublicOrderSpin | null> {
+  return AppDataSource.transaction(async (em) => {
+    const order = await em
+      .getRepository(Order)
+      .findOne({ where: { id: orderId }, lock: { mode: 'pessimistic_write' } })
+    if (!order) return null
+    const spin = await em
+      .getRepository(OrderSpin)
+      .findOne({ where: { orderId }, lock: { mode: 'pessimistic_write' } })
+    if (!spin) return null
+    if (spin.status !== 'pending') return toPublicSpin(spin)
+
+    const now = new Date()
+    if (order.status !== 'paid') {
+      await em.update(OrderSpin, orderId, { status: 'skipped', spunBy, spunAt: now })
+      return { status: 'skipped' }
+    }
+
+    const won = pickPrize(await loadRoulettePools(em), rng)
+    if (!won) {
+      await em.update(OrderSpin, orderId, { status: 'skipped', spunBy, spunAt: now })
+      await releaseHeldOrder(em, order)
+      return { status: 'skipped' }
+    }
+
+    const { product, tier } = won
+    await em.getRepository(OrderItem).insert({
+      orderId,
+      productId: product.id,
+      productSnapshot: {
+        name: product.name,
+        sku: product.sku,
+        priceRub: product.priceRub,
+        rouletteTier: tier,
+      },
+      quantity: 1,
+      unitPriceRub: 0,
+      lineTotalRub: 0,
+      isGift: true,
+      giftSource: 'roulette',
+    })
+    // Места — заново по всем строкам: товары, подарок за порог, добавки и приз.
+    // Пишем только адрес доставки, чтобы не затереть остальные колонки заказа.
+    const items = await em.getRepository(OrderItem).findBy({ orderId })
+    const packages = await packOrderItems(em, items)
+    await em.update(Order, orderId, {
+      deliveryAddress: { ...order.deliveryAddress, packages },
+    })
+
+    const result: Partial<OrderSpin> = {
+      status: 'spun',
+      tier,
+      prizeProductId: product.id,
+      reel: won.reel,
+      winIndex: won.winIndex,
+      spunBy,
+      spunAt: now,
+    }
+    await em.update(OrderSpin, orderId, result)
+    Object.assign(spin, result)
+
+    await grantMaterialsForOrder(em, order)
+    await releaseHeldOrder(em, order)
+    return toPublicSpin(spin)
+  })
 }

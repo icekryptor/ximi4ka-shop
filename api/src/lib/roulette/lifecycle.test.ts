@@ -271,6 +271,20 @@ describe('спин при оплате придерживает СДЭК и stat
     expect(await paidEvents(order.id)).toEqual(['sheets', 'telegram'])
   })
 
+  it('заказ уже заведён в СДЭК (оплата после отмены отправленного) — спина нет, события как обычно', async () => {
+    const order = await placeOrder({ status: 'cancelled' })
+    await line(order.id, kit)
+    await AppDataSource.getRepository(CdekShipment).save({ orderId: order.id, state: 'created' })
+
+    order.status = 'paid'
+    expect(await createPendingSpinIfEligible(AppDataSource.manager, order)).toBe(false)
+    await pay(order, 'cancelled')
+
+    expect(await spins(order.id)).toHaveLength(0)
+    expect(await shipments(order.id)).toMatchObject([{ state: 'created' }])
+    expect(await paidEvents(order.id)).toEqual(['sheets', 'telegram'])
+  })
+
   it('ручная отметка оплаты в админке тоже выдаёт спин и придерживает СДЭК и карточку', async () => {
     const app = createApp()
     const auth = await loginAsAdmin(app)
@@ -300,6 +314,30 @@ describe('спин при оплате придерживает СДЭК и stat
     await AppDataSource.transaction((em) => releaseHeldOrder(em, order))
 
     expect(await shipments(order.id)).toMatchObject([{ state: 'queued' }])
+    expect(await paidEvents(order.id)).toEqual(['sheets', 'telegram'])
+  })
+
+  it('releaseHeldOrder при выключенном автосоздании СДЭК — только status:paid', async () => {
+    const order = await placeOrder()
+    await line(order.id, kit)
+    await pay(order)
+    vi.stubEnv('CDEK_ORDERS_ENABLED', '')
+
+    await AppDataSource.transaction((em) => releaseHeldOrder(em, order))
+
+    expect(await shipments(order.id)).toHaveLength(0)
+    expect(await paidEvents(order.id)).toEqual(['sheets', 'telegram'])
+  })
+
+  it('releaseHeldOrder для доставки в ЕАЭС вручную — только status:paid', async () => {
+    const order = await placeOrder({ deliveryMethod: 'cdek_manual_cis' })
+    await line(order.id, kit)
+    await pay(order)
+    expect(await spins(order.id)).toMatchObject([{ status: 'pending' }])
+
+    await AppDataSource.transaction((em) => releaseHeldOrder(em, order))
+
+    expect(await shipments(order.id)).toHaveLength(0)
     expect(await paidEvents(order.id)).toEqual(['sheets', 'telegram'])
   })
 })

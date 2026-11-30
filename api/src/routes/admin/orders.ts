@@ -7,6 +7,7 @@ import { Order } from '../../entities/Order.js'
 import { OrderItem } from '../../entities/OrderItem.js'
 import { OrderNotification } from '../../entities/OrderNotification.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
+import { OrderSpin } from '../../entities/OrderSpin.js'
 import { MetrikaConversion } from '../../entities/MetrikaConversion.js'
 import { OrdersListQuerySchema, OrderStatusPatchSchema } from './orders.schemas.js'
 import { conflict, notFound } from '../errors.js'
@@ -260,6 +261,12 @@ adminOrdersRouter.post('/:id/cdek/retry', async (req, res, next) => {
     }
     if (!isCdekDelivery(order.deliveryMethod)) {
       throw conflict('not_cdek_delivery', 'Доставка не СДЭК')
+    }
+    // Спин рулетки ещё не прокручен — заказ в СДЭК придержан до спина: приз
+    // должен попасть в посылку. Его поставит сам спин (releaseHeldOrder).
+    const spin = await AppDataSource.getRepository(OrderSpin).findOneBy({ orderId: order.id })
+    if (spin?.status === 'pending') {
+      throw conflict('spin_pending', 'Ждём спин рулетки — заказ уйдёт в СДЭК после него')
     }
     const repo = AppDataSource.getRepository(CdekShipment)
     const existing = await repo.findOneBy({ orderId: order.id })
