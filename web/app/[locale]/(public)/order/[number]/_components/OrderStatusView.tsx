@@ -182,7 +182,7 @@ export function OrderStatusView({
 
   if (error === 'not_found') {
     return (
-      <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+      <section className="px-6 py-16 min-h-[70vh]">
         <div className="max-w-[var(--max-lj-narrow)] mx-auto flex flex-col items-start gap-6">
           <h1 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] leading-[0.95] tracking-[-0.045em] m-0 text-[var(--color-lj-ink)] font-bold">
             Заказ не найден
@@ -203,7 +203,7 @@ export function OrderStatusView({
   }
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+    <section className="px-6 py-16 min-h-[70vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
         {celebrate ? (
           <header className="mb-12">

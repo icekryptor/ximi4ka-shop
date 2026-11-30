@@ -20,7 +20,7 @@ export default function CartPage() {
   const itemTypeCount = items.length
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[80vh]">
+    <section className="px-6 py-16 min-h-[80vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
         {hydrated && itemTypeCount > 0 ? (
           <p className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.08em] mb-6 opacity-70">

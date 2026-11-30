@@ -20,7 +20,7 @@ export default async function AccountLoginPage({
   const config = await fetchAuthConfigServer()
   const ssoClient = ssoClientLabel(next)
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[80vh]">
+    <section className="px-6 py-16 min-h-[80vh]">
       <div className="max-w-[480px] mx-auto">
         <h1 className="font-lj-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-10 text-[var(--color-lj-ink)] font-bold">
           {ssoClient ? `Вход в ${ssoClient}` : 'Вход в личный кабинет'}

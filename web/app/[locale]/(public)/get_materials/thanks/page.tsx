@@ -14,7 +14,7 @@ const BUTTON =
 
 export default function GetMaterialsThanksPage() {
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+    <section className="px-6 py-16 min-h-[70vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
         <h1 className="font-lj-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.95] tracking-[-0.045em] mb-10 text-[var(--color-lj-ink)] uppercase max-w-[20ch] font-bold">
           Отлично, доступ открыт! Заберите его здесь:

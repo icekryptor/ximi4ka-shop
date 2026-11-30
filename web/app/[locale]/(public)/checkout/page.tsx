@@ -386,7 +386,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[80vh]">
+    <section className="px-6 py-16 min-h-[80vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
         <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-12 text-[var(--color-lj-ink)] font-bold">
           Оформление заказа

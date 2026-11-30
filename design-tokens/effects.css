@@ -67,6 +67,29 @@
   opacity: 0.5;
 }
 
+/* Спокойный вариант для мелких повторяющихся блоков (карточки в сетке):
+   пятна стоят на месте — десятки анимированных размытий нагружают видеокарту. */
+.x-aurora-calm::before,
+.x-aurora-calm::after {
+  animation: none;
+  will-change: auto;
+}
+
+/* Фон страницы: слой на весь экран под содержимым. Ставится вместе с .x-aurora;
+   внутри [data-theme] берёт цвета схемы. Пятна слабее, чтобы не спорить с текстом. */
+.x-page-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.x-page-aurora::before,
+.x-page-aurora::after {
+  width: 60vmax;
+  opacity: 0.32;
+}
+
 @keyframes x-drift {
   0% {
     transform: translate3d(0, 0, 0) scale(1) rotate(0deg);

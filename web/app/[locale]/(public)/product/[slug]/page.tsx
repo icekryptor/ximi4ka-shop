@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PageAurora } from '@/components/ui/PageAurora'
 import { productTheme } from '@/lib/productThemes'
 import { notFound } from 'next/navigation'
 import type { Product, ProductCategory, PublicYandexPay } from '@ximi4ka-shop/shared'
@@ -282,7 +283,8 @@ export default async function ProductPage({ params }: Props) {
 
       {/* Тройная схема продукта: внутри обёртки акценты, кнопки и фон светлых
           секций берут цвета набора. У товаров без своей схемы атрибута нет. */}
-      <div data-theme={theme} className={theme ? 'bg-[var(--color-lj-cream)]' : undefined}>
+      <div data-theme={theme}>
+        {theme ? <PageAurora /> : null}
         {/* Хлебные крошки (Figma Breadcrumbs, Levels=3, Current=Ink):
             IBM Plex 11/16.5, uppercase, весь блок 70%. Выровнены по
             колонкам hero ниже. Оформление — variant="product". */}

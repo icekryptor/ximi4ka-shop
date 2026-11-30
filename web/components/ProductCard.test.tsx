@@ -327,7 +327,9 @@ describe('ProductCard images behavior', () => {
     const { container } = render(
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
-    expect(container.querySelector('a[href^="/product/"] > div')).toHaveClass('aspect-square')
+    // Фото лежит внутри 3D-наклона (Tilt) и обрезано срезанными углами.
+    const photo = container.querySelector('a[href^="/product/"] .x-tilt > div')
+    expect(photo).toHaveClass('aspect-square', 'x-cut')
   })
 
   it('does not render a corner-mark label on the image', () => {

@@ -3,14 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { LabSection } from './LabSection'
 
 describe('<LabSection>', () => {
-  it('renders cream variant with ink text by default', () => {
+  it('renders cream variant with ink text and no own background (page aurora shows through)', () => {
     render(
       <LabSection variant="cream" data-testid="lab-section">
         hello
       </LabSection>,
     )
     const el = screen.getByTestId('lab-section')
-    expect(el.className).toContain('bg-[var(--color-lj-cream)]')
+    expect(el.className).not.toContain('bg-[var(--color-lj-cream)]')
     expect(el.className).toContain('text-[var(--color-lj-ink)]')
   })
 

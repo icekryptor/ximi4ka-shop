@@ -246,7 +246,7 @@ export default async function HomePage({ params }: Props) {
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />
 
       {/* 2. v3 Catalog — asymmetric 3-card row (LAB CREAM) */}
-      <section className="bg-[var(--color-lj-cream)] px-6 py-32 relative">
+      <section className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           <div className="flex justify-between items-end mb-24 gap-8 flex-wrap">
             <div>
@@ -310,11 +310,7 @@ export default async function HomePage({ params }: Props) {
 
       {/* 2а. Комбо (LAB CREAM) — продолжение витрины наборов; без комбо блока нет */}
       {combos.length > 0 && (
-        <section
-          id="combo"
-          aria-labelledby="combo-heading"
-          className="bg-[var(--color-lj-cream)] px-6 pb-32 relative"
-        >
+        <section id="combo" aria-labelledby="combo-heading" className="px-6 pb-32 relative">
           <div className="max-w-[var(--max-lj-content)] mx-auto">
             <div className="flex justify-between items-end mb-16 gap-x-8 gap-y-4 flex-wrap">
               <h2
