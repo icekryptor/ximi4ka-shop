@@ -103,15 +103,18 @@ async function fetchRelatedPosts(post: BlogPost): Promise<BlogPost[]> {
   }
 }
 
-// Наборы для карусели в сайдбаре. Сбой каталога не должен ронять статью.
-const KITS_CATEGORY_SLUG = 'kits'
+// Наборы и комбо для карусели в сайдбаре. Сбой каталога не должен ронять
+// статью: упавшая категория просто не попадает в карусель.
+const SIDEBAR_CATEGORY_SLUGS = ['kits', 'combo'] as const
 async function fetchKits(): Promise<KitSlide[]> {
-  try {
-    const res = await listProductsByCategory(KITS_CATEGORY_SLUG, { limit: 12 })
-    return toKitSlides(res?.data ?? [])
-  } catch {
-    return []
-  }
+  const lists = await Promise.all(
+    SIDEBAR_CATEGORY_SLUGS.map((slug) =>
+      listProductsByCategory(slug, { limit: 12 })
+        .then((res) => res?.data ?? [])
+        .catch(() => []),
+    ),
+  )
+  return toKitSlides(...lists)
 }
 
 export default async function BlogPostPage({ params }: Props) {

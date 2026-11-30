@@ -395,48 +395,72 @@ describe('BlogPostPage', () => {
     })
 
     describe('сайдбар', () => {
-      const kit = (slug: string, name: string) => ({
+      const product = (slug: string, name: string) => ({
         id: slug,
         slug,
         name,
         priceRub: 4990,
+        compareAtPriceRub: null,
+        stockStatus: 'in_stock',
         isPublished: true,
         images: [
           { id: 'i', productId: slug, url: `/uploads/${slug}.webp`, alt: name, sortOrder: 0 },
         ],
       })
+      const page = (items: unknown[]) =>
+        ({ data: items, pagination: { limit: 12, offset: 0, total: items.length } }) as never
 
-      it('обучающая платформа, карусель наборов и подписка на Telegram', async () => {
+      it('порядок: наборы и комбо → платформа → Telegram; карточки с «Подробнее» и «В корзину»', async () => {
         vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
-        vi.mocked(listProductsByCategory).mockResolvedValue({
-          data: [kit('himichka-3', 'Химичка 3.0'), kit('elektro', 'Электро')],
-          pagination: { limit: 12, offset: 0, total: 2 },
-        } as never)
-        render(await BlogPostPage(props))
+        vi.mocked(listProductsByCategory).mockImplementation(async (slug: string) =>
+          slug === 'kits'
+            ? page([product('himichka-30', 'Химичка 3.0')])
+            : page([product('himichka-elektro-oge', 'Химичка 3.0 + Электро + ОГЭ')]),
+        )
+        const { container } = render(await BlogPostPage(props))
 
         expect(listProductsByCategory).toHaveBeenCalledWith('kits', { limit: 12 })
+        expect(listProductsByCategory).toHaveBeenCalledWith('combo', { limit: 12 })
         const aside = screen.getByRole('complementary', { name: 'Полезное от Химички' })
+        const order = Array.from(aside.querySelectorAll('[data-banner-slot] > *')).map((el) =>
+          ['data-sidebar-kits', 'data-sidebar-learn', 'data-sidebar-telegram'].find((a) =>
+            el.hasAttribute(a),
+          ),
+        )
+        expect(order).toEqual(['data-sidebar-kits', 'data-sidebar-learn', 'data-sidebar-telegram'])
+        // Все три баннера одной высоты.
+        for (const el of aside.querySelectorAll('[data-banner-slot] > *')) {
+          expect(el.className).toContain('h-[580px]')
+        }
+
+        const carousel = within(aside).getByRole('list', { name: 'Наборы и комбо Химички' })
+        expect(within(carousel).getAllByRole('listitem')).toHaveLength(2) // набор + комбо
+        expect(
+          within(carousel).getByRole('link', { name: 'Подробнее: Химичка 3.0' }),
+        ).toHaveAttribute('href', '/product/himichka-30')
+        expect(within(carousel).getAllByRole('button', { name: 'В корзину' })).toHaveLength(2)
         expect(within(aside).getByRole('link', { name: /обучающая платформа/i })).toHaveAttribute(
           'href',
           'https://learn.ximi4ka.ru',
         )
-        const carousel = within(aside).getByRole('list', { name: 'Наборы Химички' })
-        expect(within(carousel).getByRole('link', { name: /Химичка 3\.0/ })).toHaveAttribute(
-          'href',
-          '/product/himichka-3',
-        )
-        expect(within(aside).getByRole('button', { name: 'Следующий набор' })).toBeInTheDocument()
         expect(within(aside).getByRole('link', { name: 'Подписаться' })).toHaveAttribute(
           'href',
           'https://t.me/ximi4kapublic',
         )
+        // До первой прокрутки виден первый баннер — наборы.
+        const slots = container.querySelectorAll('[data-banner-slot]')
+        expect(Array.from(slots).map((el) => el.getAttribute('data-active'))).toEqual([
+          'true',
+          'false',
+          'false',
+        ])
       })
 
       it('сбой каталога убирает только карусель', async () => {
         vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
         render(await BlogPostPage(props))
         const aside = screen.getByRole('complementary', { name: 'Полезное от Химички' })
-        expect(within(aside).queryByRole('list', { name: 'Наборы Химички' })).toBeNull()
+        expect(within(aside).queryByRole('list', { name: 'Наборы и комбо Химички' })).toBeNull()
         expect(within(aside).getByRole('link', { name: 'Подписаться' })).toBeInTheDocument()
       })
     })

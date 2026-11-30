@@ -3,19 +3,24 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
+import type { Product } from '@ximi4ka-shop/shared'
+import { AddToCartButton } from '@/components/AddToCartButton'
 
-export interface KitSlide {
-  slug: string
-  name: string
-  priceRub: number
-  imageUrl: string | null
-  imageAlt: string
+/** Товар для карусели: ровно то, что нужно карточке и корзине. */
+export type KitSlide = Pick<
+  Product,
+  'id' | 'slug' | 'name' | 'priceRub' | 'compareAtPriceRub' | 'stockStatus' | 'images'
+>
+
+function formatRub(n: number): string {
+  return n.toLocaleString('ru-RU').replace(/,/g, ' ')
 }
 
 /**
- * Карусель наборов в сайдбаре статьи. Прокрутка нативная (scroll-snap):
- * свайп на телефоне, стрелки на десктопе. Автопрокрутки нет — она мешает
- * читать и, по опыту главной, портит замеры скорости.
+ * Карусель наборов и комбо в сайдбаре статьи. Прокрутка нативная
+ * (scroll-snap): свайп на телефоне, стрелки на десктопе. Автопрокрутки нет.
+ * На карточке — «Подробнее» (страница товара) и «В корзину» (та же логика
+ * корзины, что на витрине). Карточка заполняет высоту баннера.
  */
 export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
   const track = useRef<HTMLUListElement>(null)
@@ -38,43 +43,64 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
   }
 
   return (
-    <div data-kits-carousel>
+    <div data-kits-carousel className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ul
         ref={track}
         onScroll={onScroll}
-        aria-label="Наборы Химички"
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Наборы и комбо Химички"
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {kits.map((kit, i) => (
-          <li
-            key={kit.slug}
-            className="w-full shrink-0 snap-start"
-            aria-roledescription="слайд"
-            aria-label={`${i + 1} из ${kits.length}`}
-          >
-            <Link href={`/product/${kit.slug}`} className="group block">
-              <div className="relative aspect-[4/3] overflow-hidden bg-[var(--color-lj-cream-shade)]">
-                {kit.imageUrl && (
+        {kits.map((kit, i) => {
+          const img = kit.images[0]
+          return (
+            <li
+              key={kit.slug}
+              className="flex w-full shrink-0 snap-start flex-col"
+              aria-roledescription="слайд"
+              aria-label={`${i + 1} из ${kits.length}: ${kit.name}`}
+            >
+              <Link
+                href={`/product/${kit.slug}`}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="relative block min-h-0 flex-1 overflow-hidden bg-[var(--color-lj-cream-shade)]"
+              >
+                {img && (
                   <Image
-                    src={kit.imageUrl}
-                    alt={kit.imageAlt}
+                    src={img.url}
+                    alt=""
                     fill
                     sizes="(min-width: 1024px) 360px, calc(100vw - 48px)"
                     quality={65}
                     loading="lazy"
-                    className="object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="object-contain transition-transform duration-300 hover:scale-[1.03] motion-reduce:transition-none"
                   />
                 )}
-              </div>
-              <p className="mt-3 text-[1rem] font-semibold leading-[1.25] group-hover:text-[var(--color-lj-brand-deep)]">
+              </Link>
+              <p className="mt-3 line-clamp-2 min-h-[2.5em] text-[1rem] font-semibold leading-[1.25]">
                 {kit.name}
               </p>
-              <p className="mt-1 font-lj-mono text-[0.9375rem]">
-                {kit.priceRub.toLocaleString('ru-RU').replace(/,/g, ' ')} ₽
+              <p className="mt-1 flex items-baseline gap-2 font-lj-mono text-[0.9375rem]">
+                {formatRub(kit.priceRub)} ₽
+                {kit.compareAtPriceRub != null && kit.compareAtPriceRub > kit.priceRub && (
+                  <s className="text-[0.8125rem] opacity-50">
+                    {formatRub(kit.compareAtPriceRub)} ₽
+                  </s>
+                )}
               </p>
-            </Link>
-          </li>
-        ))}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Link
+                  href={`/product/${kit.slug}`}
+                  aria-label={`Подробнее: ${kit.name}`}
+                  className="inline-flex items-center justify-center rounded-full border border-[var(--color-lj-ink)] px-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] transition-colors hover:bg-[var(--color-lj-ink)] hover:text-white"
+                >
+                  Подробнее
+                </Link>
+                <AddToCartButton product={kit} inlineFeedback />
+              </div>
+            </li>
+          )
+        })}
       </ul>
       {kits.length > 1 && (
         <div className="mt-3 flex items-center justify-between">
@@ -88,7 +114,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
             <button
               type="button"
               onClick={() => go(-1)}
-              aria-label="Предыдущий набор"
+              aria-label="Предыдущий товар"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-lj-rule)] hover:border-[var(--color-lj-brand)] hover:text-[var(--color-lj-brand-deep)]"
             >
               ←
@@ -96,7 +122,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
             <button
               type="button"
               onClick={() => go(1)}
-              aria-label="Следующий набор"
+              aria-label="Следующий товар"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-lj-rule)] hover:border-[var(--color-lj-brand)] hover:text-[var(--color-lj-brand-deep)]"
             >
               →
