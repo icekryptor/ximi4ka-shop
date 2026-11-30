@@ -1,0 +1,4 @@
+/* Эффекты системы кладём в слой components, как это будет в globals.css магазина:
+   иначе их position/overflow перебивают утилиты Tailwind (fixed, sticky). */
+@import '@ximi4ka-shop/design-tokens/tokens.css';
+@import '@ximi4ka-shop/design-tokens/effects.css' layer(components);

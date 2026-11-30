@@ -19,6 +19,7 @@
     "@tiptap/extension-underline": "^3.22.4",
     "@tiptap/react": "^3.22.4",
     "@tiptap/starter-kit": "^3.22.4",
+    "@ximi4ka-shop/design-tokens": "^0.0.0",
     "@ximi4ka-shop/shared": "^0.0.0",
     "altcha-lib": "2.8.0",
     "framer-motion": "^12.38.0",

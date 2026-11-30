@@ -57,3 +57,6 @@ api/materials/
 # деплой: секреты сервера (только .example в гите)
 deploy/app.env
 deploy/web.env
+
+# Шрифты стенда design-lab из личной коллекции владельца: без веб-лицензии в репозиторий не кладём.
+web/public/fonts/lab/local/
