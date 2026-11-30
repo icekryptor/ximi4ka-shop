@@ -61,7 +61,8 @@ STEPS=home    node tools/perf-lab/inp-lab.mjs https://ximi4ka.ru/ 4 on settled 3
 
 - Стенд не пишет на прод: все не-GET запросы и сторонние не-скрипты обрываются (маяки Метрики и VK, события
   `/api/public/events`). Не убирайте это при правках, иначе стенд засорит Метрику и `analytics_events`.
-- Chrome запускается с GPU (`--use-angle=metal`). Без GPU первый кадр и presentation delay раздуваются: это эффект
+- Chrome запускается с GPU (`--use-angle=metal`); `ANGLE=swiftshader` перед `bench.sh` или `fcp-lab.mjs` меряет без GPU,
+  как серверы PSI. Без GPU первый кадр и presentation delay раздуваются: это эффект
   серверов PSI, а не поля (см. «Известные грабли» в `docs/seo/WORKFLOW.md`).
 - Результаты стенда — индикатор, а не обещание: поле проверять через CrUX (28-дневное окно) и полевые события
   `web_vital`.
