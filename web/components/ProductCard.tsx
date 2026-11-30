@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { productTheme } from '@/lib/productThemes'
 import Link from 'next/link'
 import type { Product, ProductImage } from '@ximi4ka-shop/shared'
 import { Chip } from '@/components/ui/Chip'
@@ -98,7 +99,10 @@ export function ProductCard({
   // название, под ним цена с «Заказать набор →», затем описание, статы, чипсы.
   // Вертикальные отступы и кегль названия — Desktop с md, ниже — Mobile.
   return (
-    <article className="group/pcard lj-lift relative cursor-pointer bg-transparent">
+    <article
+      data-theme={productTheme(product.slug)}
+      className="group/pcard lj-lift relative cursor-pointer bg-transparent"
+    >
       {images.length === 0 ? (
         <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
       ) : (

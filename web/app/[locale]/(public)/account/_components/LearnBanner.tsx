@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { LEARN_THEME } from '@/lib/productThemes'
 import { LEARN_URL } from '@/lib/promoSlides'
 import { QUIET_CTA } from '@/components/quietCta'
 
@@ -10,6 +11,7 @@ export function LearnBanner() {
   return (
     <section
       aria-labelledby="account-learn-heading"
+      data-theme={LEARN_THEME}
       className="relative flex min-h-[10rem] flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[var(--color-lj-rule)] bg-white px-5 py-4 text-[var(--color-lj-ink)]"
     >
       <div

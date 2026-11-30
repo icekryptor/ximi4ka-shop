@@ -43,6 +43,29 @@
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 
+  /* ── Цвета продуктов: фон, акцент, контракцент ──────────────────────────────
+     Собраны владельцем на стенде /ru/design-lab/schemes 01.12.2026. Схемы
+     [data-theme] ниже и схемы комбо ссылаются на эти значения. */
+  --kit-himichka-30-bg: oklch(0.876 0.087 313.8);
+  --kit-himichka-30-accent: oklch(0.5 0.24 292);
+  --kit-himichka-30-counter: oklch(0.919 0.208 130.5);
+
+  --kit-elektrohimichka-bg: oklch(0.9 0.06 142);
+  --kit-elektrohimichka-accent: oklch(0.107 0.011 266.5);
+  --kit-elektrohimichka-counter: oklch(0.939 0.223 120.1);
+
+  --kit-mini-himichka-bg: oklch(0.866 0.068 283);
+  --kit-mini-himichka-accent: oklch(0.516 0.271 270.3);
+  --kit-mini-himichka-counter: oklch(0.982 0.014 328.9);
+
+  --kit-oge-bg: oklch(0.845 0.165 139.2);
+  --kit-oge-accent: oklch(0.501 0.269 298.9);
+  --kit-oge-counter: oklch(1 0 0);
+
+  --kit-learn-bg: oklch(0.931 0.041 304.4);
+  --kit-learn-accent: oklch(0.542 0.234 293);
+  --kit-learn-counter: oklch(0.83 0.164 326.5);
+
   /* ── Типографика ────────────────────────────────────────────────────────── */
   /* Заголовки — Geologica, текст — Onest (обе OFL). Выбраны владельцем 01.12.2026. */
   --x-font-display: 'Geologica', system-ui, sans-serif;
@@ -94,41 +117,41 @@
 
 /* ── Тройные схемы продуктов: фон, акцент, контракцент ────────────────────── */
 [data-theme='himichka-30'] {
-  --theme-bg: oklch(0.876 0.087 313.8);
-  --theme-accent: oklch(0.5 0.24 292);
-  --theme-counter: oklch(0.919 0.208 130.5);
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-himichka-30-counter);
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 }
 
 [data-theme='elektrohimichka'] {
-  --theme-bg: oklch(0.9 0.06 142);
-  --theme-accent: oklch(0.107 0.011 266.5);
-  --theme-counter: oklch(0.939 0.223 120.1);
+  --theme-bg: var(--kit-elektrohimichka-bg);
+  --theme-accent: var(--kit-elektrohimichka-accent);
+  --theme-counter: var(--kit-elektrohimichka-counter);
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 }
 
 [data-theme='mini-himichka'] {
-  --theme-bg: oklch(0.866 0.068 283);
-  --theme-accent: oklch(0.516 0.271 270.3);
-  --theme-counter: oklch(0.982 0.014 328.9);
+  --theme-bg: var(--kit-mini-himichka-bg);
+  --theme-accent: var(--kit-mini-himichka-accent);
+  --theme-counter: var(--kit-mini-himichka-counter);
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 }
 
 [data-theme='oge'] {
-  --theme-bg: oklch(0.845 0.165 139.2);
-  --theme-accent: oklch(0.501 0.269 298.9);
-  --theme-counter: oklch(1 0 0);
+  --theme-bg: var(--kit-oge-bg);
+  --theme-accent: var(--kit-oge-accent);
+  --theme-counter: var(--kit-oge-counter);
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 }
 
 [data-theme='learn'] {
-  --theme-bg: oklch(0.931 0.041 304.4);
-  --theme-accent: oklch(0.542 0.234 293);
-  --theme-counter: oklch(0.83 0.164 326.5);
+  --theme-bg: var(--kit-learn-bg);
+  --theme-accent: var(--kit-learn-accent);
+  --theme-counter: var(--kit-learn-counter);
   --theme-on-accent: var(--x-white);
   --theme-on-counter: var(--x-ink);
 }
@@ -150,4 +173,63 @@
   --theme-glass-tint: color-mix(in oklch, var(--theme-accent) 10%, transparent);
   --theme-glow: color-mix(in oklch, var(--theme-accent) 42%, transparent);
   --theme-soft: color-mix(in oklch, var(--theme-accent) 14%, var(--theme-bg));
+}
+
+/* ── Комбо: фон и акцент первого набора, градиент проходит по акцентам всех
+   входящих наборов, контракцент — последнего. Блоки стоят после производных,
+   чтобы свой градиент не перебивался общим. */
+[data-theme='himichka-i-elektrohimichka'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-elektrohimichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent)
+  );
+}
+
+[data-theme='vse-tri-nabora'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-mini-himichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-mini-himichka-accent)
+  );
+}
+
+[data-theme='himichka-elektro-oge'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-oge-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-oge-accent)
+  );
+}
+
+[data-theme='vse-chetyre-nabora'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-oge-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-mini-himichka-accent),
+    var(--kit-oge-accent)
+  );
 }

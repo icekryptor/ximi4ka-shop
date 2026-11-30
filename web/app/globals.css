@@ -54,6 +54,35 @@
   --x-font-mono: var(--font-mono-google), 'Roboto Mono', 'Courier New', monospace;
 }
 
+/* Тройная схема продукта: атрибут data-theme на любом предке подменяет фирменные
+   цвета витрины цветами схемы. Работает для всего, что берёт цвет через
+   var(--color-lj-*) и var(--gradient-lj-*): акценты, кнопки, фон светлых секций. */
+[data-theme] {
+  --color-lj-cream: var(--theme-bg);
+  --color-lj-cream-shade: var(--theme-soft);
+  --color-lj-sand: var(--theme-soft);
+  --color-lj-brand: var(--theme-accent);
+  --color-lj-brand-deep: color-mix(in oklch, var(--theme-accent) 86%, black);
+  --color-lj-bright-start: var(--theme-accent);
+  --color-lj-on-bright: var(--theme-on-accent);
+  --gradient-lj-bright: linear-gradient(
+    135deg in oklch,
+    var(--theme-accent),
+    color-mix(in oklch, var(--theme-accent) 80%, black)
+  );
+  --gradient-lj-bright-deep: linear-gradient(
+    135deg in oklch,
+    color-mix(in oklch, var(--theme-accent) 88%, black),
+    color-mix(in oklch, var(--theme-accent) 68%, black)
+  );
+  --shadow-lj-bright: 0 16px 40px -12px var(--theme-glow);
+}
+[data-theme] .lj-btn-primary,
+[data-theme] .lj-cta-bright {
+  --btn-edge: color-mix(in oklch, var(--theme-accent) 62%, black);
+  --btn-glow: var(--theme-accent);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

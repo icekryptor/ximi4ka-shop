@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { LEARN_THEME } from '@/lib/productThemes'
 import Link from 'next/link'
 import type { Product } from '@ximi4ka-shop/shared'
 import { LEARN_URL, buildPromoSlides } from '@/lib/promoSlides'
@@ -75,6 +76,7 @@ function LearnBanner() {
       target="_blank"
       rel="noopener"
       data-sidebar-learn
+      data-theme={LEARN_THEME}
       className={`${BANNER} group relative p-6`}
     >
       <p
