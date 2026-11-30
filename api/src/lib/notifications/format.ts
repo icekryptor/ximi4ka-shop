@@ -6,6 +6,11 @@ import type {
 } from '@ximi4ka-shop/shared'
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
 import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
+import {
+  ROULETTE_TIER_LABELS,
+  type GiftSource,
+  type RouletteTier,
+} from '@ximi4ka-shop/shared/types/roulette'
 
 // Что показываем людям в таблице и в чате. Чистые функции без сети — вся
 // логика вида уведомлений тестируется здесь.
@@ -33,13 +38,22 @@ export interface NotifiableOrder {
   /** Надбавка за оплату через CloudPayments, уже в totalRub. */
   paymentSurchargeRub?: number
   items: {
-    productSnapshot: { name: string; sku: string | null; priceRub: number }
+    productId?: string
+    productSnapshot: {
+      name: string
+      sku: string | null
+      priceRub: number
+      /** Редкость приза рулетки на момент спина. */
+      rouletteTier?: RouletteTier
+    }
     quantity: number
     unitPriceRub: number
     /** Сумма строки; нет у заказов до оптовых партий. */
     lineTotalRub?: number | null
     /** Подарок к заказу: строка за 0 ₽. */
     isGift?: boolean
+    /** Откуда подарок: порог заказа или рулетка. */
+    giftSource?: GiftSource | null
   }[]
 }
 
@@ -147,12 +161,19 @@ function pluralPositions(n: number): string {
 
 // Подарок — в конце списка: при обрезке по лимиту Telegram скрываться должен он, а не оплаченная позиция.
 function giftLast(items: NotifiableOrder['items']): NotifiableOrder['items'] {
-  return [...items].sort((a, b) => Number(!!a.isGift) - Number(!!b.isGift))
+  const rank = (i: NotifiableOrder['items'][number]) =>
+    i.giftSource === 'roulette' ? 2 : i.isGift ? 1 : 0
+  return [...items].sort((a, b) => rank(a) - rank(b))
 }
 
 function itemLine(item: NotifiableOrder['items'][number]): string {
   const parts = [item.productSnapshot.name]
   if (item.productSnapshot.sku) parts.push(item.productSnapshot.sku)
+  if (item.giftSource === 'roulette') {
+    const tier = item.productSnapshot.rouletteTier
+    const head = tier ? `🎰 приз рулетки (${ROULETTE_TIER_LABELS[tier]})` : '🎰 приз рулетки'
+    return `${head}: ${parts.join(' · ')}`
+  }
   if (item.isGift) return [...parts, '🎁 подарок'].join(' · ')
   // Цена партии не делится на целые рубли за штуку: тогда честнее назвать сумму.
   const exact = item.lineTotalRub != null && item.lineTotalRub !== item.unitPriceRub * item.quantity

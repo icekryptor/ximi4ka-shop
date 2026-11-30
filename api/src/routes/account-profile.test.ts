@@ -394,6 +394,7 @@ describe('профиль и заказы', () => {
       unitPriceRub: 0,
       lineTotalRub: 0,
       isGift: true,
+      giftSource: 'roulette',
     })
 
     const res = await request(app).get('/api/account/orders').set(customerHeaders(auth))
@@ -401,8 +402,12 @@ describe('профиль и заказы', () => {
     const byName = new Map(
       res.body.data.orders[0].items.map((i: { name: string }) => [i.name, i] as const),
     )
-    expect(byName.get('Йодат калия')).toMatchObject({ isGift: true, lineTotalRub: 0 })
-    expect(byName.get('Набор')).toMatchObject({ isGift: false })
+    expect(byName.get('Йодат калия')).toMatchObject({
+      isGift: true,
+      giftSource: 'roulette',
+      lineTotalRub: 0,
+    })
+    expect(byName.get('Набор')).toMatchObject({ isGift: false, giftSource: null })
   })
 
   it('битый курсор — 400', async () => {

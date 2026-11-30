@@ -7,9 +7,18 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 const retry = vi.fn(async (..._args: unknown[]) => ({}) as CdekShipmentDto)
 vi.mock('@/lib/adminApi', () => ({
   adminRetryCdekShipment: (...args: unknown[]) => retry(...args),
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    constructor(
+      public status: number,
+      public code: string,
+      message: string,
+    ) {
+      super(message)
+    }
+  },
 }))
 
+import { ApiError } from '@/lib/adminApi'
 import { CdekShipmentPanel } from './CdekShipmentPanel'
 
 const base: CdekShipmentDto = {
@@ -59,6 +68,16 @@ describe('<CdekShipmentPanel>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать в СДЭК ещё раз' }))
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(retry).toHaveBeenCalledWith('o1')
+  })
+
+  it('409 spin_pending — понятное сообщение про рулетку, а не текст сервера', async () => {
+    retry.mockRejectedValueOnce(new ApiError(409, 'spin_pending', 'raw server text'))
+    render(<CdekShipmentPanel orderId="o1" orderStatus="paid" shipment={null} enabled />)
+    fireEvent.click(screen.getByRole('button', { name: 'Создать в СДЭК' }))
+    expect(await screen.findByText(/Сначала рулетка/)).toHaveTextContent(
+      'заказ уйдёт в СДЭК после спина или автоспина через 15 минут',
+    )
+    expect(screen.queryByText('raw server text')).toBeNull()
   })
 
   it('оплаченный заказ без записи — «не создавался автоматически» и «Создать в СДЭК»', () => {

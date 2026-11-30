@@ -13,6 +13,9 @@ const STATE_LABELS: Record<CdekShipmentState, string> = {
   failed: 'ошибка',
 }
 
+const SPIN_PENDING_MESSAGE =
+  'Сначала рулетка: заказ уйдёт в СДЭК после спина или автоспина через 15 минут'
+
 export function cdekTrackingUrl(cdekNumber: string): string {
   return `https://www.cdek.ru/ru/tracking?order_id=${encodeURIComponent(cdekNumber)}`
 }
@@ -71,7 +74,13 @@ export function CdekShipmentPanel({
       await adminRetryCdekShipment(orderId)
       router.refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не удалось поставить заказ в очередь СДЭК')
+      setError(
+        err instanceof ApiError && err.code === 'spin_pending'
+          ? SPIN_PENDING_MESSAGE
+          : err instanceof ApiError
+            ? err.message
+            : 'Не удалось поставить заказ в очередь СДЭК',
+      )
     } finally {
       setBusy(false)
     }

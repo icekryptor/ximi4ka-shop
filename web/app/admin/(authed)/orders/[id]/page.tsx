@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import type { OrderDto } from '@ximi4ka-shop/shared'
 import { CIS_COUNTRY_NAMES, CIS_TAX_ID } from '@ximi4ka-shop/shared/types/cis'
 import { ADMIN_API_URL_SERVER } from '@/lib/adminAuth'
+import { giftLabel } from '@/lib/giftLabel'
 import { OrderStatusActions } from './OrderStatusActions'
 import { OrderNotifications } from './OrderNotifications'
 import { CdekShipmentPanel } from './CdekShipmentPanel'
@@ -89,8 +90,8 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
                   <tr key={item.id} className="border-t border-brand-border">
                     <td className="px-4 py-3">
                       {item.productSnapshot.name}
-                      {item.isGift && (
-                        <span className="ml-2 text-brand-text-secondary">🎁 подарок</span>
+                      {giftLabel(item) && (
+                        <span className="ml-2 text-brand-text-secondary">{giftLabel(item)}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-brand-text-secondary font-mono text-xs">

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { AccountOrderSummary, OrderDeliveryMethod } from '@ximi4ka-shop/shared'
 import { formatRub } from '@/lib/stockLabel'
+import { giftLabel } from '@/lib/giftLabel'
 
 const DELIVERY_LABEL: Record<OrderDeliveryMethod, string> = {
   cdek_pvz: 'ПВЗ СДЭК',
@@ -57,7 +58,7 @@ export function OrderDetails({ order }: Readonly<{ order: AccountOrderSummary }>
               {i.name} × {i.quantity}
             </span>
             <span className="font-[700] whitespace-nowrap">
-              {i.isGift ? '🎁 подарок' : formatRub(i.lineTotalRub)}
+              {giftLabel(i) ?? formatRub(i.lineTotalRub)}
             </span>
           </li>
         ))}
