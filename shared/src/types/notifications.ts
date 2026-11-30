@@ -1,5 +1,6 @@
 // Очередь уведомлений о заказах (docs/superpowers/specs/2026-09-25-order-notifications-design.md).
-export type NotificationChannel = 'sheets' | 'telegram'
+// email — письма покупателю (трек СДЭК), не менеджерам.
+export type NotificationChannel = 'sheets' | 'telegram' | 'email'
 
 export type OrderEventKey =
   | 'created'
@@ -12,6 +13,10 @@ export type OrderEventKey =
   // отмена оплаченного (или уже отправленного) заказа.
   | 'ycp:on_delivery'
   | 'ycp:cancel_after_ship'
+  // СДЭК выдал трек-номер — письмо покупателю.
+  | 'cdek:track'
+  // Заказ не создан в СДЭК (отказ по данным или сутки повторов) — сигнал менеджеру.
+  | 'cdek:failed'
 
 export interface OrderNotificationDto {
   channel: NotificationChannel

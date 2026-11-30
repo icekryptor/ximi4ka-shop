@@ -4,6 +4,7 @@ import { AppDataSource } from '../../config/dataSource.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
 import { OrderItem } from '../../entities/OrderItem.js'
+import { OrderNotification } from '../../entities/OrderNotification.js'
 import { Product } from '../../entities/Product.js'
 import { CdekError } from './client.js'
 import type { CdekOrderConfig } from './orders.js'
@@ -187,6 +188,103 @@ describe('processDueShipments', () => {
     await processDueShipments({ cdek, config }, { now: NOW })
 
     expect(await shipment(s.id)).toMatchObject({ state: 'failed', lastError: 'Неверный телефон' })
+  })
+
+  describe('покупателю — трек, менеджеру — сбой', () => {
+    const successful = {
+      entity: { uuid: UUID, cdek_number: '10325990882' },
+      requests: [{ type: 'CREATE', state: 'SUCCESSFUL' }],
+    }
+    const invalid = {
+      entity: { uuid: UUID },
+      requests: [
+        { type: 'CREATE', state: 'INVALID', errors: [{ code: 'x', message: 'Тариф недоступен' }] },
+      ],
+    }
+    const events = (orderId: string) =>
+      AppDataSource.getRepository(OrderNotification)
+        .find({ where: { orderId }, order: { channel: 'ASC' } })
+        .then((rows) => rows.map((r) => ({ channel: r.channel, eventKey: r.eventKey })))
+
+    it('СДЭК выдал номер — письмо с треком покупателю в очередь', async () => {
+      const order = await seedOrder({ customerEmail: 'buyer@example.com' })
+      await seedShipment(order.id, {
+        state: 'registering',
+        cdekUuid: UUID,
+        submittedAt: at(-30_000),
+      })
+      const cdek = fakeCdek()
+      cdek.get.mockResolvedValue(successful)
+
+      await processDueShipments({ cdek, config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([{ channel: 'email', eventKey: 'cdek:track' }])
+    })
+
+    it('заказ отменили, пока СДЭК регистрировал, — письма нет', async () => {
+      const order = await seedOrder({ status: 'cancelled', customerEmail: 'buyer@example.com' })
+      await seedShipment(order.id, {
+        state: 'registering',
+        cdekUuid: UUID,
+        submittedAt: at(-30_000),
+      })
+      const cdek = fakeCdek()
+      cdek.get.mockResolvedValue(successful)
+
+      await processDueShipments({ cdek, config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([])
+    })
+
+    it('у покупателя нет почты — письма нет', async () => {
+      const order = await seedOrder({ customerEmail: '' })
+      await seedShipment(order.id, {
+        state: 'registering',
+        cdekUuid: UUID,
+        submittedAt: at(-30_000),
+      })
+      const cdek = fakeCdek()
+      cdek.get.mockResolvedValue(successful)
+
+      await processDueShipments({ cdek, config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([])
+    })
+
+    it('СДЭК отклонил оплаченный заказ — сигнал менеджеру в Telegram', async () => {
+      const order = await seedOrder()
+      await seedShipment(order.id, {
+        state: 'registering',
+        cdekUuid: UUID,
+        submittedAt: at(-30_000),
+      })
+      const cdek = fakeCdek()
+      cdek.get.mockResolvedValue(invalid)
+
+      await processDueShipments({ cdek, config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([{ channel: 'telegram', eventKey: 'cdek:failed' }])
+    })
+
+    it('сдался после суток повторов — тоже сигнал', async () => {
+      const order = await seedOrder()
+      await seedShipment(order.id, { attempts: 7 })
+      const cdek = fakeCdek()
+      cdek.get.mockRejectedValue(new CdekError(0, 'network_error', 'СДЭК недоступен'))
+
+      await processDueShipments({ cdek, config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([{ channel: 'telegram', eventKey: 'cdek:failed' }])
+    })
+
+    it('отменённый заказ не отправили в СДЭК — сигнала нет', async () => {
+      const order = await seedOrder({ status: 'cancelled' })
+      await seedShipment(order.id)
+
+      await processDueShipments({ cdek: fakeCdek(), config }, { now: NOW })
+
+      expect(await events(order.id)).toEqual([])
+    })
   })
 
   it('ACCEPTED — ждём ещё 15 с, попытка не считается', async () => {

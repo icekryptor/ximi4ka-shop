@@ -23,10 +23,17 @@ export const TELEGRAM_EVENT: OrderEventKey = 'status:paid'
 // Сигналы менеджеру — отдельные сообщения в рабочий чат, не карточка заказа
 // и не строка таблицы (заказы из Яндекса, docs/superpowers/specs/2026-10-11-ycp-integration-design.md):
 // оплата при получении и отмена оплаченного (или отправленного) заказа.
+// Сюда же — заказ, который не удалось создать в СДЭК: покупателю обещан трек
+// «от менеджера», а без сигнала о сбое менеджер о нём не знал (XM-2026-00153).
 export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
   'ycp:on_delivery',
   'ycp:cancel_after_ship',
+  'cdek:failed',
 ]
+
+// Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
+// кабинете — гость, закрывший вкладку, его не видел.
+export const CUSTOMER_EMAIL_EVENTS: readonly OrderEventKey[] = ['cdek:track']
 
 export function isManagerAlert(eventKey: OrderEventKey): boolean {
   return MANAGER_ALERT_EVENTS.includes(eventKey)
@@ -34,6 +41,7 @@ export function isManagerAlert(eventKey: OrderEventKey): boolean {
 
 export function channelsForEvent(eventKey: OrderEventKey): NotificationChannel[] {
   if (isManagerAlert(eventKey)) return ['telegram']
+  if (CUSTOMER_EMAIL_EVENTS.includes(eventKey)) return ['email']
   return eventKey === TELEGRAM_EVENT ? CHANNELS : ['sheets']
 }
 

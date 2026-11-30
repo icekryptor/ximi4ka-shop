@@ -359,8 +359,16 @@ export default function CheckoutPage() {
           // Пункт закрылся, пока покупатель оформлял (§4.3): ошибка у поля
           // «Пункт получения», выбор сброшен, список города грузится заново.
           delivery.rejectPoint(err.message)
-        } else if (err.code === 'delivery_city_unavailable' || err.code === 'email_required') {
-          // Список городов или правило про email разошлись с сервером: показываем его текст.
+        } else if (
+          err.code === 'delivery_city_unavailable' ||
+          err.code === 'delivery_unavailable' ||
+          err.code === 'email_required'
+        ) {
+          // Цена в форме устарела: пересчёт покажет «недоступно» и не даст
+          // оформить заказ повторно с той же доставкой.
+          if (err.code === 'delivery_unavailable') delivery.retryQuotes()
+          // Список городов, правило про email или ответ СДЭК (тариф стал
+          // недоступен после расчёта) разошлись с сервером: показываем его текст.
           setServerError(`${err.message}.`)
         } else if (err.status === 409) {
           // Наличие/доступность товаров изменились между корзиной и сабмитом.

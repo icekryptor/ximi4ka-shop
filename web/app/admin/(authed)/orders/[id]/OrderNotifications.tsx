@@ -9,6 +9,7 @@ import { formatDateTime } from '../orderUi'
 const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   sheets: 'Google Таблица',
   telegram: 'Telegram',
+  email: 'Почта покупателю',
 }
 
 const EVENT_LABELS: Record<OrderEventKey, string> = {
@@ -20,6 +21,8 @@ const EVENT_LABELS: Record<OrderEventKey, string> = {
   'status:failed': 'оплата не прошла',
   'ycp:on_delivery': 'Яндекс: оплата при получении',
   'ycp:cancel_after_ship': 'Яндекс: отмена оплаченного заказа',
+  'cdek:track': 'трек СДЭК',
+  'cdek:failed': 'СДЭК: заказ не создан',
 }
 
 function stateLabel(n: OrderNotificationDto): string {

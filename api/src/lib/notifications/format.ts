@@ -303,8 +303,24 @@ export type ManagerAlertOrder = Pick<
   'orderNumber' | 'customerName' | 'customerPhone' | 'totalRub'
 > & { externalOrderId: string | null }
 
-// Сигнал менеджеру по заказу из Яндекса: что случилось и что сделать руками.
-export function managerAlertText(order: ManagerAlertOrder, eventKey: OrderEventKey): string {
+// Сигнал менеджеру: что случилось и что сделать руками. `cdekError` — текст
+// отказа СДЭК (last_error отправления) для сигнала cdek:failed.
+export function managerAlertText(
+  order: ManagerAlertOrder,
+  eventKey: OrderEventKey,
+  { cdekError = null }: { cdekError?: string | null } = {},
+): string {
+  if (eventKey === 'cdek:failed') {
+    return [
+      `<b>Внимание: заказ ${escapeHtml(order.orderNumber)} не создан в СДЭК</b>`,
+      cdekError ? `СДЭК: ${escapeHtml(cdekError)}` : '',
+      'Заказ оплачен, покупателю обещан трек-номер. Исправьте причину и нажмите «Создать в СДЭК» в админке или оформите отправку в СДЭК вручную и сообщите покупателю трек.',
+      `Покупатель: ${escapeHtml(order.customerName)}, ${escapeHtml(order.customerPhone)}`,
+      `Сумма: ${rub(order.totalRub)}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
   const reason =
     eventKey === 'ycp:on_delivery'
       ? 'Яндекс прислал заказ с оплатой при получении. Такие заказы не поддерживаются: заказ не оплачен и в СДЭК не отправлен. Свяжитесь с покупателем.'
@@ -318,4 +334,69 @@ export function managerAlertText(order: ManagerAlertOrder, eventKey: OrderEventK
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+export interface TrackEmailOrder {
+  orderNumber: string
+  customerName: string
+  customerEmail: string
+  publicToken: string
+}
+
+export interface TrackEmail {
+  to: string
+  subject: string
+  text: string
+  html: string
+}
+
+// Письмо покупателю, когда СДЭК выдал трек-номер. Ссылка на страницу заказа —
+// с секретом во фрагменте (#t=), как в возврате из оплаты: браузер не шлёт его
+// ни серверу, ни счётчикам. Без WEB_ORIGIN ссылку на заказ не ставим.
+export function trackEmail(
+  order: TrackEmailOrder,
+  cdekNumber: string,
+  { webOrigin, trackingUrl }: { webOrigin: string; trackingUrl: string },
+): TrackEmail {
+  const origin = webOrigin.trim().replace(/\/+$/, '')
+  const orderUrl = origin
+    ? `${origin}/order/${encodeURIComponent(order.orderNumber)}#t=${encodeURIComponent(order.publicToken)}`
+    : null
+  const name = order.customerName.trim()
+  const greeting = name ? `Здравствуйте, ${name}!` : 'Здравствуйте!'
+  const text = [
+    greeting,
+    '',
+    `Заказ ${order.orderNumber} передан в СДЭК. Трек-номер: ${cdekNumber}.`,
+    `Отследить посылку: ${trackingUrl}`,
+    orderUrl ? `Страница заказа: ${orderUrl}` : '',
+    '',
+    'Когда посылка приедет, СДЭК пришлёт уведомление.',
+    '',
+    'Химичка, ximi4ka.ru',
+  ]
+    .filter((line, i, all) => line !== '' || all[i - 1] !== '')
+    .join('\n')
+  const link = (href: string, label: string) =>
+    `<a href="${escapeAttr(href)}">${escapeHtml(label)}</a>`
+  const html = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>Заказ ${escapeHtml(order.orderNumber)} передан в СДЭК.<br>Трек-номер: <b>${escapeHtml(cdekNumber)}</b></p>`,
+    `<p>${link(trackingUrl, 'Отследить посылку на сайте СДЭК')}</p>`,
+    orderUrl ? `<p>${link(orderUrl, 'Страница заказа')}</p>` : '',
+    '<p>Когда посылка приедет, СДЭК пришлёт уведомление.</p>',
+    '<p>Химичка, ximi4ka.ru</p>',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return {
+    to: order.customerEmail.trim(),
+    subject: `Заказ ${order.orderNumber}: трек-номер СДЭК ${cdekNumber}`,
+    text,
+    html,
+  }
+}
+
+function escapeAttr(s: string): string {
+  return escapeHtml(s).replace(/"/g, '&quot;')
 }

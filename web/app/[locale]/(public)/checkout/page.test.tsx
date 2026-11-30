@@ -1096,6 +1096,28 @@ describe('/checkout page', () => {
         await screen.findByText(/слишком много попыток оформить заказ.*подождите несколько минут/i),
       ).toBeInTheDocument()
     })
+
+    it('delivery_unavailable: СДЭК отказал в тарифе уже при оформлении — текст сервера', async () => {
+      mapMock.available = false
+      const message =
+        'СДЭК не доставляет до пунктов выдачи в этот город — выберите доставку курьером или другой город'
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => errorResponse(400, 'delivery_unavailable', message)),
+      )
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+      const quotesBefore = mockQuoteShipping.mock.calls.length
+
+      submit()
+
+      expect(await screen.findByText(`${message}.`)).toBeInTheDocument()
+      // Цену пересчитали: расчёт доставки запрошен снова после отказа.
+      await vi.waitFor(() =>
+        expect(mockQuoteShipping.mock.calls.length).toBeGreaterThan(quotesBefore),
+      )
+    })
   })
 
   it('курьер: свои поля, адрес «город, улица, кв.» и индекс', async () => {

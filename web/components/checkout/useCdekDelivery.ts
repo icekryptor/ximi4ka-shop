@@ -10,7 +10,7 @@ import type {
   DeliveryQuote,
   LastDelivery,
 } from '@ximi4ka-shop/shared'
-import { getCdekPoints, quoteShipping } from '@/lib/api'
+import { ApiError, getCdekPoints, quoteShipping } from '@/lib/api'
 import { CITY_STORAGE_KEY, loadSavedCity, saveCity } from '@/lib/deliveryCity'
 import {
   EMPTY_COURIER_ADDRESS,
@@ -34,11 +34,38 @@ const EMPTY_POINTS: CdekPoint[] = []
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export interface QuoteView {
-  status: LoadStatus
+  // unavailable — СДЭК ответил, что так не везёт (delivery_unavailable):
+  // цены нет, оформить этим способом нельзя.
+  status: LoadStatus | 'unavailable'
   quote: DeliveryQuote | null
   // Идёт пересчёт курьера по полному адресу: цена по городу уже не та, что
   // спишет сервер.
   refining: boolean
+  // Текст сервера для unavailable.
+  unavailableMessage?: string
+}
+
+// Ответ расчёта: цена, отказ СДЭК с текстом сервера или null — ошибка (сеть,
+// сервер): её можно повторить.
+type QuoteOutcome = DeliveryQuote | { unavailable: string } | null
+
+function failedOutcome(err: unknown): QuoteOutcome {
+  return err instanceof ApiError && err.code === 'delivery_unavailable'
+    ? { unavailable: err.message }
+    : null
+}
+
+function viewOf(outcome: QuoteOutcome): QuoteView {
+  if (outcome === null) return { status: 'error', quote: null, refining: false }
+  if ('unavailable' in outcome) {
+    return {
+      status: 'unavailable',
+      quote: null,
+      refining: false,
+      unavailableMessage: outcome.unavailable,
+    }
+  }
+  return { status: 'ready', quote: outcome, refining: false }
 }
 
 export interface CdekDeliveryModel {
@@ -89,12 +116,12 @@ interface PointsResult {
 
 interface QuotesResult {
   key: string
-  byMethod: Partial<Record<DeliveryMethod, DeliveryQuote | null>> // null — ошибка
+  byMethod: Partial<Record<DeliveryMethod, QuoteOutcome>>
 }
 
 interface CourierQuoteResult {
   key: string
-  quote: DeliveryQuote | null // null — ошибка
+  quote: QuoteOutcome
 }
 
 // Состояние блока «Доставка» чекаута (спека §5): город → способ → пункт или
@@ -168,7 +195,7 @@ export function useCdekDelivery(
       quantity: i.quantity,
     }))
     let cancelled = false
-    const record = (m: DeliveryMethod, quote: DeliveryQuote | null) => {
+    const record = (m: DeliveryMethod, quote: QuoteOutcome) => {
       if (cancelled) return
       setQuotesResult((prev) => ({
         key,
@@ -183,7 +210,7 @@ export function useCdekDelivery(
         destination: quoteDestination(m, { code: cityCode, name: cityName }),
       })
         .then((data) => record(m, data.quote))
-        .catch(() => record(m, null))
+        .catch((err: unknown) => record(m, failedOutcome(err)))
     }
     return () => {
       cancelled = true
@@ -207,8 +234,8 @@ export function useCdekDelivery(
         .then((data) => {
           if (!cancelled) setCourierQuote({ key, quote: data.quote })
         })
-        .catch(() => {
-          if (!cancelled) setCourierQuote({ key, quote: null })
+        .catch((err: unknown) => {
+          if (!cancelled) setCourierQuote({ key, quote: failedOutcome(err) })
         })
     }, COURIER_REQUOTE_DELAY_MS)
     return () => {
@@ -245,18 +272,14 @@ export function useCdekDelivery(
     if (quotesKey === null) return { status: 'idle', quote: null, refining: false }
     const q = quotesHit?.[m]
     if (q === undefined) return { status: 'loading', quote: null, refining: false }
-    return q
-      ? { status: 'ready', quote: q, refining: false }
-      : { status: 'error', quote: null, refining: false }
+    return viewOf(q)
   }
   const courierView: QuoteView =
     courierKey === null
       ? cityQuoteView('cdek_courier')
       : courierQuote?.key !== courierKey
         ? { status: 'loading', quote: null, refining: true }
-        : courierQuote.quote
-          ? { status: 'ready', quote: courierQuote.quote, refining: false }
-          : { status: 'error', quote: null, refining: false }
+        : viewOf(courierQuote.quote)
   const quotes: Record<DeliveryMethod, QuoteView> = {
     cdek_pvz: cityQuoteView('cdek_pvz'),
     cdek_courier: courierView,

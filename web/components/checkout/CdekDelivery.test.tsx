@@ -7,7 +7,7 @@ import type {
   DeliveryQuote,
   QuoteDestination,
 } from '@ximi4ka-shop/shared'
-import type { ShippingQuoteResponse } from '@/lib/api'
+import { ApiError, type ShippingQuoteResponse } from '@/lib/api'
 
 const mockSuggest = vi.fn<(q: string) => Promise<CdekCity[]>>()
 const mockGetPoints =
@@ -377,6 +377,27 @@ describe('<CdekDelivery>', () => {
     expect(
       await screen.findByRole('radio', { name: /Пункт выдачи СДЭК — 390/ }),
     ).toBeInTheDocument()
+  })
+
+  it('СДЭК не везёт до пунктов в город — вместо цены текст сервера, цены и «Повторить» нет', async () => {
+    const message =
+      'СДЭК не доставляет до пунктов выдачи в этот город — выберите доставку курьером или другой город'
+    mockQuote.mockImplementation(async ({ destination: d }) => {
+      if (d?.method === 'cdek_pvz') throw new ApiError(400, 'delivery_unavailable', message)
+      return { ...SHIPPING, quote: d ? quoteFor(d) : null }
+    })
+    render(<Harness />)
+    await chooseCity(MOSCOW)
+    expect(
+      await screen.findByRole('radio', { name: /Пункт выдачи СДЭК — недоступно/ }),
+    ).toBeChecked()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('button', { name: 'Повторить расчёт' })).toBeNull()
+    expect(screen.getByTestId('quote').textContent).toBe('')
+    expect(screen.getByTestId('quoting').textContent).toBe('false')
+    // Курьер в том же городе — с ценой, текст отказа пропадает.
+    fireEvent.click(screen.getByRole('radio', { name: /Курьер СДЭК — 600/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('курьер: полный адрес пересчитывается тем же destination, что уйдёт в заказ', async () => {
