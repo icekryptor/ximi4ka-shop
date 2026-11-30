@@ -21,7 +21,14 @@ const REAGENTS_CATEGORY_SLUG = 'reagents'
  */
 export async function loadRoulettePools(em: EntityManager): Promise<RoulettePools> {
   const repo = em.getRepository(Product)
-  const reagentExclusions = [...new Set([...REAGENT_COMBO_SLUGS, ...ROULETTE_RARE_SLUGS])]
+  const reagentExclusions = [
+    ...new Set([
+      ...REAGENT_COMBO_SLUGS,
+      ...ROULETTE_RARE_SLUGS,
+      ...ROULETTE_EPIC_SLUGS,
+      ...ROULETTE_LEGENDARY_SLUGS,
+    ]),
+  ]
 
   const reagents = await repo
     .createQueryBuilder('p')
@@ -33,11 +40,13 @@ export async function loadRoulettePools(em: EntityManager): Promise<RoulettePool
     .andWhere('(p.sku IS NULL OR p.sku NOT IN (:...bundles))', {
       bundles: [ALL_REAGENTS_SKU, ALL_REAGENTS_ONE_SKU],
     })
+    .orderBy('p.slug', 'ASC')
     .getMany()
 
   const fixedSlugs = [...ROULETTE_RARE_SLUGS, ...ROULETTE_EPIC_SLUGS, ...ROULETTE_LEGENDARY_SLUGS]
   const fixed = await repo.find({
     where: { slug: In(fixedSlugs), isPublished: true, stockStatus: 'in_stock', isAddon: false },
+    order: { slug: 'ASC' },
   })
   const fixedBySlug = new Map(fixed.map((p) => [p.slug, p]))
   const pickFixed = (list: readonly string[]): Product[] =>

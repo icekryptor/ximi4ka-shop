@@ -201,4 +201,22 @@ describe('пулы рулетки из каталога', () => {
       ),
     )
   })
+
+  it('эпик и легенда в категории reagents не попадают в серый и зелёный пулы', async () => {
+    await seedReagent('mini-himichka', 50)
+    await seedReagent('himichka-30', 150)
+    const pools = await loadRoulettePools(AppDataSource.manager)
+    expect(pools.common).toEqual([])
+    expect(pools.uncommon).toEqual([])
+    expect(slugs(pools.epic)).toEqual(['mini-himichka'])
+    expect(slugs(pools.legendary)).toEqual(['himichka-30'])
+  })
+
+  it('реактив в двух категориях встречается в пуле один раз, пул отсортирован по слагу', async () => {
+    const a = await seedReagent('b-reagent', 50)
+    await link(a, otherCategory)
+    await seedReagent('a-reagent', 60)
+    const pools = await loadRoulettePools(AppDataSource.manager)
+    expect(pools.common.map((p) => p.slug)).toEqual(['a-reagent', 'b-reagent'])
+  })
 })
