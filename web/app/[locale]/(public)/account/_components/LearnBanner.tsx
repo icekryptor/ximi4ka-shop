@@ -28,7 +28,7 @@ export function LearnBanner() {
         />
       </div>
       <div className="relative flex flex-col gap-2 sm:max-w-[62%]">
-        <p className="m-0 inline-flex items-center gap-2 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[#5c5c5c] before:h-2 before:w-2 before:rounded-full before:bg-[var(--color-lj-brand)] before:content-['']">
+        <p className="m-0 inline-flex items-center gap-2 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[var(--x-ink-2)] before:h-2 before:w-2 before:rounded-full before:bg-[var(--color-lj-brand)] before:content-['']">
           learn.ximi4ka.ru
         </p>
         <h2
@@ -37,7 +37,7 @@ export function LearnBanner() {
         >
           Наша обучающая платформа
         </h2>
-        <p className="m-0 text-sm leading-[1.5] text-[#5c5c5c]">
+        <p className="m-0 text-sm leading-[1.5] text-[var(--x-ink-2)]">
           Теория и интересные упражнения по химии. Входите тем же аккаунтом, что и в магазине, —
           доступен пробный период.
         </p>

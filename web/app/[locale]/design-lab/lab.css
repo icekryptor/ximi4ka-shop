@@ -1,8 +1,8 @@
-/* Стили стенда дизайн-системы 2026. Здесь только то, что нужно для выбора:
-   варианты шрифтовых пар, палитр и тем, плюс компоненты-кандидаты (.lab-*).
-   Утверждённое переедет в design-tokens, отвергнутое удаляется вместе со стендом. */
+/* Стили стенда дизайн-системы 2026: витрина утверждённой системы. Шрифты, цвета
+   и эффекты приходят из design-tokens и globals.css; здесь только разметочные
+   классы стенда (.lab-*). */
 
-/* ── Шрифтовые пары ───────────────────────────────────────────────────────── */
+/* ── Основа ───────────────────────────────────────────────────────────────── */
 .lab {
   --lab-display-transform: none;
   --lab-display-scale: 1;
@@ -12,72 +12,6 @@
   line-height: var(--x-leading-body);
   color: var(--x-ink);
   background: var(--x-paper);
-}
-
-.lab[data-display='geo'] {
-  --x-font-display: 'Lab Geologica', system-ui, sans-serif;
-  --x-tracking-display: -0.035em;
-}
-
-.lab[data-display='poster'] {
-  --x-font-display: 'Lab Sofia', 'Arial Narrow', sans-serif;
-  --lab-display-transform: uppercase;
-  --lab-display-scale: 1.3;
-  --x-tracking-display: -0.01em;
-  --x-leading-tight: 0.86;
-  --x-leading-heading: 0.94;
-}
-
-.lab[data-display='heavy'] {
-  --x-font-display: 'Lab Dela', system-ui, sans-serif;
-  --lab-display-scale: 0.82;
-  --x-tracking-display: -0.02em;
-  --x-leading-tight: 1.04;
-}
-
-.lab[data-display='druk'] {
-  --x-font-display: 'Lab Druk Wide', system-ui, sans-serif;
-  --lab-display-transform: uppercase;
-  --lab-display-scale: 0.66;
-  --x-tracking-display: 0;
-  --x-leading-tight: 1;
-  --x-leading-heading: 1.06;
-}
-
-.lab[data-text='golos'] {
-  --x-font-text: 'Lab Golos', system-ui, sans-serif;
-}
-
-.lab[data-text='onest'] {
-  --x-font-text: 'Lab Onest', system-ui, sans-serif;
-}
-
-.lab[data-text='manrope'] {
-  --x-font-text: 'Lab Manrope', system-ui, sans-serif;
-}
-
-.lab[data-text='gilroy'] {
-  --x-font-text: 'Lab Gilroy', system-ui, sans-serif;
-}
-
-.lab[data-text='montserrat'] {
-  --x-font-text: 'Lab Montserrat', system-ui, sans-serif;
-}
-
-.lab[data-text='jost'] {
-  --x-font-text: 'Lab Jost', system-ui, sans-serif;
-}
-
-.lab[data-text='ttnorms'] {
-  --x-font-text: 'Lab TT Norms', system-ui, sans-serif;
-}
-
-.lab[data-text='suisse'] {
-  --x-font-text: 'Lab Suisse', system-ui, sans-serif;
-}
-
-.lab[data-text='graphik'] {
-  --x-font-text: 'Lab Graphik', system-ui, sans-serif;
 }
 
 .lab-display {
@@ -127,38 +61,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Вторые варианты тройных схем продуктов ───────────────────────────────── */
-.lab[data-variant='2'] [data-theme='himichka-30'] {
-  --theme-bg: oklch(0.955 0.04 330);
-  --theme-accent: oklch(0.52 0.25 320);
-  --theme-counter: oklch(0.86 0.15 195);
-}
-
-.lab[data-variant='2'] [data-theme='elektrohimichka'] {
-  --theme-bg: oklch(0.955 0.045 200);
-  --theme-accent: oklch(0.5 0.11 215);
-  --theme-counter: oklch(0.78 0.18 55);
-}
-
-.lab[data-variant='2'] [data-theme='mini-himichka'] {
-  --theme-bg: oklch(0.96 0.05 95);
-  --theme-accent: oklch(0.54 0.19 40);
-  --theme-counter: oklch(0.78 0.14 292);
-}
-
-.lab[data-variant='2'] [data-theme='oge'] {
-  --theme-bg: oklch(0.955 0.03 255);
-  --theme-accent: oklch(0.45 0.2 268);
-  --theme-counter: oklch(0.9 0.2 122);
-}
-
-.lab[data-variant='2'] [data-theme='learn'] {
-  --theme-bg: oklch(0.955 0.04 345);
-  --theme-accent: oklch(0.54 0.25 350);
-  --theme-counter: oklch(0.84 0.14 200);
-}
-
-/* ── Компоненты-кандидаты ─────────────────────────────────────────────────── */
+/* ── Компоненты стенда ─────────────────────────────────────────────────── */
 .lab-btn {
   display: inline-flex;
   align-items: center;

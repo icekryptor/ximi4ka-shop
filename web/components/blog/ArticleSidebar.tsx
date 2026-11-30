@@ -17,8 +17,8 @@ import { SidebarBannerRotator } from './SidebarBannerRotator'
  */
 const BANNER =
   'flex h-[580px] flex-col overflow-hidden border border-[var(--color-lj-rule-soft)] bg-white text-[var(--color-lj-ink)]'
-/** Приглушённый текст: #5c5c5c на белом — 6.7:1, на #f4f4f4 — 6.1:1 (WCAG AA). */
-const MUTED = 'text-[#5c5c5c]'
+/** Приглушённый текст: --x-ink-2 на бумаге — 7.9:1 (WCAG AA, проверяется в design-tokens). */
+const MUTED = 'text-[var(--x-ink-2)]'
 const cardTitle = 'font-lj-display font-semibold text-[1.25rem] leading-[1.1] tracking-[-0.03em]'
 const eyebrow = `font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] inline-flex items-center gap-2 ${MUTED}`
 

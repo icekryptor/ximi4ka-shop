@@ -21,7 +21,6 @@ import {
   lchToHex,
   textOn,
   toGamut,
-  WHITE,
   type Lch,
 } from './schemeColor'
 
@@ -185,19 +184,13 @@ function sameScheme(first: Scheme, second: Scheme) {
   return JSON.stringify(first) === JSON.stringify(second)
 }
 
+/** CSS для блока «Цвета продуктов» в design-tokens/tokens.css (примитивы --kit-*). */
 function exportCss(schemes: Schemes) {
   return PRODUCTS.map((product) => {
     const scheme = schemes[product.id]
-    const on = (fill: Lch) => (textOn(fill) === WHITE ? 'var(--x-white)' : 'var(--x-ink)')
-    return [
-      `[data-theme='${product.id}'] {`,
-      `  --theme-bg: ${lchToCss(scheme.bg)};`,
-      `  --theme-accent: ${lchToCss(scheme.accent)};`,
-      `  --theme-counter: ${lchToCss(scheme.counter)};`,
-      `  --theme-on-accent: ${on(scheme.accent)};`,
-      `  --theme-on-counter: ${on(scheme.counter)};`,
-      '}',
-    ].join('\n')
+    return (['bg', 'accent', 'counter'] as const)
+      .map((role) => `--kit-${product.id}-${role}: ${lchToCss(scheme[role])};`)
+      .join('\n')
   }).join('\n\n')
 }
 
@@ -402,7 +395,7 @@ export function SchemeLab() {
   }
 
   return (
-    <div className="lab min-h-screen px-4 py-8 md:px-8" data-display="geo" data-text="onest">
+    <div className="lab min-h-screen px-4 py-8 md:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>

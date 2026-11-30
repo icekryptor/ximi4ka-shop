@@ -15,41 +15,6 @@ import {
 
 type Option<T extends string> = { id: T; label: string }
 
-const DISPLAYS = [
-  { id: 'geo', label: 'Геологика' },
-  { id: 'poster', label: 'Плакат' },
-  { id: 'heavy', label: 'Dela' },
-  { id: 'druk', label: 'Druk Wide' },
-] as const satisfies readonly Option<string>[]
-
-// Жирность заголовков. «Шкала» — утверждённая: Mega 800, H1 700, H2 и мельче 600.
-// У Dela Gothic One одно начертание — на неё не влияет.
-const WEIGHTS = [
-  { id: 'scale', label: 'Шкала' },
-  { id: '500', label: '500' },
-  { id: '600', label: '600' },
-  { id: '700', label: '700' },
-  { id: '800', label: '800' },
-  { id: '900', label: '900' },
-] as const satisfies readonly Option<string>[]
-
-const TEXTS = [
-  { id: 'golos', label: 'Golos' },
-  { id: 'onest', label: 'Onest' },
-  { id: 'manrope', label: 'Manrope' },
-  { id: 'gilroy', label: 'Gilroy' },
-  { id: 'montserrat', label: 'Montserrat' },
-  { id: 'jost', label: 'Jost' },
-  { id: 'ttnorms', label: 'TT Norms' },
-  { id: 'suisse', label: 'Suisse' },
-  { id: 'graphik', label: 'Graphik' },
-] as const satisfies readonly Option<string>[]
-
-const VARIANTS = [
-  { id: '1', label: 'Схемы 1' },
-  { id: '2', label: 'Схемы 2' },
-] as const satisfies readonly Option<string>[]
-
 type Product = {
   theme: string
   name: string
@@ -213,24 +178,11 @@ function ProductCard({ product }: { product: Product }) {
 }
 
 export function DesignLab() {
-  const [display, setDisplay] = useState<(typeof DISPLAYS)[number]['id']>('geo')
-  const [weight, setWeight] = useState<(typeof WEIGHTS)[number]['id']>('scale')
-  const [text, setText] = useState<(typeof TEXTS)[number]['id']>('onest')
-  const [variant, setVariant] = useState<(typeof VARIANTS)[number]['id']>('1')
   const [focus, setFocus] = useState(PRODUCTS[0].theme)
   const focused = PRODUCTS.find((product) => product.theme === focus) ?? PRODUCTS[0]
 
   return (
-    <div
-      className="lab min-h-screen pb-40"
-      data-theme="brand"
-      data-display={display}
-      data-text={text}
-      style={
-        weight === 'scale' ? undefined : ({ '--lab-display-weight': weight } as React.CSSProperties)
-      }
-      data-variant={variant}
-    >
+    <div className="lab min-h-screen pb-40" data-theme="brand">
       {/* ── Первый экран: шапка, герой, призма ─────────────────────────────── */}
       <section className="x-aurora px-4 pt-4 pb-16 md:px-8 md:pb-24">
         <div className="x-glass x-glass-thin sticky top-4 z-20 mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-[var(--x-radius-full)] py-2 pr-2 pl-6">
@@ -462,10 +414,6 @@ export function DesignLab() {
 
       {/* ── Пульт стенда ───────────────────────────────────────────────────── */}
       <div className="x-glass x-glass-thick fixed inset-x-2 bottom-2 z-30 mx-auto flex max-w-fit flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[var(--x-radius-lg)] px-4 py-3">
-        <Segmented label="Заголовки" options={DISPLAYS} value={display} onChange={setDisplay} />
-        <Segmented label="Жирность" options={WEIGHTS} value={weight} onChange={setWeight} />
-        <Segmented label="Текст" options={TEXTS} value={text} onChange={setText} />
-        <Segmented label="Продукты" options={VARIANTS} value={variant} onChange={setVariant} />
         <Link
           href="/ru/design-lab/schemes"
           className="lab-btn lab-btn-accent min-h-9 px-4 text-[length:var(--x-text-small)]"

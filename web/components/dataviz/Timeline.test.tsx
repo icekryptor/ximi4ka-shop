@@ -7,7 +7,7 @@ describe('<Timeline>', () => {
     const { container } = render(<Timeline points={['23', '24', '25', '26']} active={0} />)
     const circles = container.querySelectorAll('circle')
     expect(circles.length).toBe(4)
-    expect(circles[0].getAttribute('fill')).toBe('#836efe')
+    expect(circles[0].getAttribute('fill')).toBe('var(--color-lj-brand)')
   })
 
   it('renders point labels', () => {

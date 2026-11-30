@@ -11,7 +11,13 @@ export function Rating({ value, max }: Props) {
   return (
     <svg viewBox={`0 0 ${w} 28`} className="w-full" aria-hidden="true">
       {Array.from({ length: fullCount }).map((_, i) => (
-        <circle key={`full-${i}`} cx={cellW * (i + 0.5)} cy={14} r={11} fill="#836efe" />
+        <circle
+          key={`full-${i}`}
+          cx={cellW * (i + 0.5)}
+          cy={14}
+          r={11}
+          fill="var(--color-lj-brand)"
+        />
       ))}
       {partial > 0 && fullCount < max && (
         <>
@@ -20,7 +26,7 @@ export function Rating({ value, max }: Props) {
             cy={14}
             r={11}
             fill="none"
-            stroke="#836efe"
+            stroke="var(--color-lj-brand)"
             strokeWidth={1.5}
           />
           <clipPath id={`rating-clip-${fullCount}`}>
@@ -30,7 +36,7 @@ export function Rating({ value, max }: Props) {
             cx={cellW * (fullCount + 0.5)}
             cy={14}
             r={11}
-            fill="#836efe"
+            fill="var(--color-lj-brand)"
             clipPath={`url(#rating-clip-${fullCount})`}
           />
         </>

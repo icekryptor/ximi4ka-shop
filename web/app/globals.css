@@ -119,11 +119,11 @@
   --color-surface-glass: rgba(255, 255, 255, 0.7);
   --color-text-muted: rgba(82, 70, 103, 0.6);
   --color-text-on-brand: #ffffff;
-  --color-border-strong: #d0c8e0;
-  --color-border-subtle: #e8e5ef;
-  --color-stock-success: #2f9e44;
-  --color-stock-warning: #e6a23c;
-  --color-stock-danger: #d6336c;
+  --color-border-strong: var(--x-line-strong);
+  --color-border-subtle: oklch(0.91 0.02 300);
+  --color-stock-success: var(--x-success);
+  --color-stock-warning: var(--x-warning);
+  --color-stock-danger: var(--x-danger);
   --color-stock-success-soft: #d3f9d8;
   --color-stock-warning-soft: #fff3bf;
   --color-stock-danger-soft: #ffdeeb;
@@ -159,8 +159,8 @@
 
   /* v2 residual — consumers remain inside migrated ink LabSections (prose-on-dark styles, etc) */
   --color-accent: #ff6b35;
-  --color-dark-base: #0f0a1f;
-  --color-text-on-dark: #f4f1ff;
+  --color-dark-base: var(--x-night);
+  --color-text-on-dark: var(--x-on-night);
   --color-text-muted-on-dark: rgba(244, 241, 255, 0.55);
   --gradient-accent: linear-gradient(135deg, #ff6b35 0%, #ff9558 100%);
   --text-mega: clamp(3.5rem, 8vw + 1rem, 9rem);
@@ -220,7 +220,7 @@
   --lj-header-height: 80px;
 
   /* === v3.5 — «Лабораторный журнал, но ярче» ===
-     См. design-system/ximi4ka-v3/V3_5_BRIGHT_ADDENDUM.md. Фирменный градиент
+     См. design-system/archive/ximi4ka-v3/V3_5_BRIGHT_ADDENDUM.md (архив). Фирменный градиент
      Tilda-сайта становится рабочей поверхностью (карточки категорий, CTA,
      hero-панель, тикер фактов). */
   --gradient-lj-bright: linear-gradient(135deg in oklch, var(--x-violet), var(--x-magenta));
@@ -548,7 +548,7 @@ body {
     color: var(--color-lj-ink);
   }
   .lj-btn-white:hover:not(:disabled) {
-    background-color: #f4f1ff;
+    background-color: var(--x-paper-2);
   }
   .lj-btn-outline-light {
     border: 1px solid var(--color-lj-on-bright);

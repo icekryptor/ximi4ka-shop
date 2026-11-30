@@ -1,7 +1,5 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import './lab-system.css'
-import './lab-fonts.css'
 import './lab.css'
 import { DesignLab } from './DesignLab'
 
