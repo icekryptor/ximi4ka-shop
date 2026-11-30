@@ -841,7 +841,7 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 AddBlogPostAuthor1790730000000`, и:
 
 ```bash
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
   -c "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name='blog_posts' AND column_name LIKE 'author_%' ORDER BY 1;"
 curl -s 'https://new.ximi4ka.ru/api/public/blog?limit=1' | grep -o '"authorName":[^,]*'
@@ -919,22 +919,35 @@ CASCADE и на `products` ON DELETE SET NULL, CHECK статуса и `spun_by`
 проверяет владельца раньше. Если рулетку выключить (по умолчанию так и есть), заказы
 спины не получают, но схема должна быть на месте до выкатки кода.
 
+Каждый `psql` ниже запускается с `-v ON_ERROR_STOP=1`: без него ошибка в одной
+команде (например «must be owner») печатается, а следующие команды и код выхода 0
+идут дальше — легко не заметить, что шаг не прошёл.
+
 ```bash
 # 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма).
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('orders','products','order_items','site_settings','migrations');" \
   -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tableowner <> 'ximishop_user';"
-# 2. ОБЯЗАТЕЛЕН, если шаг 1 показал любого другого владельца (для всех таблиц из вывода, включая migrations):
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+# 2. ОБЯЗАТЕЛЕН, если шаг 1 показал любого другого владельца. Владельцем
+#    ximishop_user должны стать ВСЕ таблицы из первого запроса шага 1: orders и
+#    products — на них ссылаются внешние ключи order_spins (создающему нужно право
+#    REFERENCES, у владельца оно есть), order_items и site_settings — получают
+#    колонки, migrations — в неё деплой пишет отметку. ALTER OWNER на таблице,
+#    которая уже у ximishop_user, — no-op, так что строки ниже можно выполнить
+#    целиком. Прочие таблицы из второго запроса — тем же ALTER по списку.
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE orders OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE products OWNER TO ximishop_user;' \
   -c 'ALTER TABLE order_items OWNER TO ximishop_user;' \
-  -c 'ALTER TABLE site_settings OWNER TO ximishop_user;'
+  -c 'ALTER TABLE site_settings OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE migrations OWNER TO ximishop_user;'
 # 3. ОБЯЗАТЕЛЬНО до мёржа: колонки заранее (идемпотентно) и бэкфилл
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c 'ALTER TABLE order_items ADD COLUMN IF NOT EXISTS gift_source varchar(16);' \
   -c "UPDATE order_items SET gift_source = 'threshold' WHERE is_gift = true AND gift_source IS NULL;" \
   -c 'ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS roulette_enabled boolean NOT NULL DEFAULT false;'
 # 4. ОБЯЗАТЕЛЬНО до мёржа: таблица от имени ximishop_user (владелец = ximishop_user)
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop <<'SQL'
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
 SET ROLE ximishop_user;
 CREATE TABLE IF NOT EXISTS order_spins (
   order_id uuid NOT NULL,
@@ -956,7 +969,7 @@ CREATE INDEX IF NOT EXISTS "IDX_order_spins_status_created" ON order_spins (stat
 RESET ROLE;
 SQL
 # 5. проверка владельца новой таблицы (ожидаем ximishop_user)
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c "SELECT tablename, tableowner FROM pg_tables WHERE tablename='order_spins';"
 ```
 
@@ -970,10 +983,66 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE (table_name='order_items' AND column_name='gift_source') OR (table_name='site_settings' AND column_name='roulette_enabled') ORDER BY 1;"
 ```
 
-Откат: старый код новые колонки и таблицу игнорирует, откат кода безопасен без правок
-схемы; при необходимости `DROP TABLE order_spins`, `ALTER TABLE order_items DROP
-COLUMN gift_source`, `ALTER TABLE site_settings DROP COLUMN roulette_enabled` от
-`supabase_admin`.
+Перед включением рулетки (чек-лист владельца):
+
+- вычитать страницу `/ruletka-pravila` — это юридический текст, черновик (`noindex`,
+  не в меню и не в sitemap); дата окончания там пока помечена «уточняется»;
+- в дату окончания акции **выключить рулетку в админке вручную**: дата на странице
+  правил — только текст, код по ней ничего не выключает;
+- спин получает и заказ, который отмечен оплаченным **вручную в админке** («Отметить
+  оплаченным»), если он подходит по порогу и рулетка включена, — так же, как оплата
+  картой;
+- спин, который сервер не может провести (ошибка), шлёт в рабочий чат сигнал «рулетка
+  заказа … не крутится», а через 60 минут после оплаты заказ уходит в СДЭК и в чат без
+  приза.
+
+Откат. Старый код не знает про придержанные заказы: у него нет автоспина и
+`releaseHeldOrder`, поэтому заказ, чей спин в момент отката `pending`, так и остался бы
+без СДЭК и без карточки в рабочем чате. Порядок:
+
+1. Выключить рулетку в админке (новые спины перестают выдаваться).
+2. Дождаться, пока все выданные спины прокрутятся (автоспин — через 15 минут после
+   оплаты, проверка раз в минуту, то есть не дольше ~16 минут; спин, который падает, —
+   не дольше часа):
+
+   ```bash
+   docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+     -c "SELECT count(*) FROM order_spins WHERE status = 'pending';"
+   ```
+
+   Откатывать только при `0`. Если ждать нельзя, выпустить такие заказы без приза
+   одной транзакцией (то же, что делает код: спин `skipped`, заказ в очередь СДЭК и
+   карточка `status:paid` в таблицу и чат). Строку `cdek_shipments` вставлять, только
+   если в `deploy/app.env` `CDEK_ORDERS_ENABLED=true`:
+
+   ```bash
+   docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+   BEGIN;
+   CREATE TEMP TABLE released ON COMMIT DROP AS
+     SELECT s.order_id, o.status, o.delivery_method
+       FROM order_spins s JOIN orders o ON o.id = s.order_id
+      WHERE s.status = 'pending'
+      FOR UPDATE OF o, s;
+   UPDATE order_spins SET status = 'skipped', spun_by = 'auto', spun_at = now()
+    WHERE order_id IN (SELECT order_id FROM released);
+   INSERT INTO order_notifications (order_id, channel, event_key)
+     SELECT order_id, ch, 'status:paid' FROM released, unnest(ARRAY['sheets', 'telegram']) AS ch
+      WHERE status = 'paid'
+   ON CONFLICT DO NOTHING;
+   -- только при CDEK_ORDERS_ENABLED=true:
+   INSERT INTO cdek_shipments (order_id)
+     SELECT order_id FROM released
+      WHERE status = 'paid' AND delivery_method IN ('cdek_pvz', 'cdek_courier')
+   ON CONFLICT DO NOTHING;
+   SELECT * FROM released;
+   COMMIT;
+   SQL
+   ```
+
+3. Только после этого откатывать код. Старый код новые колонки и таблицу игнорирует,
+   откат безопасен без правок схемы; при необходимости `DROP TABLE order_spins`,
+   `ALTER TABLE order_items DROP COLUMN gift_source`, `ALTER TABLE site_settings DROP
+COLUMN roulette_enabled` от `supabase_admin`.
 
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 
