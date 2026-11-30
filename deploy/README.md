@@ -851,6 +851,47 @@ curl -s 'https://new.ximi4ka.ru/api/public/blog?limit=1' | grep -o '"authorName"
 правок схемы; сами колонки при необходимости снимаются `ALTER TABLE blog_posts
 DROP COLUMN author_…` от `supabase_admin`.
 
+## Открытка и упаковка: миграция `AddGiftAddons1790880000000`
+
+Миграция добавляет `products.is_addon boolean NOT NULL DEFAULT false` и
+`orders.gift_message text NULL` (оба `IF NOT EXISTS`, без перезаписи строк:
+`DEFAULT false` в Postgres 11+ — мгновенный). Новый код api читает эти колонки, а
+`deploy.sh` сначала переключает контейнеры и только потом гоняет миграции —
+поэтому колонки лучше добавить **до** мёржа. Если таблицы снова окажутся у
+`supabase_admin` (`prod-db-table-ownership`), миграция от `ximishop_user` упадёт
+с «must be owner of table products» — проверьте владельца и права заранее.
+
+```bash
+# 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('products','orders','migrations');" \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tableowner <> 'ximishop_user';"
+# 2. только если владелец другой (для остальных таблиц из вывода — то же самое):
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE products OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE orders OWNER TO ximishop_user;'
+# 3. колонки заранее, от superuser (идемпотентно)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE products ADD COLUMN IF NOT EXISTS is_addon boolean NOT NULL DEFAULT false;' \
+  -c 'ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_message text;'
+```
+
+Дальше обычный мёрж: деплой накатит миграцию как no-op и отметит её в таблице
+`migrations`. Проверка после деплоя — в логе деплоя
+(`/opt/ximishop/deploy-logs/…`) строка `миграция применена:
+AddGiftAddons1790880000000`, и:
+
+```bash
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
+  -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE (table_name='products' AND column_name='is_addon') OR (table_name='orders' AND column_name='gift_message') ORDER BY 1;"
+```
+
+Откат: старый код новые колонки игнорирует, так что откат кода безопасен без
+правок схемы; сами колонки при необходимости снимаются `ALTER TABLE products
+DROP COLUMN is_addon` и `ALTER TABLE orders DROP COLUMN gift_message` от
+`supabase_admin`.
+
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 
 Спека — `docs/superpowers/specs/2026-09-29-ximi4ka-id-sso-design.md`. Магазин
