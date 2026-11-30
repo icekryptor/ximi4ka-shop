@@ -2,11 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
+  ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_POOL_RULES,
   ROULETTE_TIER_LABELS,
   ROULETTE_TIER_WEIGHTS,
   ROULETTE_TIERS,
+  ROULETTE_WEIGHT_TOTAL,
 } from '@ximi4ka-shop/shared/types/roulette'
 import { AGE_FORMULA } from '@ximi4ka-shop/shared/content/kidsPositioning'
 import { LabSection } from '@/components/ui/LabSection'
@@ -21,7 +23,7 @@ import { formatOddsPercent } from '@/lib/roulette'
 export const revalidate = 60
 
 /** ЧЕРНОВИК: дата окончания акции — уточнить у владельца. */
-export const ROULETTE_END_DATE_LABEL = '31 января 2027 года'
+const ROULETTE_END_DATE_LABEL = '31 января 2027 года'
 
 interface Props {
   params: Promise<{ locale: string }>
@@ -30,22 +32,23 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale: rawLocale } = await params
   if (!isLocale(rawLocale)) notFound()
-  const meta = await buildMetadata({
+  // noindex: buildMetadata оставляет только robots (без canonical и hreflang).
+  return buildMetadata({
     title: 'Правила акции «Новогодняя рулетка» — Химичка',
     metaDescription:
       'Условия акции: кто участвует, как проходит спин, шансы по редкости и как выдаётся приз.',
     pathname: '/ruletka-pravila',
     type: 'website',
     locale: rawLocale,
+    noindex: true,
   })
-  // Юридический текст: до вычитки владельцем не продвигается.
-  return { ...meta, robots: { index: false, follow: false } }
 }
 
 export default async function RouletteRulesPage({ params }: Props) {
   const { locale: rawLocale } = await params
   if (!isLocale(rawLocale)) notFound()
 
+  const autospinMinutes = Math.round(ROULETTE_AUTOSPIN_AFTER_MS / 60_000)
   const sections: { title: string; paragraphs: string[] }[] = [
     {
       title: 'Организатор',
@@ -56,7 +59,8 @@ export default async function RouletteRulesPage({ params }: Props) {
     {
       title: 'Сроки',
       paragraphs: [
-        `Акция действует с момента запуска рулетки на сайте до ${ROULETTE_END_DATE_LABEL} включительно. Организатор вправе завершить её раньше, опубликовав об этом на сайте; выданные до этого момента призы сохраняются.`,
+        `Акция действует с момента запуска рулетки на сайте до ${ROULETTE_END_DATE_LABEL} (дата уточняется). Организатор может завершить акцию раньше, выключив её: спины по уже оплаченным заказам сохраняются.`,
+        'В акции участвуют заказы, оплаченные после её запуска.',
       ],
     },
     {
@@ -69,7 +73,7 @@ export default async function RouletteRulesPage({ params }: Props) {
     {
       title: 'Как проходит спин',
       paragraphs: [
-        'На один заказ полагается один спин. Покупатель нажимает «Крутить» на странице заказа. Если не нажать в течение 15 минут после оплаты, спин выполнится автоматически, результат от этого не зависит.',
+        `На один заказ полагается один спин. Покупатель нажимает «Крутить» на странице заказа. Если не нажать в течение ${autospinMinutes} минут после оплаты, спин выполнится автоматически, результат от этого не зависит. Спин не проводится, если заказ отменён до спина.`,
         'Приз определяется случайно на сервере по шансам ниже; прокрутка ленты на странице только показывает уже выпавший результат.',
       ],
     },
@@ -106,8 +110,10 @@ export default async function RouletteRulesPage({ params }: Props) {
           </h2>
           <p className="m-0 max-w-[48rem] font-lj-body text-base leading-[1.6]">
             Шанс зависит от редкости приза. Реактивы до {ROULETTE_GREY_MAX_PRICE_RUB} ₽ относятся к
-            обычным, дороже — к необычным. Если подходящих товаров данной редкости сейчас нет в
-            наличии, приз выбирается из ближайшей более низкой редкости.
+            обычным, дороже — к необычным. Если подходящих товаров выпавшей редкости сейчас нет в
+            наличии, приз выбирается из ближайшей более низкой редкости, а если и там пусто, из
+            ближайшей более высокой. Если товаров нет ни в одной редкости, спин не проводится и
+            заказ уходит без приза.
           </p>
           <div className="max-w-[48rem] overflow-x-auto">
             <table className="w-full border-collapse text-left font-lj-body text-base">
@@ -128,6 +134,13 @@ export default async function RouletteRulesPage({ params }: Props) {
                     <td className="py-2">{ROULETTE_POOL_RULES[tier]}</td>
                   </tr>
                 ))}
+                <tr>
+                  <td className="py-2 pr-4 font-[600]">Итого</td>
+                  <td className="py-2 pr-4 whitespace-nowrap font-[600]">
+                    {formatOddsPercent(ROULETTE_WEIGHT_TOTAL)}
+                  </td>
+                  <td />
+                </tr>
               </tbody>
             </table>
           </div>

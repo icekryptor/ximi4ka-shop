@@ -1,15 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import {
+  ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_POOL_RULES,
   ROULETTE_TIER_LABELS,
   ROULETTE_TIER_WEIGHTS,
   ROULETTE_TIERS,
+  ROULETTE_WEIGHT_TOTAL,
 } from '@ximi4ka-shop/shared/types/roulette'
 import { AGE_FORMULA } from '@ximi4ka-shop/shared/content/kidsPositioning'
 import { GIFT_THRESHOLD_RUB } from '@/lib/gift'
 import { formatOddsPercent, RULES_PATH } from '@/lib/roulette'
+
+const getPublicSettings = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/api', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/api')>()),
+  getPublicSettings,
+}))
 
 import * as pageModule from './page'
 import RulesPage, { generateMetadata } from './page'
@@ -24,6 +32,7 @@ describe('RouletteRulesPage', () => {
   it('не зависит от выключателя: настройки не запрашиваются, 404 нет', async () => {
     render(await RulesPage(ru))
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(getPublicSettings).not.toHaveBeenCalled()
   })
 
   it('неизвестная локаль — 404', async () => {
@@ -38,6 +47,38 @@ describe('RouletteRulesPage', () => {
   it('metadata: noindex, nofollow', async () => {
     const meta = await generateMetadata(ru)
     expect(meta.robots).toEqual({ index: false, follow: false })
+    expect(meta.alternates).toBeUndefined()
+  })
+
+  it('автоспин: минуты из константы', async () => {
+    render(await RulesPage(ru))
+    const minutes = Math.round(ROULETTE_AUTOSPIN_AFTER_MS / 60_000)
+    expect(document.body.textContent).toContain(`в течение ${minutes} минут после оплаты`)
+  })
+
+  it('веса в сумме дают общий вес, на странице «Итого 100 %»', async () => {
+    const sum = ROULETTE_TIERS.reduce((a, t) => a + ROULETTE_TIER_WEIGHTS[t], 0)
+    expect(sum).toBe(ROULETTE_WEIGHT_TOTAL)
+    render(await RulesPage(ru))
+    const row = screen.getByText('Итого').closest('tr')
+    expect(row).toHaveTextContent(formatOddsPercent(ROULETTE_WEIGHT_TOTAL))
+    expect(row).toHaveTextContent('100 %')
+  })
+
+  it('запасные правила: ниже, затем выше, затем заказ без приза', async () => {
+    render(await RulesPage(ru))
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/более низкой редкости, а если и там пусто, из ближайшей более высокой/)
+    expect(text).toMatch(/ни в одной редкости, спин не проводится и заказ уходит без приза/)
+  })
+
+  it('сроки, отмена и запуск', async () => {
+    render(await RulesPage(ru))
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('(дата уточняется)')
+    expect(text).toContain('выключив её: спины по уже оплаченным заказам сохраняются')
+    expect(text).toContain('оплаченные после её запуска')
+    expect(text).toContain('Спин не проводится, если заказ отменён до спина')
   })
 
   it('шансы и описания пулов — из общих констант', async () => {
