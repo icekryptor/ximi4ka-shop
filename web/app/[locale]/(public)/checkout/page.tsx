@@ -15,6 +15,8 @@ import { getMeOrNull } from '@/lib/accountApi'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
 import { useCart } from '@/lib/cart'
 import { giftRemainingRub, saveGiftChoice, useGiftChoice } from '@/lib/gift'
+import { saveGiftAddons, useSelectedGiftAddons } from '@/lib/giftAddons'
+import { GIFT_CARD_SLUG } from '@ximi4ka-shop/shared/types/giftAddons'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
 import { formatRub } from '@/lib/stockLabel'
@@ -82,6 +84,9 @@ export default function CheckoutPage() {
   // Подарок открыт от порога; сервер перепроверяет, здесь — чтобы не слать и не
   // показывать выбор, оставшийся от большей корзины.
   const gift = giftChoice && giftRemainingRub(totals.totalRub) === 0 ? giftChoice : null
+  // Открытка и упаковка: только отмеченные и ещё доступные в api. В расчёт
+  // доставки они не идут (сервер ответит 400 addons_only), только в заказ.
+  const { selected: addons, addonsRub, giftMessage } = useSelectedGiftAddons(items.length > 0)
   const [hydrated, setHydrated] = useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setHydrated(true), [])
@@ -227,11 +232,13 @@ export default function CheckoutPage() {
   const promoRub = promo ? promoDiscountRub(totals.totalRub, promo.percent) : 0
   // Надбавку считает сервер; здесь та же функция только для показа до оформления.
   const surchargePercent = cloudPayments?.surchargePercent ?? 0
+  // Добавки в сумму входят, но не в порог подарка, доставку, промо и кэшбек —
+  // те считаются по totals.totalRub; надбавка — от суммы вместе с добавками.
   const surchargeRub =
     selectedMethod === 'cloudpayments'
-      ? paymentSurchargeRub(totals.totalRub - promoRub + shippingRub, surchargePercent)
+      ? paymentSurchargeRub(totals.totalRub - promoRub + shippingRub + addonsRub, surchargePercent)
       : 0
-  const totalRub = totals.totalRub - promoRub + shippingRub + surchargeRub
+  const totalRub = totals.totalRub - promoRub + shippingRub + addonsRub + surchargeRub
 
   // Маска и проверка телефона у регионов разные: введённый номер при смене
   // региона не переносим (иначе чужой номер молча превратится в +7…), а
@@ -283,7 +290,12 @@ export default function CheckoutPage() {
     const comment = fields.comment.trim()
     const attribution = loadAttribution(safeLocalStorage(), new Date())
     const payload: CheckoutRequest = {
-      items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      items: [
+        ...items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        ...addons.map((a) => ({ productId: a.id, quantity: 1 })),
+      ],
+      // Ключа нет вовсе, когда текста нет: null сервер (zod .optional()) отклонит.
+      ...(giftMessage ? { giftMessage } : {}),
       ...(gift ? { giftProductId: gift.productId } : {}),
       ...(promo ? { promoCode: promo.code } : {}),
       ...(showPaymentChoice || showCisPaymentChoice ? { paymentMethod: selectedMethod } : {}),
@@ -322,6 +334,7 @@ export default function CheckoutPage() {
       setPlaced(result.paymentUrl ? 'payment' : 'order')
       clear()
       saveGiftChoice(null)
+      saveGiftAddons(null)
       if (result.paymentUrl) {
         redirectTo(result.paymentUrl)
       } else {
@@ -610,6 +623,34 @@ export default function CheckoutPage() {
                       </span>
                     </li>
                   )}
+                  {addons.map((addon) => (
+                    <li
+                      key={addon.id}
+                      data-testid={`summary-addon-${addon.slug}`}
+                      className="py-3 border-b border-[var(--color-lj-rule)]"
+                    >
+                      <div className="flex items-baseline justify-between gap-4">
+                        <span className="font-lj-body text-base text-[var(--color-lj-ink)] min-w-0 truncate">
+                          {addon.name}
+                          <span className="font-lj-mono text-[length:var(--text-lj-mono-xs)] opacity-60">
+                            {' '}
+                            × 1
+                          </span>
+                        </span>
+                        <span className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--color-lj-ink)] whitespace-nowrap">
+                          {formatRub(addon.priceRub)}
+                        </span>
+                      </div>
+                      {addon.slug === GIFT_CARD_SLUG && giftMessage && (
+                        <p
+                          data-testid="summary-card-message"
+                          className="font-lj-body text-sm italic opacity-70 m-0 mt-1 whitespace-pre-line break-words"
+                        >
+                          {giftMessage}
+                        </p>
+                      )}
+                    </li>
+                  ))}
                 </ul>
 
                 <PromoCodeField
@@ -636,6 +677,15 @@ export default function CheckoutPage() {
                       >
                         <span>Промокод {promo.code}</span>
                         <span className="whitespace-nowrap">−{formatRub(promoRub)}</span>
+                      </div>
+                    )}
+                    {addonsRub > 0 && (
+                      <div
+                        data-testid="summary-addons"
+                        className="flex justify-between gap-4 font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em] opacity-70"
+                      >
+                        <span>Открытка и упаковка</span>
+                        <span className="whitespace-nowrap">{formatRub(addonsRub)}</span>
                       </div>
                     )}
                   </CartSummaryWithCashback>

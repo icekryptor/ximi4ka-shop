@@ -13,6 +13,8 @@ import type {
 } from '@ximi4ka-shop/shared'
 import CheckoutPage from './page'
 import { loadGiftChoice, saveGiftChoice } from '@/lib/gift'
+import { resetGiftAddonsCacheForTests, saveGiftAddons } from '@/lib/giftAddons'
+import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
 import { loadCart, saveCart, type CartItem } from '@/lib/cart'
 import { reportPurchaseOnce, setMetrikaCounterId } from '@/lib/metrika'
 import { ApiError } from '@/lib/api'
@@ -144,6 +146,21 @@ const mockGetPublicSettings = vi.fn<(opts?: { fresh?: boolean }) => Promise<unkn
 // Админ-превью CloudPayments (?cp_test=1) — тоже мимо fetch.
 const mockCloudPaymentsPreview = vi.fn<() => Promise<unknown>>(async () => null)
 
+// Открытка и упаковка из api — мимо fetch, как и настройки.
+const CARD: GiftAddon = {
+  id: 'a1111111-1111-4111-8111-111111111111',
+  slug: 'otkrytka',
+  name: 'Открытка',
+  priceRub: 50,
+}
+const WRAP: GiftAddon = {
+  id: 'b2222222-2222-4222-8222-222222222222',
+  slug: 'podarochnaya-upakovka',
+  name: 'Подарочная упаковка',
+  priceRub: 200,
+}
+const mockGetGiftAddons = vi.fn<() => Promise<GiftAddon[]>>(async () => [CARD, WRAP])
+
 // Виджет Сплита грузит pay.js — в тестах скрипта нет, остаётся текст.
 vi.mock('next/script', () => ({ default: () => null }))
 
@@ -156,6 +173,7 @@ vi.mock('@/lib/api', async (importActual) => {
     getCdekPoints: (cityCode: number) => mockGetPoints(cityCode),
     getPublicSettings: (opts?: { fresh?: boolean }) => mockGetPublicSettings(opts),
     getCloudPaymentsCheckoutPreview: () => mockCloudPaymentsPreview(),
+    getGiftAddons: () => mockGetGiftAddons(),
     // Чип срока в сводке: общий запрос срока — мимо fetch, срока нет.
     getDeliveryEta: async () => null,
   }
@@ -168,6 +186,9 @@ beforeEach(() => {
   mockCloudPaymentsPreview.mockImplementation(async () => null)
   resetPublicYandexPayCacheForTests()
   resetPublicCloudPaymentsCacheForTests()
+  resetGiftAddonsCacheForTests()
+  mockGetGiftAddons.mockReset()
+  mockGetGiftAddons.mockImplementation(async () => [CARD, WRAP])
   coinsProgram.value = { percent: null, signedIn: false }
   window.localStorage.clear()
   window.sessionStorage.clear()
@@ -402,6 +423,151 @@ describe('/checkout page', () => {
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
       const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
       expect(JSON.parse(init.body as string)).not.toHaveProperty('giftProductId')
+    })
+  })
+
+  describe('открытка и подарочная упаковка', () => {
+    // Товары 3000 ₽: пункт выдачи бесплатно (порог 2900 ₽ считается без добавок).
+    const goods: CartItem[] = [{ ...seed[0]!, priceRub: 3000, quantity: 1 }]
+    const P = goods[0]!
+
+    function sentBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      return JSON.parse(init.body as string) as Record<string, unknown>
+    }
+
+    async function placeOrder() {
+      mapMock.available = false
+      const fetchMock = vi.fn(async () => okCheckoutResponse())
+      vi.stubGlobal('fetch', fetchMock)
+      render(<CheckoutPage />)
+      await fillValidForm()
+      submit()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      return fetchMock
+    }
+
+    it('шлёт добавки позициями и текст открытки', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: false, message: ' С Новым годом! ' }))
+      const body = sentBody(await placeOrder())
+      expect(body.items).toEqual([
+        { productId: P.productId, quantity: 1 },
+        { productId: CARD.id, quantity: 1 },
+      ])
+      expect(body.giftMessage).toBe('С Новым годом!')
+    })
+
+    it('без открытки giftMessage не уходит, даже если текст сохранён', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: false, wrap: true, message: 'Забытый текст' }))
+      const body = sentBody(await placeOrder())
+      expect(body.items).toEqual([
+        { productId: P.productId, quantity: 1 },
+        { productId: WRAP.id, quantity: 1 },
+      ])
+      expect(body).not.toHaveProperty('giftMessage')
+    })
+
+    it('открытка без текста: позиция есть, giftMessage нет (и не null)', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: false, message: '   ' }))
+      const body = sentBody(await placeOrder())
+      expect(body.items).toEqual([
+        { productId: P.productId, quantity: 1 },
+        { productId: CARD.id, quantity: 1 },
+      ])
+      expect(body).not.toHaveProperty('giftMessage')
+    })
+
+    it('добавка, снятая с продажи, не уходит в заказ и не показана', async () => {
+      mockGetGiftAddons.mockImplementation(async () => [WRAP])
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: true, message: 'Привет' }))
+      const fetchMock = await placeOrder()
+      const body = sentBody(fetchMock)
+      expect(body.items).toEqual([
+        { productId: P.productId, quantity: 1 },
+        { productId: WRAP.id, quantity: 1 },
+      ])
+      expect(body).not.toHaveProperty('giftMessage')
+    })
+
+    it('в составе — строки добавок, под открыткой текст; в сводке — сумма добавок', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: true, message: 'С Новым годом!' }))
+      render(<CheckoutPage />)
+
+      const card = await screen.findByTestId('summary-addon-otkrytka')
+      expect(card).toHaveTextContent('Открытка')
+      expect(card).toHaveTextContent('× 1')
+      expect(card).toHaveTextContent('50')
+      expect(within(card).getByTestId('summary-card-message')).toHaveTextContent('С Новым годом!')
+      const wrap = screen.getByTestId('summary-addon-podarochnaya-upakovka')
+      expect(wrap).toHaveTextContent('Подарочная упаковка')
+      expect(wrap).toHaveTextContent('200')
+      expect(screen.getByTestId('summary-addons')).toHaveTextContent('Открытка и упаковка')
+      expect(screen.getByTestId('summary-addons')).toHaveTextContent('250')
+    })
+
+    it('без выбора добавок строк и сводки нет', async () => {
+      seedCart(goods)
+      render(<CheckoutPage />)
+      await vi.waitFor(() => expect(mockGetGiftAddons).toHaveBeenCalled())
+      expect(screen.queryByTestId('summary-addons')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('summary-addon-otkrytka')).not.toBeInTheDocument()
+    })
+
+    it('итог: товары 3000, промокод −150, упаковка 200, доставка 0 → 3050', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: false, wrap: true, message: '' }))
+      render(<CheckoutPage />)
+      fireEvent.change(screen.getByLabelText(/промокод/i), { target: { value: 'RENATA2026' } })
+      fireEvent.click(screen.getByRole('button', { name: /применить/i }))
+      await chooseCity()
+      await screen.findByTestId('summary-addons')
+
+      expect(screen.getByTestId('summary-promo')).toHaveTextContent('150')
+      expect(screen.getByTestId('summary-shipping')).toHaveTextContent(/бесплатно/i)
+
+      // Формула сервера (api/src/routes/checkout.ts): subtotal − discount − promo
+      // + shipping + addons + surcharge; цифры на витрине обязаны совпасть с ней.
+      const serverTotalRub = 3000 - 0 - 150 + 0 + 200 + 0
+      expect(serverTotalRub).toBe(3050)
+      expect(screen.getByTestId('summary-total')).toHaveTextContent('3 050')
+    })
+
+    it('добавки не открывают бесплатную доставку: 2800 + упаковка 200 → доставка платная', async () => {
+      seedCart([{ ...P, priceRub: 2800 }])
+      act(() => saveGiftAddons({ card: false, wrap: true, message: '' }))
+      render(<CheckoutPage />)
+      await chooseCity()
+      await screen.findByTestId('summary-addons')
+      // 2800 + 200 (упаковка) + 390 (пункт выдачи): порог считается по товарам.
+      expect(screen.getByTestId('summary-shipping')).toHaveTextContent('390')
+      expect(screen.getByTestId('summary-total')).toHaveTextContent('3 390')
+    })
+
+    it('расчёт доставки без добавок', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: true, message: 'Привет' }))
+      render(<CheckoutPage />)
+      await screen.findByTestId('summary-addons')
+      await chooseCity()
+      expect(mockQuoteShipping).toHaveBeenCalled()
+      for (const [payload] of mockQuoteShipping.mock.calls) {
+        expect(payload).toEqual(
+          expect.objectContaining({ items: [{ productId: P.productId, quantity: 1 }] }),
+        )
+      }
+    })
+
+    it('после оформления выбор добавок сброшен', async () => {
+      seedCart(goods)
+      act(() => saveGiftAddons({ card: true, wrap: true, message: 'Привет' }))
+      await placeOrder()
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(window.localStorage.getItem('ximi4ka-shop-gift-addons')).toBeNull()
     })
   })
 
@@ -883,6 +1049,18 @@ describe('/checkout page', () => {
         expect(screen.getByTestId('summary-total')).toHaveTextContent('2 916')
         await submitValidCisForm(fetchMock)
         expect(lastCheckoutBody(fetchMock).paymentMethod).toBe('cloudpayments')
+      })
+
+      it('надбавка считается от суммы вместе с добавками: 8% от 2000 + 700 + 200 = 232', async () => {
+        mockPublicSettings({ yandexPay: null, cloudPayments: { surchargePercent: 8 } })
+        seedCart(seed)
+        act(() => saveGiftAddons({ card: false, wrap: true, message: '' }))
+        render(<CheckoutPage />)
+        await chooseCisBelarus()
+        fireEvent.click(await screen.findByLabelText(FOREIGN_CARD))
+        await screen.findByTestId('summary-addons')
+        expect(screen.getByTestId('summary-payment-surcharge')).toHaveTextContent('232')
+        expect(screen.getByTestId('summary-total')).toHaveTextContent('3 132')
       })
 
       it('смена региона на Россию после выбора CloudPayments — сброс на Т-Банк, без надбавки', async () => {
