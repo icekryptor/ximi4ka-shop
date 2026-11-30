@@ -8,8 +8,8 @@ afterEach(cleanup)
 describe('LearnBanner', () => {
   it('заголовок и ссылка на обучающую платформу в новой вкладке', () => {
     render(<LearnBanner />)
-    expect(screen.getByRole('heading', { name: 'Обучающая платформа' })).toBeInTheDocument()
-    const link = screen.getByRole('link', { name: /Перейти на платформу/ })
+    expect(screen.getByRole('heading', { name: 'Наша обучающая платформа' })).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /Подробнее/ })
     expect(link).toHaveAttribute('href', LEARN_URL)
     expect(link).toHaveAttribute('target', '_blank')
     expect(link.getAttribute('rel')).toContain('noopener')
