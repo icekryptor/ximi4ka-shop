@@ -50,6 +50,7 @@ publicCategoriesRouter.get('/:slug/products', async (req, res, next) => {
       .leftJoinAndSelect('p.images', 'img')
       .where('pcl.category_id = :id', { id: category.id })
       .andWhere('p.is_published = true')
+      .andWhere('p.is_addon = false')
       .andWhere('p.deleted_at IS NULL')
       .orderBy('p.sortOrder', 'ASC')
       .addOrderBy('p.createdAt', 'DESC')

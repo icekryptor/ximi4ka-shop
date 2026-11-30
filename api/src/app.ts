@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler, type Router } from 'express
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import { publicProductsRouter } from './routes/public/products.js'
+import { publicGiftAddonsRouter } from './routes/public/giftAddons.js'
 import { adminProductsRouter } from './routes/admin/products.js'
 import { publicCategoriesRouter } from './routes/public/categories.js'
 import { adminCategoriesRouter } from './routes/admin/categories.js'
@@ -175,6 +176,7 @@ export function createApp(): Express {
   app.use('/api/admin/stats', adminStatsRouter)
   app.use('/api/admin/traffic', adminTrafficRouter)
   app.use('/api/public/products', publicProductsRouter)
+  app.use('/api/public/gift-addons', publicGiftAddonsRouter)
   app.use('/api/admin/products', adminProductsRouter)
   app.use('/api/public/categories', publicCategoriesRouter)
   app.use('/api/admin/categories', adminCategoriesRouter)
