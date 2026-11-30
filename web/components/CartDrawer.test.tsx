@@ -96,12 +96,42 @@ describe('CartDrawer', () => {
     expect(await within(dialog).findByRole('radio', { name: /Йодат калия/ })).toBeInTheDocument()
   })
 
+  // Жалоба 28.11.2026: на телефоне подгрузившиеся карточки подарка выталкивали
+  // «Оформить заказ» за нижний край — низ корзины не прокручивался. Итого и кнопка
+  // теперь закреплены внизу, всё остальное прокручивается над ними.
+  it('кнопка и Итого закреплены внизу, подарок и сводка — в прокручиваемой части', async () => {
+    act(() => {
+      saveCart(seed)
+    })
+    render(<CartDrawer />)
+    act(() => {
+      openDrawer()
+    })
+    const dialog = screen.getByRole('dialog', { name: 'Корзина' })
+    await within(dialog).findByRole('radio', { name: /Йодат калия/ })
+
+    const scroll = within(dialog).getByTestId('drawer-scroll')
+    expect(scroll.className).toContain('overflow-y-auto')
+    expect(scroll.className).toContain('min-h-0')
+    expect(within(scroll).getByText('Вам подарок!')).toBeInTheDocument()
+    expect(within(scroll).getByTestId('free-shipping-progress')).toBeInTheDocument()
+    expect(within(scroll).getByTestId('cart-item-a')).toBeInTheDocument()
+    expect(within(scroll).getByTestId('delivery-eta')).toBeInTheDocument()
+
+    const bar = within(dialog).getByTestId('drawer-checkout-bar')
+    expect(bar.className).toContain('shrink-0')
+    expect(scroll.contains(bar)).toBe(false)
+    expect(within(bar).getByRole('link', { name: /оформить заказ/i })).toBeInTheDocument()
+    expect(within(bar).getByTestId('drawer-total')).toBeInTheDocument()
+  })
+
   it('shows empty message when drawer opens with no items', () => {
     render(<CartDrawer />)
     act(() => {
       openDrawer()
     })
     expect(screen.getByText('Корзина пуста')).toBeInTheDocument()
+    expect(screen.queryByTestId('drawer-checkout-bar')).not.toBeInTheDocument()
   })
 
   it('remove button removes the item', () => {
@@ -321,6 +351,8 @@ describe('CartDrawer', () => {
     })
     const dialog = screen.getByRole('dialog', { name: 'Корзина' })
     const chip = await within(dialog).findByTestId('split-installments')
+    // Рядом с «Итого» в закреплённой панели, а не в прокручиваемой части.
+    expect(within(dialog).getByTestId('drawer-checkout-bar').contains(chip)).toBe(true)
     expect(chip).toHaveTextContent(/1\s125\s₽\s*× 4 платежа в Сплит/)
     expect(dialog.querySelector('yandex-pay-badge')).toBeNull()
   })

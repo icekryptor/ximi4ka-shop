@@ -11,17 +11,21 @@
 
 ## Скрипты
 
-| npm-скрипт (ноутбук)            | Команда в контейнере                                   | Карточка (slug)          | Что пишет                                                                      |
-| ------------------------------- | ------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------ |
-| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`      | `mini-himichka`          | блоки «Состав» и «Характеристики»                                              |
-| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`            | `elektrohimichka`        | блоки «Состав» и «Характеристики»                                              |
-| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js` | `himichka-30`            | блоки «Состав» и «Характеристики»                                              |
-| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                | `bolshoi-nabor-dlya-oge` | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ |
+| npm-скрипт (ноутбук)            | Команда в контейнере                                   | Карточка (slug)                                  | Что пишет                                                                                                   |
+| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`      | `mini-himichka`                                  | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`            | `elektrohimichka`                                | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js` | `himichka-30`                                    | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                | `bolshoi-nabor-dlya-oge`                         | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ                              |
+| `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`  | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                                                 |
+| `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`         | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                                                |
+| `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`     | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
+| `apply:after-black-friday`      | `node api/dist/seeds/apply-after-black-friday.js`      | 4 набора, 4 комбо наборов, 2 комбо реактивов     | **цены** без зачёркнутых и **главное фото** наборов и комбо — откат «Чёрной пятницы» 30.11.2026             |
 
 Исходники — `api/src/seeds/apply-*.ts`, данные наборов — `api/src/seeds/_lib/*-card.ts`.
 Что нового в составе набора — правится там, затем мёрж, затем повторный запуск скрипта.
 
-Свойства всех четырёх:
+Свойства всех скриптов:
 
 - **Идемпотентны.** Прежние блоки «Состав» и «Характеристики» вырезаются и заменяются свежими,
   дублей нет. Остальное описание, цена, SEO-поля не трогаются (`apply:oge-card` дополнительно
@@ -68,6 +72,148 @@ curl -s https://ximi4ka.ru/product/elektrohimichka | grep -o 'Размер ко�
 
 Адрес карточки — `/product/<slug>` (не `/catalog/<slug>`: там 404).
 
+## Комбо «Химичка 3.0 + Электро + ОГЭ» (`apply:heo-combo`)
+
+Не похож на остальные скрипты: **создаёт** товар `himichka-elektro-oge` один раз и больше его не трогает (повторный
+запуск печатает `action: "exists"`); дальнейшие правки — в админке. Публикация сразу (`--publish`) — по команде
+владельца от 29.11.2026; без флага товар создаётся черновиком. Статус наличия копируется у наборов один раз при
+создании, дальше ведётся вручную.
+
+```bash
+# 1. Dry-run: проверить цену, зачёркнутую цену, вес (ожидаем ~3600), коробки, статус и число фото (3)
+$C exec -T ximishop-api node api/dist/seeds/apply-heo-combo.js --dry-run --publish 2>&1 | tee -a /root/backups/card-seeds.log
+# 2. Создание
+$C exec -T ximishop-api node api/dist/seeds/apply-heo-combo.js --publish 2>&1 | tee -a /root/backups/card-seeds.log
+# 3. Методички комбо в «Моих материалах» (идемпотентно, порядок — deploy/MATERIALS.md)
+$C exec -T ximishop-api node api/dist/seeds/apply-materials-methodichki.js 2>&1 | tee -a /root/backups/card-seeds.log
+```
+
+Откат: удалить товар в админке.
+
+## Концентрации растворов по этикеткам (`apply:reagent-concentrations`)
+
+29.11.2026 владелец подтвердил: актуальны проценты на этикетках новых флаконов, на сайте они устарели. Скрипт правит
+процент, стоящий вплотную к названию реактива, во всех текстах БД: товары (название, короткое и мета-описание,
+мета-заголовок, блоки, переводы), статьи вместе с черновиками, CMS-страницы, категории. В карточке самого реактива
+правятся ещё «концентрация раствора — N%» и «разбавлен до N%». Проценты больше 20 (чистота вещества) не трогаются.
+Таблица «реактив → процент этикетки» — `api/src/seeds/_lib/reagent-concentrations.ts`.
+
+По публичным данным прода на 29.11.2026 ожидается **99 правок**: 8 карточек реактивов (BaCl₂ 3→5%, Al₂(SO₄)₃,
+FeSO₄, FeCl₃, (NH₄)₂CO₃, CoSO₄ 5→7%, NaOH и H₂SO₄ 7→10%) плюс K₃PO₄ (в описании 3% при названии 5%); упоминания этих
+растворов в карточке перманганата; составы «Химичка 3.0», «Мини-Химичка», «Химичка ОГЭ», «Запас всех реактивов»,
+«Запас реактивов по 1 шт»; 7 статей блога. Данные репозитория (`api/data/seo-*.json`, составы в
+`_lib/*-card.ts`) исправлены тем же правилом, так что повторный импорт или `apply:*-card` старые цифры не вернёт.
+
+Файлы данных не нужны, скрипт запускается сразу после автодеплоя:
+
+```bash
+cd /opt/ximishop/app
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+
+# 1. Dry-run: каждая правка с контекстом (ожидаем около 99), вывод сохранить — в нём прежние значения
+$C exec -T ximishop-api node api/dist/seeds/apply-reagent-concentrations.js --dry-run 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 2. Запись (одна транзакция)
+$C exec -T ximishop-api node api/dist/seeds/apply-reagent-concentrations.js 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 3. Повтор ничего не находит: ждём "rows":0
+$C exec -T ximishop-api node api/dist/seeds/apply-reagent-concentrations.js --dry-run 2>&1 | grep -o '"rows":[0-9]*'
+curl -s https://ximi4ka.ru/product/sernaya-kislota | grep -o 'Серная кислота 10%, 65 мл' | head -1
+```
+
+Откат — по полю `before` в логе (прежние значения изменённых полей каждой строки), вручную через `psql`.
+Заказы хранят название товара на момент покупки, их скрипт не трогает.
+
+## Рендеры реактивов (`apply:reagent-renders`)
+
+Меняет первое по `sort_order` фото у 25 реактивов на рендеры флаконов. Файлы — `api/data/reagent-renders/<slug>.webp`
+(в гите, 1200×1200), скрипт копирует их в том uploads (`/app/api/uploads/reagents/<slug>-<хеш>.webp`) и меняет только
+`url`; alt, порядок и остальные фото не трогаются. Нет хоть одной карточки или файла — падает до записи. Флаги:
+`--dry-run`, `--only=slug1,slug2` (только перечисленные карточки). Повторный запуск ничего не меняет.
+
+Каталога `api/data` в контейнере нет: файлы копируются вручную после автодеплоя (каталог живёт в слое контейнера и
+пропадает при следующем деплое, это не страшно — скрипт нужен один раз).
+
+```bash
+cd /opt/ximishop/app
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+
+# пользователь node не может создать /app/api/data — каталог создаётся от root (проверено 29.11.2026)
+docker exec -u 0 ximishop-api sh -c "mkdir -p /app/api/data && chown node:node /app/api/data"
+docker cp api/data/reagent-renders ximishop-api:/app/api/data/reagent-renders
+
+# 1. Dry-run: все 25 карточек найдены, прежние адреса фото (вывод сохранить — по нему откат)
+$C exec -T ximishop-api node api/dist/seeds/apply-reagent-renders.js --dry-run 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 2. Запись (все 25 или часть: --only=nitrat-serebra,iodid-kaliya)
+$C exec -T ximishop-api node api/dist/seeds/apply-reagent-renders.js 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 3. Проверка: ожидаем 25
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -At \
+  -c "SELECT count(*) FROM product_images WHERE url LIKE '/uploads/reagents/%';"
+curl -s https://ximi4ka.ru/product/nitrat-serebra | grep -o '/uploads/reagents/[a-z0-9-]*\.webp' | head -1
+```
+
+Если запись падает с `EACCES` на `/app/api/uploads/reagents` — права тома, как в шаге 3 `SEO-LAUNCH.md`
+(**не проверено на сервере**): `docker exec -u 0 ximishop-api chown -R node:node /app/api/uploads`.
+
+Откат одной карточки — прежний адрес из поля `before.url` в логе:
+
+```bash
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -c "UPDATE product_images SET url = '<before.url>' WHERE url = '<after из лога>';"
+```
+
+Старые файлы `uploads/tilda/*` скрипт не удаляет, так что откат возвращает картинку сразу.
+
+## После «Чёрной пятницы» (`apply:after-black-friday`)
+
+Решение владельца от 30.11.2026. Одна транзакция, данные — `api/src/seeds/_lib/after-black-friday.ts`:
+
+- цены: Химичка 3.0 — 3299, Электрохимичка — 3199, Мини — 1699, ОГЭ — 3690, Химичка + Электро — 5990, все три — 6990,
+  Химичка + Электро + ОГЭ — 8400, все четыре (`all-4-kits`) — 9990, все реактивы по 1 шт (`zapas-reaktivov-1`) — 4400,
+  все реактивы по 2 шт (`zapas-vseh-reaktivov`) — 8400; **зачёркнутая цена обнуляется у всех десяти** (сравнение
+  остаётся только с WB, `web/lib/wbPrices.ts`);
+- главное фото семи наборов и комбо — новые фото коробок из `api/data/kit-covers/<slug>.webp` (в гите, 1200×1200),
+  копируются в том uploads (`/app/api/uploads/kits/<slug>-<хеш>.webp`); у комбо `himichka-elektro-oge` три фото
+  наборов меняются на их новые обложки, `og_image` — вслед за фото. Остальные фото, alt и порядок не трогаются,
+  у реактивов фото не меняется.
+
+Нет хоть одного товара или файла — падает до записи. Повторный запуск ничего не меняет. Скрипт запускается после
+автодеплоя PR (новый файл в `api/dist/seeds/`).
+
+```bash
+cd /opt/ximishop/app
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+
+# 0. Бэкап базы
+docker exec supabase-db pg_dump -U supabase_admin -Fc ximi4ka_shop > /root/backups/ximi4ka_shop.before-after-bf-2026-11-30.dump
+
+# 1. Файлы обложек в контейнер (каталога api/data там нет)
+docker exec -u 0 ximishop-api sh -c "mkdir -p /app/api/data && chown node:node /app/api/data"
+docker cp api/data/kit-covers ximishop-api:/app/api/data/kit-covers
+
+# 2. Dry-run: все десять товаров найдены; from/compareAtFrom и before — прежние значения (вывод сохранить — по нему откат)
+$C exec -T ximishop-api node api/dist/seeds/apply-after-black-friday.js --dry-run 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 3. Запись
+$C exec -T ximishop-api node api/dist/seeds/apply-after-black-friday.js 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 4. Проверка: цены, зачёркнутых нет, обложки на месте
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -At \
+  -c "SELECT p.slug, p.price_rub, p.compare_at_price_rub, i.url
+        FROM products p
+        LEFT JOIN LATERAL (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) i ON true
+       WHERE p.slug IN ('himichka-30','elektrohimichka','mini-himichka','bolshoi-nabor-dlya-oge',
+                        'himichka-i-elektrohimichka','vse-tri-nabora','himichka-elektro-oge','all-4-kits',
+                        'zapas-reaktivov-1','zapas-vseh-reaktivov') ORDER BY p.slug;"
+curl -s https://ximi4ka.ru/api/public/products/himichka-30 | grep -o '"priceRub":[0-9]*,"compareAtPriceRub":[a-z0-9]*'
+```
+
+Если запись падает с `EACCES` на `/app/api/uploads/kits` — `docker exec -u 0 ximishop-api chown -R node:node /app/api/uploads`.
+
+Откат цен — значения `from`/`compareAtFrom` из лога (`UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE
+slug = '…'`), фото — как у рендеров реактивов выше (`before.url` вместо `after`). Старые файлы скрипт не удаляет.
+
 ## Откат
 
 В логе боевого запуска (и dry-run) есть поле `before.longDescriptionBlocks` — прежнее значение
@@ -82,12 +228,16 @@ $P -c "UPDATE products SET long_description_blocks = '<JSON из лога>'::jso
 
 ## Состояние на проде
 
-| Карточка                 | Состояние                                                     |
-| ------------------------ | ------------------------------------------------------------- |
-| `mini-himichka`          | скрипт выполнен 11.10.2026, блоки в БД проверены              |
-| `elektrohimichka`        | скрипт выполнен 11.10.2026, блоки в БД и на витрине проверены |
-| `himichka-30`            | **не проверялось** — при сомнении сначала `--dry-run`         |
-| `bolshoi-nabor-dlya-oge` | **не проверялось**                                            |
+| Карточка                       | Состояние                                                                                                                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mini-himichka`                | скрипт выполнен 11.10.2026, блоки в БД проверены                                                                                                                                                                                          |
+| `elektrohimichka`              | скрипт выполнен 11.10.2026, блоки в БД и на витрине проверены                                                                                                                                                                             |
+| `himichka-30`                  | **не проверялось** — при сомнении сначала `--dry-run`                                                                                                                                                                                     |
+| `bolshoi-nabor-dlya-oge`       | **не проверялось**                                                                                                                                                                                                                        |
+| 25 реактивов (рендеры)         | выполнен 29.11.2026: 25 фото в `uploads/reagents`, в БД и на витрине проверено                                                                                                                                                            |
+| концентрации по этикеткам      | выполнен 29.11.2026: 99 правок в 21 записи, повтор — 0; бэкап таблиц `/root/backups/before-reagents-2026-11-29.dump`                                                                                                                      |
+| `himichka-elektro-oge` (комбо) | создан 29.11.2026 опубликованным, витрина и `/categories/combo` проверены; бэкап `/root/backups/ximi4ka_shop.before-heo-combo-2026-11-29.dump`; методички не привязаны — PDF на проде ещё нет                                             |
+| `apply:after-black-friday`     | выполнен 30.11.2026: 10 цен без зачёркнутых, 7 обложек в `uploads/kits`, у комбо ОГЭ 3 фото и `og_image`; в БД, API и на витрине проверено; бэкап `/root/backups/ximi4ka_shop.before-after-bf-2026-11-30.dump`, «до» — в `card-seeds.log` |
 
 Обновляйте таблицу, когда запускаете скрипт или проверяете состояние.
 

@@ -1,6 +1,7 @@
 /**
  * Цены наших товаров на Wildberries — для виджета «на WB дороже» в карточке и
- * на странице товара (решение владельца 14.11.2026, к «Чёрной пятнице»).
+ * на странице товара (решение владельца 14.11.2026; после «Чёрной пятницы» сравнение
+ * оставлено, цены сверены заново 30.11.2026).
  *
  * Цена — та, что реально платит покупатель на WB (после СПП), а не цена
  * продавца: иначе сравнение завышает выгоду и спорно по закону о рекламе.
@@ -20,14 +21,14 @@ export interface WbPrice {
 }
 
 /** Дата сверки цен WB_KIT_PRICES с владельцем. */
-const KITS_AS_OF = '2026-11-14'
+const KITS_AS_OF = '2026-11-30'
 
-/** Цены покупателя на WB для наборов (владелец, 14.11.2026). */
+/** Цены покупателя на WB для наборов (владелец, 30.11.2026). */
 const WB_KIT_PRICES: Readonly<Record<string, number>> = {
-  'himichka-30': 3617,
-  elektrohimichka: 3617,
-  'mini-himichka': 1858,
-  'bolshoi-nabor-dlya-oge': 4114,
+  'himichka-30': 3655,
+  elektrohimichka: 3706,
+  'mini-himichka': 1923,
+  'bolshoi-nabor-dlya-oge': 4191,
 }
 
 /**
@@ -39,6 +40,7 @@ const WB_KIT_PRICES: Readonly<Record<string, number>> = {
 const COMBO_PARTS: Readonly<Record<string, readonly string[]>> = {
   'all-4-kits': ['himichka-30', 'elektrohimichka', 'mini-himichka', 'bolshoi-nabor-dlya-oge'],
   'vse-tri-nabora': ['himichka-30', 'elektrohimichka', 'mini-himichka'],
+  'himichka-elektro-oge': ['himichka-30', 'elektrohimichka', 'bolshoi-nabor-dlya-oge'],
   'himichka-i-elektrohimichka': ['himichka-30', 'elektrohimichka'],
 }
 

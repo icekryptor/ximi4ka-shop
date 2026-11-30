@@ -18,6 +18,10 @@ export const KIT_COMBOS: readonly KitCombo[] = [
     components: ['himichka-30', 'elektrohimichka', 'mini-himichka'],
   },
   {
+    slug: 'himichka-elektro-oge',
+    components: ['himichka-30', 'elektrohimichka', 'bolshoi-nabor-dlya-oge'],
+  },
+  {
     slug: 'himichka-i-elektrohimichka',
     components: ['himichka-30', 'elektrohimichka'],
   },

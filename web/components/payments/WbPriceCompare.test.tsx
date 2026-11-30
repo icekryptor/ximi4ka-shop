@@ -16,7 +16,8 @@ describe('WbPriceCompare', () => {
     const line = screen.getByTestId('wb-price-compare')
     expect(line).toHaveTextContent('на Wildberries')
     expect(line.querySelector('s')).toHaveTextContent(/3\s790/)
-    expect(line).toHaveTextContent(/у нас дешевле на 841\s₽ \(−22%\)/)
+    expect(line).toHaveTextContent(/у нас дешевле на 841\s₽/)
+    expect(line).toHaveTextContent('−22%')
     expect(line).toHaveAttribute('title', expect.stringContaining('14.11.2026'))
     expect(line).toHaveAttribute('title', expect.stringContaining('СПП'))
   })
@@ -25,8 +26,14 @@ describe('WbPriceCompare', () => {
     render(<WbPriceCompare slug="all-4-kits" priceRub={8888} now={NOW} prices={prices} />)
     const line = screen.getByTestId('wb-price-compare')
     expect(line).toHaveTextContent('на Wildberries по отдельности')
-    expect(line).toHaveTextContent(/у нас дешевле на 4\s318\s₽ \(−32%\)/)
+    expect(line).toHaveTextContent(/у нас дешевле на 4\s318\s₽/)
+    expect(line).toHaveTextContent('−32%')
     expect(line).toHaveAttribute('title', expect.stringContaining('по отдельности'))
+  })
+
+  it('компактный чип: одна строка без переносов', () => {
+    render(<WbPriceCompare slug="himichka-30" priceRub={2949} now={NOW} prices={prices} />)
+    expect(screen.getByTestId('wb-price-compare').className).toContain('whitespace-nowrap')
   })
 
   it('у набора — без «по отдельности»', () => {
