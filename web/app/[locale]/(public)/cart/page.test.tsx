@@ -4,10 +4,14 @@ import CartPage from './page'
 import { loadCart, saveCart, type CartItem } from '@/lib/cart'
 
 import { resetPublicYandexPayCacheForTests } from '@/lib/yandexPay'
+import { resetGiftAddonsCacheForTests, saveGiftAddons } from '@/lib/giftAddons'
 
 vi.mock('next/script', () => ({ default: () => null }))
 
 const settingsMock = vi.hoisted(() => ({ yandexPay: null as unknown }))
+const addonsMock = vi.hoisted(() => ({
+  list: [] as Array<{ id: string; slug: string; name: string; priceRub: number }>,
+}))
 
 const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
@@ -20,6 +24,7 @@ const GIFT_PRODUCTS: Record<string, string> = {
 vi.mock('@/lib/api', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/api')>()),
   getPublicSettings: async () => ({ yandexPay: settingsMock.yandexPay }),
+  getGiftAddons: async () => addonsMock.list,
   getPublishedProduct: async (slug: string) => {
     const name = GIFT_PRODUCTS[slug]
     if (!name) throw new Error('not found')
@@ -30,6 +35,8 @@ vi.mock('@/lib/api', async (importActual) => ({
 beforeEach(() => {
   window.localStorage.clear()
   resetPublicYandexPayCacheForTests()
+  resetGiftAddonsCacheForTests()
+  addonsMock.list = []
   settingsMock.yandexPay = null
 })
 
@@ -161,5 +168,72 @@ describe('/cart page v3 calm', () => {
     render(<CartPage />)
     await act(async () => {})
     expect(screen.queryByTestId('split-badge')).toBeNull()
+  })
+})
+
+describe('/cart: «Сделать подарком»', () => {
+  const WRAP = {
+    id: 'w1',
+    slug: 'podarochnaya-upakovka',
+    name: 'Подарочная упаковка',
+    priceRub: 200,
+  }
+  const CARD = { id: 'c1', slug: 'otkrytka', name: 'Открытка', priceRub: 50 }
+  const one: CartItem[] = [
+    { productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 },
+  ]
+
+  it('«Итого» включает отмеченные добавки', async () => {
+    addonsMock.list = [CARD, WRAP]
+    act(() => {
+      saveCart(one)
+      saveGiftAddons({ card: true, wrap: true, message: '' })
+    })
+    render(<CartPage />)
+    expect(await screen.findByRole('checkbox', { name: /Подарочная упаковка/ })).toBeChecked()
+    expect(screen.getByTestId('cart-total')).toHaveTextContent(/1[\s ]?250 ₽/)
+  })
+
+  it('отметка меняет «Итого»', async () => {
+    addonsMock.list = [CARD, WRAP]
+    act(() => {
+      saveCart(one)
+    })
+    render(<CartPage />)
+    expect(screen.getByTestId('cart-total')).toHaveTextContent(/1[\s ]?000 ₽/)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Подарочная упаковка/ }))
+    expect(screen.getByTestId('cart-total')).toHaveTextContent(/1[\s ]?200 ₽/)
+  })
+
+  it('подсказка подарка считает по товарам: 2800 + упаковка 200 — подарка нет', async () => {
+    addonsMock.list = [CARD, WRAP]
+    act(() => {
+      saveCart([{ productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 2800, quantity: 1 }])
+      saveGiftAddons({ card: false, wrap: true, message: '' })
+    })
+    render(<CartPage />)
+    await screen.findByRole('checkbox', { name: /Подарочная упаковка/ })
+    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё на\s*100\s₽/)
+    expect(screen.getByTestId('cart-total')).toHaveTextContent(/3[\s ]?000 ₽/)
+  })
+
+  it('чип Сплита — от «Итого» с добавками', async () => {
+    settingsMock.yandexPay = { split: true, merchantId: 'merchant-public-id' }
+    addonsMock.list = [CARD, WRAP]
+    act(() => {
+      saveCart(one)
+      saveGiftAddons({ card: false, wrap: true, message: '' })
+    })
+    render(<CartPage />)
+    expect(await screen.findByTestId('split-installments')).toHaveTextContent(/300\s₽\s*× 4/)
+  })
+
+  it('нет добавок в api — блока нет', async () => {
+    act(() => {
+      saveCart(one)
+    })
+    render(<CartPage />)
+    await act(async () => {})
+    expect(screen.queryByTestId('gift-addons')).not.toBeInTheDocument()
   })
 })
