@@ -512,6 +512,76 @@ describe('доставка в страны ЕАЭС (cdek_manual_cis)', () => {
   })
 })
 
+describe('текст открытки и состав мини-комплектов', () => {
+  const line = (
+    over: Partial<NotifiableOrder['items'][number]['productSnapshot']> & { quantity?: number },
+  ): NotifiableOrder['items'][number] => {
+    const { quantity = 1, ...snap } = over
+    return {
+      productSnapshot: { name: 'Набор', sku: 'X', priceRub: 100, ...snap },
+      quantity,
+      unitPriceRub: 100,
+    }
+  }
+
+  it('текст открытки экранирован', () => {
+    expect(telegramCard({ ...order, giftMessage: '<С Новым годом> & всё' })).toContain(
+      'Текст открытки: &lt;С Новым годом&gt; &amp; всё',
+    )
+  })
+
+  it('текст открытки идёт после комментария', () => {
+    const card = telegramCard({ ...order, giftMessage: 'Привет' })
+    expect(card).toContain('Комментарий: после 18:00\nТекст открытки: Привет')
+  })
+
+  it('без текста — строки нет', () => {
+    expect(telegramCard({ ...order, giftMessage: null })).not.toContain('Текст открытки')
+    expect(telegramCard(order)).not.toContain('Текст открытки')
+  })
+
+  it('ОВР-набор ×2 раскрыт составом', () => {
+    const card = telegramCard({
+      ...order,
+      items: [line({ name: 'ОВР-набор', sku: 'OVR26', quantity: 2 })],
+    })
+    expect(card).toContain('— Перманганат калия — 2 шт')
+    expect(card.match(/^— /gm)).toHaveLength(6)
+  })
+
+  it('«Три кислоты» (HHH) без состава не раскрываются', () => {
+    const card = telegramCard({
+      ...order,
+      items: [line({ name: 'Три кислоты', sku: 'HHH', quantity: 2 })],
+    })
+    expect(card).toContain('Три кислоты · HHH')
+    expect(card).not.toMatch(/^— /m)
+  })
+
+  it('таблица: текст открытки в ячейке «Состав»', () => {
+    expect(String(sheetRow({ ...order, giftMessage: 'С Новым годом!' })[7])).toMatch(
+      /\nТекст открытки: С Новым годом!$/,
+    )
+  })
+
+  it('таблица без текста — ячейка прежняя', () => {
+    expect(String(sheetRow(order)[7])).not.toContain('Текст открытки')
+  })
+
+  it('длинный текст открытки и 50 позиций — карточка ≤ 4096', () => {
+    const items = [
+      line({ name: 'ОВР-набор', sku: 'OVR26', quantity: 3 }),
+      ...Array.from({ length: 50 }, (_, i) =>
+        line({ name: `Реактив номер ${i} с длинным названием`, sku: `S${i}` }),
+      ),
+    ]
+    const card = telegramCard({ ...order, items, giftMessage: '&'.repeat(300) })
+    expect(card.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT)
+    expect(card).toContain('Текст открытки: ')
+    expect(card).toMatch(/…и ещё \d+ позиц/)
+  })
+})
+
 describe('allReagentsPerSet', () => {
   it('RRR — по 2 шт, RRR1 — по 1 шт, прочие товары — не комплект реактивов', () => {
     expect(allReagentsPerSet(ALL_REAGENTS_SKU)).toBe(2)
