@@ -14,6 +14,7 @@ import {
   notifyDesignRequest,
 } from '../../lib/designRequestNotify.js'
 import { notFound } from '../errors.js'
+import { rateLimit } from '../middleware/rateLimit.js'
 import { requireAdminAuth, requireCsrfToken, requireRole } from '../middleware/requireAdminAuth.js'
 
 // Запросы на изменение дизайн-системы. Смотреть и создавать может любой
@@ -86,8 +87,11 @@ adminDesignRequestsRouter.get('/', async (req, res, next) => {
   }
 })
 
+// Каждый запрос — сообщение в Telegram: угнанная сессия не должна залить чат и таблицу.
+const createLimit = rateLimit({ limit: 30, windowMs: 60 * 60_000 })
+
 // POST /api/admin/design-requests
-adminDesignRequestsRouter.post('/', async (req, res, next) => {
+adminDesignRequestsRouter.post('/', createLimit, async (req, res, next) => {
   try {
     const input = CreateSchema.parse(req.body)
     const repo = AppDataSource.getRepository(DesignRequest)

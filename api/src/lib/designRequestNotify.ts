@@ -22,7 +22,7 @@ function clip(text: string, limit: number): string {
 function adminLink(env: NodeJS.ProcessEnv): string {
   const origin = env.WEB_ORIGIN?.replace(/\/+$/, '')
   return origin
-    ? `\n\n<a href="${escapeHtml(origin)}/admin/design-system">Открыть в админке</a>`
+    ? `\n\n<a href="${escapeHtml(origin).replace(/"/g, '&quot;')}/admin/design-system">Открыть в админке</a>`
     : ''
 }
 

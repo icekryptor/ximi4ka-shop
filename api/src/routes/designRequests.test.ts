@@ -193,4 +193,15 @@ describe('Admin design requests', () => {
       .send({ status: 'done' })
     expect(patch.status).toBe(403)
   })
+
+  // Последним: ограничитель один на модуль и после срабатывания держит час.
+  it('после 30 запросов в час с одного адреса отвечает 429', async () => {
+    let last = 201
+    for (let i = 0; i < 40 && last === 201; i += 1) {
+      last = (
+        await request(app).post('/api/admin/design-requests').set(authHeaders(auth)).send(valid)
+      ).status
+    }
+    expect(last).toBe(429)
+  })
 })
