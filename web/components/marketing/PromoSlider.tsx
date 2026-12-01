@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
-import { GridOverlay } from '@/components/ui/GridOverlay'
 import { slideTitle, type PromoSlide } from '@/lib/promoSlides'
 import { PromoSlideArt } from './PromoSlideArt'
 
@@ -141,10 +140,9 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   ? 'visible z-[2] opacity-100 transition-opacity duration-500'
                   : 'invisible z-[1] opacity-0 transition-[opacity,visibility] delay-500 duration-0'
               }`}
-              style={{ background: slide.background }}
+              data-theme={slide.theme}
+              style={{ background: 'var(--theme-gradient)' }}
             >
-              <GridOverlay surface="bright" />
-
               <div
                 className="relative z-[2] flex flex-col items-start gap-[30px] xl:absolute xl:left-[calc(var(--u)*80)] xl:top-1/2 xl:w-[calc(var(--u)*680)] xl:-translate-y-1/2 xl:gap-[calc(var(--u)*30)]"
                 style={

@@ -6,7 +6,8 @@ import type { PromoVisual } from '@/lib/promoSlides'
 /**
  * Картинки баннеров по макету Figma («баннеры», 144:4627 / 144:4642 / 144:4664).
  * Координаты — в пикселях макета 1440×760 относительно плашки (кроме планшетов
- * платформы: их по просьбе владельца уменьшили, чтобы целиком влезали в кадр); единица
+ * платформы — их по просьбе владельца уменьшили, чтобы целиком влезали в кадр, —
+ * и первого баннера: там вместо набора ОГЭ стоят Химичка 3.0 и Электрохимичка); единица
  * `--u` (1/1440 ширины баннера) и сдвиг `--ox` задаёт PromoSlider: на широком
  * экране арт занимает весь баннер, на узком — правую часть макета (от x=560)
  * отдельной картинкой под текстом.
@@ -88,37 +89,31 @@ const tabletBorder: CSSProperties = { borderWidth: u(2), borderRadius: u(32) }
 function GiftArt() {
   return (
     <>
-      <Layer box={[909.47, 42.75, 219.03, 219.03]} size={[209.06, 209.06]} rotate={-2.8}>
-        <div className="absolute inset-0 overflow-hidden">
-          <Crop
-            src="/img/promo/gift-bottle-top.webp"
-            intrinsic={[800, 800]}
-            sizes="(min-width: 1280px) 20vw, 40vw"
-            style={{
-              left: PX(-10.39),
-              top: PX(-10.39),
-              width: PX(120.77),
-              height: PX(120.77),
-            }}
-          />
-        </div>
-      </Layer>
-      <Layer box={[546.45, -148.51, 1102.29, 1104.73]} size={[844.6, 849.03]} rotate={-22.14}>
+      {/* Электрохимичка — позади, Химичка 3.0 — спереди: вырезанные фото наборов
+          из карточек каталога (lib/kitCutouts.ts), уже снятые под углом. */}
+      <Layer box={[705, -40, 600, 600]} size={[600, 600]}>
         <Image
-          src="/img/promo/gift-kit-oge.webp"
+          src="/img/kits/elektrohimichka.webp"
+          alt=""
+          fill
+          sizes="(min-width: 1280px) 45vw, 70vw"
+          className="max-w-none object-contain"
+        />
+      </Layer>
+      <Layer box={[790, 180, 610, 610]} size={[610, 610]}>
+        <Image
+          src="/img/kits/himichka-30.webp"
           alt=""
           fill
           // Кандидат в LCP первого экрана. Next 16: `priority` даёт только
           // <link rel="preload"> без fetchpriority — картинка стоит в очереди
           // за шрифтами; high-приоритет задаём явно (см. lib/imageLoading.ts).
           {...imageLoadingProps('priority')}
-          // Мобильный арт — ~75% ширины экрана; 90vw тянул вариант на 750px
-          // там, где хватает 640px.
-          sizes="(min-width: 1280px) 60vw, 75vw"
+          sizes="(min-width: 1280px) 46vw, 75vw"
           className="max-w-none object-contain"
         />
       </Layer>
-      <Layer box={[1225.05, 95.78, 184.71, 284.22]} size={[121.07, 261.81]} rotate={15}>
+      <Layer box={[1225, 50, 184.71, 284.22]} size={[121.07, 261.81]} rotate={15}>
         <div className="absolute inset-0 overflow-hidden">
           <Crop
             src="/img/promo/gift-naoh-1.webp"
@@ -133,7 +128,7 @@ function GiftArt() {
           />
         </div>
       </Layer>
-      <Layer box={[793, 406.24, 155.66, 239.53]} size={[102.03, 220.64]} rotate={-15}>
+      <Layer box={[730, 455, 155.66, 239.53]} size={[102.03, 220.64]} rotate={-15}>
         {/* Без backdrop-blur из макета (стекло флакона): на серверах PageSpeed
             без GPU размытие подложки задерживает первый кадр. */}
         <div className="absolute inset-0 overflow-hidden">
@@ -146,6 +141,21 @@ function GiftArt() {
               top: PX(-10.37),
               width: PX(253.98),
               height: PX(117.83),
+            }}
+          />
+        </div>
+      </Layer>
+      <Layer box={[1225, 485, 219.03, 219.03]} size={[209.06, 209.06]} rotate={-2.8}>
+        <div className="absolute inset-0 overflow-hidden">
+          <Crop
+            src="/img/promo/gift-bottle-top.webp"
+            intrinsic={[800, 800]}
+            sizes="(min-width: 1280px) 20vw, 40vw"
+            style={{
+              left: PX(-10.39),
+              top: PX(-10.39),
+              width: PX(120.77),
+              height: PX(120.77),
             }}
           />
         </div>

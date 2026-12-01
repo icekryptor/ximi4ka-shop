@@ -25,9 +25,11 @@ describe('buildPromoSlides', () => {
     expect(learn.cta.external).toBe(true)
   })
 
-  it('gives every banner its own gradient', () => {
-    const backgrounds = buildPromoSlides().map((s) => s.background)
-    expect(new Set(backgrounds).size).toBe(3)
-    backgrounds.forEach((b) => expect(b).toContain('linear-gradient'))
+  it('красит каждый баннер своей схемой дизайн-системы', () => {
+    expect(buildPromoSlides().map((s) => s.theme)).toEqual([
+      'himichka-i-elektrohimichka',
+      'oge',
+      'learn',
+    ])
   })
 })

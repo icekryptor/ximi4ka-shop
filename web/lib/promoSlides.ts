@@ -1,9 +1,11 @@
 /**
- * Слайды промо-слайдера первого экрана. Тексты и градиенты зашиты в код и
- * повторяют три баннера из Figma («Химичка — витрина», страница «баннеры»,
- * узлы 144:4627 / 144:4642 / 144:4664): это короткие акционные плашки, а не
- * CMS-контент.
+ * Слайды промо-слайдера первого экрана. Тексты зашиты в код: это короткие
+ * акционные плашки, а не CMS-контент. Композиция — по трём баннерам из Figma
+ * («Химичка — витрина», страница «баннеры», узлы 144:4627 / 144:4642 /
+ * 144:4664), фоны — градиенты схем дизайн-системы 2026.
  */
+import { LEARN_THEME } from './productThemes'
+
 export type PromoVisual = 'gift' | 'oge' | 'learn'
 export interface PromoCta {
   label: string
@@ -22,8 +24,9 @@ export interface PromoSlide {
   leadWidth?: number
   cta: PromoCta
   visual: PromoVisual
-  /** CSS-градиент подложки баннера */
-  background: string
+  /** Тройная схема дизайн-системы (data-theme из design-tokens/tokens.css):
+   *  подложка баннера — её градиент --theme-gradient. */
+  theme: string
 }
 
 export const OGE_PRODUCT_SLUG = 'bolshoi-nabor-dlya-oge'
@@ -44,7 +47,7 @@ export function buildPromoSlides(): PromoSlide[] {
       ],
       cta: { label: 'В каталог', href: '/catalog' },
       visual: 'gift',
-      background: 'linear-gradient(242.14deg, var(--color-lj-bright-start) 0%, #130b2c 99.945%)',
+      theme: 'himichka-i-elektrohimichka',
     },
     {
       id: 'oge',
@@ -55,7 +58,7 @@ export function buildPromoSlides(): PromoSlide[] {
       ],
       cta: { label: 'Подробнее', href: `/product/${OGE_PRODUCT_SLUG}` },
       visual: 'oge',
-      background: 'linear-gradient(62.47deg, var(--x-night-2) 1.1133%, var(--kit-oge-bg) 93.091%)',
+      theme: 'oge',
     },
     {
       id: 'learn',
@@ -66,8 +69,7 @@ export function buildPromoSlides(): PromoSlide[] {
       leadWidth: 557.08,
       cta: { label: 'Подробнее', href: LEARN_URL, external: true },
       visual: 'learn',
-      background:
-        'linear-gradient(62.47deg, var(--x-night-2) 1.1133%, var(--kit-learn-accent) 93.091%)',
+      theme: LEARN_THEME,
     },
   ]
 }
