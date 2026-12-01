@@ -118,7 +118,8 @@ describe('CategoryDetailPage', () => {
 
     it('широкая первая карточка наборов — только до десктопа: на xl все четыре в один ряд', async () => {
       const imgs = await renderCategory('kits', 4)
-      const wrapper = imgs[0].closest('article')!.parentElement!
+      // Карточка набора обёрнута в сцену 3D-наклона — ячейка сетки над ней.
+      const wrapper = imgs[0].closest('.x-tilt-scene')!.parentElement!
       expect(wrapper.className).toContain('sm:col-span-2')
       expect(wrapper.className).toContain('xl:col-span-1')
       expect(wrapper.parentElement!.className).toContain('xl:grid-cols-4')

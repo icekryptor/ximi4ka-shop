@@ -181,4 +181,17 @@ describe('AddToCartButton', () => {
     expect(within(container).getByRole('status')).toHaveClass('sr-only')
     expect(loadCart()[0].productId).toBe('1')
   })
+
+  it('card: градиентная Primary на всю свободную ширину ряда, «Добавлено ✓» в самой кнопке', () => {
+    const { container } = render(<AddToCartButton product={inStock} card />)
+    const button = within(container).getByRole('button')
+    expect(button).toHaveClass('lj-btn', 'lj-btn-primary', 'w-full')
+    expect(button).toHaveTextContent('В корзину')
+    act(() => {
+      fireEvent.click(button)
+    })
+    expect(button).toHaveTextContent('Добавлено ✓')
+    expect(within(container).getByRole('status')).toHaveClass('sr-only')
+    expect(loadCart()[0].productId).toBe('1')
+  })
 })

@@ -25,6 +25,10 @@ interface Props {
   // для скринридера, кнопка тянется на ширину ячейки. Кнопка тихая — светлый
   // тон бренда вместо яркого градиента, чтобы не спорить с текстом статьи.
   inlineFeedback?: boolean
+  // Кнопка в нижнем ряду карточки набора (рядом с «Подробнее»): градиентная
+  // Primary/XS, тянется на свободную ширину ряда, отклик «Добавлено ✓» — в
+  // самой кнопке (строке статуса в ряду с двумя кнопками места нет).
+  card?: boolean
 }
 
 export function AddToCartButton({
@@ -32,6 +36,7 @@ export function AddToCartButton({
   quantity = 1,
   compact = false,
   inlineFeedback = false,
+  card = false,
 }: Props) {
   const { add } = useCartActions()
   const [pending, setPending] = useState(false)
@@ -71,9 +76,20 @@ export function AddToCartButton({
   const label = product.stockStatus === 'out_of_stock' ? 'Нет в наличии' : 'В корзину'
 
   return (
-    <div className={inlineFeedback ? 'flex w-full' : 'flex items-center gap-3'}>
-      <span className={inlineFeedback ? 'relative flex w-full' : 'relative inline-flex'}>
-        {compact ? (
+    <div
+      className={card ? 'flex grow' : inlineFeedback ? 'flex w-full' : 'flex items-center gap-3'}
+    >
+      <span className={inlineFeedback || card ? 'relative flex w-full' : 'relative inline-flex'}>
+        {card ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handleClick}
+            className="lj-btn x-btn lj-btn-primary w-full px-3 py-2.5"
+          >
+            {toastVisible ? 'Добавлено ✓' : label}
+          </button>
+        ) : compact ? (
           <button
             type="button"
             disabled={disabled}
@@ -118,7 +134,9 @@ export function AddToCartButton({
       <span
         role="status"
         aria-live="polite"
-        className={compact || inlineFeedback ? 'sr-only' : 'text-sm text-green-700 font-medium'}
+        className={
+          compact || inlineFeedback || card ? 'sr-only' : 'text-sm text-green-700 font-medium'
+        }
       >
         {toastVisible ? 'Товар добавлен ✓' : ''}
       </span>

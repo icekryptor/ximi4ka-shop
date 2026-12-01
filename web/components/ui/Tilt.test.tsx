@@ -42,4 +42,15 @@ describe('<Tilt>', () => {
     move(el, 'touch')
     expect(el.style.getPropertyValue('--x-ry')).toBe('')
   })
+
+  it('передаёт классы внешней сцене — карточка может тянуться на высоту ячейки', () => {
+    render(
+      <Tilt sceneClassName="h-full" className="h-full">
+        <span>карточка</span>
+      </Tilt>,
+    )
+    const tilt = screen.getByText('карточка').parentElement as HTMLElement
+    expect(tilt).toHaveClass('x-tilt', 'h-full')
+    expect(tilt.parentElement).toHaveClass('x-tilt-scene', 'h-full')
+  })
 })

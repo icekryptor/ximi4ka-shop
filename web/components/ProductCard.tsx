@@ -12,6 +12,7 @@ import { imageLoadingProps, type ImageLoading } from '@/lib/imageLoading'
 import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine'
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
+import { AddToCartButton } from '@/components/AddToCartButton'
 
 interface Stats {
   reagents: number
@@ -97,21 +98,30 @@ export function ProductCard({
   // Guard against divide-by-zero when caller passes 0 maxes.
   const pct = (value: number, max: number) => (max > 0 ? Math.round((value / max) * 100) : 0)
 
-  // Раскладка по макету Figma «Карточки», Density=Kit: квадратное фото,
-  // название, под ним цена с «Заказать набор →», затем описание, статы, чипсы.
-  // Вертикальные отступы и кегль названия — Desktop с md, ниже — Mobile.
+  // Раскладка карточки набора: фото (без фона — слегка заходит углом под
+  // стекло), название, цена, статы и чипсы, описание в три строки с
+  // пропадающей четвёртой и «Узнать подробнее», внизу — «В корзину» и
+  // «Подробнее». Описание тянется (grow): карточки в ряду одной высоты, лишнее
+  // место уходит под текст, а кнопки стоят по нижнему краю.
   const cutout = kitCutout(product.slug)
+  const href = `/product/${product.slug}`
+  // Синтетический товар главной (слаг не нашёлся в базе) в корзину класть
+  // нельзя — у него нет настоящего id. Тогда основная кнопка ведёт на товар.
+  const purchasable = !product.id.startsWith('synthetic-')
 
   return (
-    <article
-      data-theme={productTheme(product.slug)}
-      className="group/pcard lj-lift x-aurora x-aurora-calm relative cursor-pointer rounded-[var(--x-radius-lg)] p-2.5 md:p-3"
-    >
-      {!cutout && images.length === 0 ? (
-        <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
-      ) : (
-        <Link href={`/product/${product.slug}`} className="block">
-          <Tilt>
+    <Tilt sceneClassName="h-full" className="h-full">
+      <article
+        data-theme={productTheme(product.slug)}
+        className="group/pcard x-aurora x-aurora-calm relative flex h-full flex-col rounded-[var(--x-radius-lg)] p-2.5 md:p-3"
+      >
+        {!cutout && images.length === 0 ? (
+          <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
+        ) : (
+          <Link
+            href={href}
+            className={`relative z-0 block ${cutout ? 'translate-x-[6%] translate-y-[9%]' : ''}`}
+          >
             {/* Фото без фона лежит прямо на плитке карточки; обычное — в белой
                 рамке со срезанными углами. При наведении картинка не меняется. */}
             <div
@@ -138,18 +148,18 @@ export function ProductCard({
                 </div>
               )}
             </div>
-          </Tilt>
-        </Link>
-      )}
+          </Link>
+        )}
 
-      <div className="x-glass x-glass-frost mt-2.5 flex flex-col gap-5 rounded-[var(--x-radius-md)] p-4">
-        <div className="flex flex-col gap-5 md:gap-2.5">
-          <h3 className="font-lj-display text-[1.875rem] leading-[1.2] tracking-[-0.035em] md:text-[2.25rem] md:leading-[1.1] md:tracking-[-0.03em] font-semibold">
-            <Link href={`/product/${product.slug}`}>{renderName()}</Link>
-          </h3>
-          <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2.5 border-t border-[var(--color-lj-rule)] pt-5">
-            {/* Цена и чип сравнения с WB — в одну строку; кнопка переносится, если не влезает. */}
-            <span className="flex items-center gap-2.5">
+        <div className="x-glass x-glass-frost relative z-10 mt-2.5 flex grow flex-col gap-5 @container rounded-[var(--x-radius-md)] p-4">
+          <div className="flex flex-col gap-5 md:gap-2.5">
+            {/* Кегль не шире 12% карточки: в ряду из четырёх «Электрохимичка» иначе
+                вылезает за стекло, а переносы ломают «Мини-Химичку». */}
+            <h3 className="font-lj-display text-[1.875rem] leading-[1.2] tracking-[-0.035em] md:text-[min(2.25rem,12cqi)] md:leading-[1.1] md:tracking-[-0.03em] font-semibold">
+              <Link href={href}>{renderName()}</Link>
+            </h3>
+            {/* Цена и чип сравнения с WB — в одну строку. */}
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--color-lj-rule)] pt-5">
               <span className="flex items-baseline gap-1 whitespace-nowrap">
                 <span className="font-lj-mazzard font-light text-4xl leading-none">
                   {formattedPrice}
@@ -157,56 +167,77 @@ export function ProductCard({
                 <span className="font-lj-mono text-base opacity-70">₽</span>
               </span>
               <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
-            </span>
-            <Link
-              href={`/product/${product.slug}`}
-              className="lj-btn x-btn lj-btn-primary px-3 py-2.5"
-            >
-              Заказать набор →
+            </div>
+            {splitInstallments && <SplitInstallmentLine priceRub={product.priceRub} />}
+            {/* Срок обещаем только тому, что можно отправить сейчас. */}
+            {product.stockStatus === 'in_stock' && <DeliveryEtaChip />}
+          </div>
+
+          {hasStats && (
+            <ul className="list-none p-0 m-0 flex flex-col gap-2 border-t border-[var(--color-lj-rule)] pt-4 md:pt-5">
+              <StatBar
+                index="01"
+                label="реактивов"
+                value={stats.reagents}
+                fillPercent={pct(stats.reagents, statMaxes.reagents)}
+              />
+              <StatBar
+                index="02"
+                label="инструментов"
+                value={stats.instruments}
+                fillPercent={pct(stats.instruments, statMaxes.instruments)}
+              />
+              <StatBar
+                index="03"
+                label="реакций"
+                value={stats.reactions}
+                fillPercent={pct(stats.reactions, statMaxes.reactions)}
+              />
+            </ul>
+          )}
+
+          {chips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {chips.map((c, i) => (
+                <Chip key={i}>{c}</Chip>
+              ))}
+            </div>
+          )}
+
+          {product.shortDescription && (
+            <div className="flex grow flex-col items-start gap-2">
+              {/* Не выше четырёх строк: три читаются целиком, четвёртая растворяется.
+                  Стопы маски отсчитаны от верха в em, поэтому короткий текст
+                  (до трёх строк) маска не задевает. */}
+              <p
+                data-testid="kit-description"
+                className="max-h-[5.8em] overflow-hidden text-[0.9375rem] leading-[1.45] text-[var(--color-lj-ink)] opacity-72 [mask-image:linear-gradient(to_bottom,#000_4.35em,transparent_5.8em)]"
+              >
+                {product.shortDescription}
+              </p>
+              <Link
+                href={href}
+                className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.03em] text-[var(--color-lj-brand-deep)] underline decoration-1 underline-offset-4 hover:no-underline"
+              >
+                Узнать подробнее
+              </Link>
+            </div>
+          )}
+
+          <div className="mt-auto flex items-stretch gap-2.5">
+            {purchasable ? (
+              <AddToCartButton product={{ ...product, images }} card />
+            ) : (
+              <Link href={href} className="lj-btn x-btn lj-btn-primary grow px-3 py-2.5">
+                В корзину
+              </Link>
+            )}
+            <Link href={href} className="lj-btn x-btn lj-btn-white px-3 py-2.5">
+              Подробнее
             </Link>
           </div>
-          {splitInstallments && <SplitInstallmentLine priceRub={product.priceRub} />}
-          {/* Срок обещаем только тому, что можно отправить сейчас. */}
-          {product.stockStatus === 'in_stock' && <DeliveryEtaChip />}
         </div>
-
-        {product.shortDescription && (
-          <p className="text-[0.9375rem] leading-[1.45] text-[var(--color-lj-ink)] opacity-72">
-            {product.shortDescription}
-          </p>
-        )}
-
-        {hasStats && (
-          <ul className="list-none p-0 m-0 flex flex-col gap-2 border-t border-[var(--color-lj-rule)] pt-4 md:pt-5">
-            <StatBar
-              index="01"
-              label="реактивов"
-              value={stats.reagents}
-              fillPercent={pct(stats.reagents, statMaxes.reagents)}
-            />
-            <StatBar
-              index="02"
-              label="инструментов"
-              value={stats.instruments}
-              fillPercent={pct(stats.instruments, statMaxes.instruments)}
-            />
-            <StatBar
-              index="03"
-              label="реакций"
-              value={stats.reactions}
-              fillPercent={pct(stats.reactions, statMaxes.reactions)}
-            />
-          </ul>
-        )}
-
-        {chips.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pb-1">
-            {chips.map((c, i) => (
-              <Chip key={i}>{c}</Chip>
-            ))}
-          </div>
-        )}
-      </div>
-    </article>
+      </article>
+    </Tilt>
   )
 }

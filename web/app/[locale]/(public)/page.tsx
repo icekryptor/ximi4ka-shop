@@ -245,8 +245,10 @@ export default async function HomePage({ params }: Props) {
       {/* 1. Hero — промо-слайдер из трёх баннеров, по макету Figma (баннеры, 144:4627…) */}
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />
 
-      {/* 2. v3 Catalog — asymmetric 3-card row (LAB CREAM) */}
-      <section className="px-6 py-32 relative">
+      {/* 2. v3 Catalog — ряд из четырёх наборов одной высоты лесенкой (LAB CREAM).
+          Лесенка — сдвигом (translate), а не отступом: ячейки сетки остаются
+          одной высоты, а снизу секции оставлен запас под сдвиг. */}
+      <section className="px-6 py-32 lg:pb-64 relative">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           <div className="flex justify-between items-end mb-24 gap-8 flex-wrap">
             <div>
@@ -260,10 +262,10 @@ export default async function HomePage({ params }: Props) {
             {flagships.map((entry) => {
               const stagger =
                 entry.staggerOffset === 0
-                  ? 'lg:mt-0'
+                  ? ''
                   : entry.staggerOffset === 4
-                    ? 'lg:mt-16'
-                    : 'lg:mt-32'
+                    ? 'lg:translate-y-16'
+                    : 'lg:translate-y-32'
               // Synthetic Product fallback when slug doesn't resolve in DB.
               // Should be unreachable in prod (drift test catches misses at
               // CI), but we degrade gracefully here so the page still renders.

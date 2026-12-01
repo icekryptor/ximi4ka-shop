@@ -358,7 +358,7 @@ export default async function ProductPage({ params }: Props) {
             pattern. Заголовок — Mazzard ExtraLight Italic по макету; пока
             файла этого начертания нет, браузер берёт Light Italic. */}
         {related.length > 0 && (
-          <section className="bg-[var(--color-lj-sand)] text-[var(--color-lj-ink)] px-6 py-16 md:py-24">
+          <section className="bg-[var(--color-lj-sand)] text-[var(--color-lj-ink)] px-6 py-16 md:py-24 md:pb-56">
             <div className="max-w-[var(--max-lj-content)] mx-auto flex flex-col gap-12 md:gap-16">
               <h2 className="flex flex-wrap gap-x-3 md:gap-x-5 font-lj-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.92] tracking-[-0.06em] font-semibold">
                 <span>Смотрите</span>
@@ -366,7 +366,7 @@ export default async function ProductPage({ params }: Props) {
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 {related.slice(0, 3).map((p, i) => {
-                  const stagger = i === 0 ? '' : i === 1 ? 'md:pt-16' : 'md:pt-32'
+                  const stagger = i === 0 ? '' : i === 1 ? 'md:translate-y-16' : 'md:translate-y-32'
                   return (
                     <div key={p.id} className={stagger}>
                       {/* TODO(Task 4.4 follow-up): wire real stats once admin
