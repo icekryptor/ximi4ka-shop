@@ -212,7 +212,7 @@ describe('ProductCard images behavior', () => {
     expect(screen.queryByText('ФОТО ГОТОВИТСЯ')).not.toBeInTheDocument()
   })
 
-  it('renders two stacked Images when ≥2 images provided (crossfade-ready)', () => {
+  it('renders only the first photo even when ≥2 images provided (no hover swap)', () => {
     const images = [
       { id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 },
       { id: 'i2', productId: 'p1', url: '/b.png', alt: 'b', sortOrder: 1 },
@@ -221,7 +221,8 @@ describe('ProductCard images behavior', () => {
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
     const imgs = container.querySelectorAll('img')
-    expect(imgs.length).toBe(2)
+    expect(imgs.length).toBe(1)
+    expect(imgs[0]).toHaveAttribute('alt', 'a')
   })
 
   describe('загрузка фото (imageLoading)', () => {
@@ -257,9 +258,8 @@ describe('ProductCard images behavior', () => {
       const imgs = container.querySelectorAll('img')
       expect(imgs[0]).toHaveAttribute('loading', 'eager')
       expect(imgs[0]).toHaveAttribute('fetchpriority', 'high')
-      // Второе фото — подмена при наведении, в первом экране не нужна.
-      expect(imgs[1]).toHaveAttribute('loading', 'lazy')
-      expect(imgs[1]).not.toHaveAttribute('fetchpriority')
+      // Подмены при наведении больше нет: в карточке одно фото.
+      expect(imgs).toHaveLength(1)
     })
 
     it('eager: фото без lazy, но без fetchpriority', () => {
@@ -330,6 +330,43 @@ describe('ProductCard images behavior', () => {
     // Фото лежит внутри 3D-наклона (Tilt) и обрезано срезанными углами.
     const photo = container.querySelector('a[href^="/product/"] .x-tilt > div')
     expect(photo).toHaveClass('aspect-square', 'x-cut')
+  })
+
+  it('не меняет картинку при наведении: вторая фотография в карточку не попадает', () => {
+    const images = [
+      { id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 },
+      { id: 'i2', productId: 'p1', url: '/b.png', alt: 'b', sortOrder: 1 },
+    ]
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'tri-kisloti' }}
+        stats={stats}
+        statMaxes={statMaxes}
+        images={images}
+      />,
+    )
+    const photos = container.querySelectorAll('a[href^="/product/"] img')
+    expect(photos).toHaveLength(1)
+    expect(photos[0].className).not.toMatch(/opacity-0/)
+  })
+
+  it('показывает набор фотографией без фона: без белой рамки и срезанных углов', () => {
+    const images = [{ id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 }]
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'elektrohimichka' }}
+        stats={stats}
+        statMaxes={statMaxes}
+        images={images}
+      />,
+    )
+    const photo = container.querySelector('a[href^="/product/"] img') as HTMLImageElement
+    expect(decodeURIComponent(photo.getAttribute('src') ?? '')).toContain(
+      '/img/kits/elektrohimichka.webp',
+    )
+    expect(photo).toHaveClass('object-contain')
+    expect(photo.parentElement).not.toHaveClass('x-cut')
+    expect(photo.parentElement).not.toHaveClass('bg-white')
   })
 
   it('does not render a corner-mark label on the image', () => {
