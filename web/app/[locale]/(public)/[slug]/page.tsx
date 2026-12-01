@@ -116,7 +116,7 @@ export default async function CmsPage({ params }: Props) {
           на v2-компонентах (Section soft + GradientBlob + оранжевая точка). */}
       <LabSection variant="cream" className="px-6 pt-12 pb-16">
         <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-          <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,6vw,5rem)] leading-[0.95] tracking-[-0.045em] mb-6 max-w-[18ch]">
+          <h1 className="font-lj-display text-[clamp(2.5rem,6vw,5rem)] leading-[0.95] tracking-[-0.045em] mb-6 max-w-[18ch] font-bold">
             {title}
           </h1>
           {metaDescription && (

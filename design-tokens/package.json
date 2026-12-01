@@ -1,0 +1,19 @@
+{
+  "name": "@ximi4ka-shop/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Единая дизайн-система ximi4ka: токены и эффекты на чистом CSS для магазина и обучалки",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./effects.css": "./effects.css",
+    "./tailwind3-preset": "./tailwind3-preset.cjs"
+  },
+  "files": [
+    "tokens.css",
+    "effects.css",
+    "tailwind3-preset.cjs"
+  ],
+  "scripts": {
+    "test": "node check-contrast.mjs"
+  }
+}

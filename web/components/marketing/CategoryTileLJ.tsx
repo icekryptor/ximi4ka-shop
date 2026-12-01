@@ -99,11 +99,11 @@ export function CategoryTileLJ({ category, productCount, compact = false }: Prop
         }`}
       >
         <h3
-          className={`font-lj-mazzard font-medium leading-none text-[var(--color-lj-on-bright)] md:font-light md:leading-[0.95] ${
+          className={`font-lj-display leading-none text-[var(--color-lj-on-bright)] md:leading-[0.95] ${
             compact
               ? 'text-[1.125rem] md:text-[1.375rem] xl:text-[1.5rem]'
               : 'text-2xl md:text-[clamp(1.5rem,2.2vw,2rem)]'
-          }`}
+          } font-semibold`}
         >
           {category.name}
         </h3>

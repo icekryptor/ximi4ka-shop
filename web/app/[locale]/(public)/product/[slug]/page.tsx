@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { PageAurora } from '@/components/ui/PageAurora'
+import { productTheme } from '@/lib/productThemes'
 import { notFound } from 'next/navigation'
 import type { Product, ProductCategory, PublicYandexPay } from '@ximi4ka-shop/shared'
 import {
@@ -272,122 +274,133 @@ export default async function ProductPage({ params }: Props) {
   // Первое слово названия — фиолетовое (Figma: «Набор» lj/brand).
   const [firstWord, ...restWords] = name.split(/\s+/)
 
+  const theme = productTheme(product.slug)
+
   return (
     <>
       <JsonLd data={productJsonLd(product)} />
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
 
-      {/* Хлебные крошки (Figma Breadcrumbs, Levels=3, Current=Ink):
-          IBM Plex 11/16.5, uppercase, весь блок 70%. Выровнены по
-          колонкам hero ниже. Оформление — variant="product". */}
-      <Breadcrumbs items={crumbs} variant="product" />
+      {/* Тройная схема продукта: внутри обёртки акценты, кнопки и фон светлых
+          секций берут цвета набора. У товаров без своей схемы атрибута нет. */}
+      <div data-theme={theme}>
+        {theme ? <PageAurora /> : null}
+        {/* Хлебные крошки (Figma Breadcrumbs, Levels=3, Current=Ink):
+            IBM Plex 11/16.5, uppercase, весь блок 70%. Выровнены по
+            колонкам hero ниже. Оформление — variant="product". */}
+        <Breadcrumbs items={crumbs} variant="product" />
 
-      {/* SECTION 1 — HERO (Figma «Section 1 — Hero», 33:790): галерея 660
-          и колонка 560 с зазором 40; на узких экранах — стопкой. */}
-      <LabSection variant="cream" className="px-6 pt-12 pb-20">
-        <div className="max-w-[1260px] mx-auto grid gap-10 lg:grid-cols-[minmax(0,660fr)_minmax(0,560fr)] lg:items-start">
-          {/* Галерея едет за читателем, пока справа листается длинное SEO-описание:
-              иначе под картинкой остаётся пустая колонка. Только с lg — на
-              мобильных блоки идут стопкой. LabSection на overflow-clip (не
-              hidden), иначе sticky не работает. */}
-          <div className="lg:sticky lg:top-[calc(var(--lj-header-height)+1.5rem)]">
-            <ProductHeroImage images={galleryImages} alt={name} sku={product.sku ?? product.slug} />
-          </div>
+        {/* SECTION 1 — HERO (Figma «Section 1 — Hero», 33:790): галерея 660
+            и колонка 560 с зазором 40; на узких экранах — стопкой. */}
+        <LabSection variant="cream" className="px-6 pt-12 pb-20">
+          <div className="max-w-[1260px] mx-auto grid gap-10 lg:grid-cols-[minmax(0,660fr)_minmax(0,560fr)] lg:items-start">
+            {/* Галерея едет за читателем, пока справа листается длинное SEO-описание:
+                иначе под картинкой остаётся пустая колонка. Только с lg — на
+                мобильных блоки идут стопкой. LabSection на overflow-clip (не
+                hidden), иначе sticky не работает. */}
+            <div className="lg:sticky lg:top-[calc(var(--lj-header-height)+1.5rem)]">
+              <ProductHeroImage
+                images={galleryImages}
+                alt={name}
+                sku={product.sku ?? product.slug}
+              />
+            </div>
 
-          <div className="flex flex-col gap-10 min-w-0">
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-col items-start gap-5">
-                <StockChip status={product.stockStatus} />
+            <div className="flex flex-col gap-10 min-w-0">
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col items-start gap-5">
+                  <StockChip status={product.stockStatus} />
 
-                <h1 className="font-lj-mazzard font-light italic text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)]">
-                  <span className="text-[var(--color-lj-brand)]">{firstWord}</span>
-                  {restWords.length > 0 && ` ${restWords.join(' ')}`}
-                </h1>
+                  <h1 className="font-lj-display text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)] font-bold">
+                    <span className="text-[var(--color-lj-brand)]">{firstWord}</span>
+                    {restWords.length > 0 && ` ${restWords.join(' ')}`}
+                  </h1>
 
-                {shortDescription && (
-                  <p className="font-lj-mono text-[1.0625rem] leading-[1.5] text-[var(--color-lj-ink)] opacity-78">
-                    {shortDescription}
-                  </p>
+                  {shortDescription && (
+                    <p className="font-lj-mono text-[1.0625rem] leading-[1.5] text-[var(--color-lj-ink)] opacity-78">
+                      {shortDescription}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
+                  {/* Цена и чип сравнения с WB — в одну строку. */}
+                  <div className="flex items-center gap-3">
+                    <ProductPriceBlockLJ
+                      priceRub={product.priceRub}
+                      compareAtPriceRub={product.compareAtPriceRub}
+                    />
+                    <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
+                  </div>
+                  <AddToCartWithQuantity product={product} />
+                </div>
+                {splitOn && <SplitInstallmentLine priceRub={product.priceRub} />}
+                {/* Срок обещаем только тому, что можно отправить сейчас. */}
+                {product.stockStatus === 'in_stock' && <DeliveryEtaChip caption />}
+                {splitOn && yandexPay?.merchantId && (
+                  <SplitWidget
+                    merchantId={yandexPay.merchantId}
+                    totalRub={product.priceRub}
+                    fallback={null}
+                    indent={false}
+                  />
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
-                {/* Цена и чип сравнения с WB — в одну строку. */}
-                <div className="flex items-center gap-3">
-                  <ProductPriceBlockLJ
-                    priceRub={product.priceRub}
-                    compareAtPriceRub={product.compareAtPriceRub}
-                  />
-                  <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
-                </div>
-                <AddToCartWithQuantity product={product} />
+              <ProductTabsLJ tabs={tabs} />
+            </div>
+          </div>
+        </LabSection>
+
+        {/* SECTION 2 — «Смотрите также» (Figma 33:792): песочный фон, три
+            карточки лесенкой 0 / 64 / 128. Stats are placeholders pending a
+            future `kit_stats` admin field; the homepage uses the same
+            pattern. Заголовок — Mazzard ExtraLight Italic по макету; пока
+            файла этого начертания нет, браузер берёт Light Italic. */}
+        {related.length > 0 && (
+          <section className="bg-[var(--color-lj-sand)] text-[var(--color-lj-ink)] px-6 py-16 md:py-24">
+            <div className="max-w-[var(--max-lj-content)] mx-auto flex flex-col gap-12 md:gap-16">
+              <h2 className="flex flex-wrap gap-x-3 md:gap-x-5 font-lj-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.92] tracking-[-0.06em] font-semibold">
+                <span>Смотрите</span>
+                <span className="text-[var(--color-lj-brand)]">также</span>
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                {related.slice(0, 3).map((p, i) => {
+                  const stagger = i === 0 ? '' : i === 1 ? 'md:pt-16' : 'md:pt-32'
+                  return (
+                    <div key={p.id} className={stagger}>
+                      {/* TODO(Task 4.4 follow-up): wire real stats once admin
+                          `kit_stats` field lands. Mirrors the homepage
+                          placeholder pattern. */}
+                      <ProductCard
+                        product={p}
+                        stats={{ reagents: 0, instruments: 0, reactions: 0 }}
+                        statMaxes={{ reagents: 1, instruments: 1, reactions: 1 }}
+                        images={p.images}
+                        splitInstallments={splitOn}
+                      />
+                    </div>
+                  )
+                })}
               </div>
-              {splitOn && <SplitInstallmentLine priceRub={product.priceRub} />}
-              {/* Срок обещаем только тому, что можно отправить сейчас. */}
-              {product.stockStatus === 'in_stock' && <DeliveryEtaChip caption />}
-              {splitOn && yandexPay?.merchantId && (
-                <SplitWidget
-                  merchantId={yandexPay.merchantId}
-                  totalRub={product.priceRub}
-                  fallback={null}
-                  indent={false}
-                />
-              )}
             </div>
+          </section>
+        )}
 
-            <ProductTabsLJ tabs={tabs} />
-          </div>
-        </div>
-      </LabSection>
+        {/* SECTION 3 — Pre-footer dark CTA. Already migrated to ink LJ. */}
+        <PreFooterCta
+          title="Не нашли подходящий набор?"
+          lead="В каталоге собраны наборы для разных научных направлений — от первых опытов до ОГЭ и электрохимии."
+          cta={{ label: 'Все категории', href: '/categories' }}
+        />
 
-      {/* SECTION 2 — «Смотрите также» (Figma 33:792): песочный фон, три
-          карточки лесенкой 0 / 64 / 128. Stats are placeholders pending a
-          future `kit_stats` admin field; the homepage uses the same
-          pattern. Заголовок — Mazzard ExtraLight Italic по макету; пока
-          файла этого начертания нет, браузер берёт Light Italic. */}
-      {related.length > 0 && (
-        <section className="bg-[var(--color-lj-sand)] text-[var(--color-lj-ink)] px-6 py-16 md:py-24">
-          <div className="max-w-[var(--max-lj-content)] mx-auto flex flex-col gap-12 md:gap-16">
-            <h2 className="flex flex-wrap gap-x-3 md:gap-x-5 font-lj-mazzard font-extralight italic text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.92] tracking-[-0.06em]">
-              <span>Смотрите</span>
-              <span className="text-[var(--color-lj-brand)]">также</span>
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {related.slice(0, 3).map((p, i) => {
-                const stagger = i === 0 ? '' : i === 1 ? 'md:pt-16' : 'md:pt-32'
-                return (
-                  <div key={p.id} className={stagger}>
-                    {/* TODO(Task 4.4 follow-up): wire real stats once admin
-                        `kit_stats` field lands. Mirrors the homepage
-                        placeholder pattern. */}
-                    <ProductCard
-                      product={p}
-                      stats={{ reagents: 0, instruments: 0, reactions: 0 }}
-                      statMaxes={{ reagents: 1, instruments: 1, reactions: 1 }}
-                      images={p.images}
-                      splitInstallments={splitOn}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* SECTION 3 — Pre-footer dark CTA. Already migrated to ink LJ. */}
-      <PreFooterCta
-        title="Не нашли подходящий набор?"
-        lead="В каталоге собраны наборы для разных научных направлений — от первых опытов до ОГЭ и электрохимии."
-        cta={{ label: 'Все категории', href: '/categories' }}
-      />
-
-      {/* MOBILE BUY BAR — sticky bottom on mobile, IO-driven via the
-          `data-add-to-cart-row` sentinel inside AddToCartWithQuantity. */}
-      <MobileBuyBarMount product={product} />
-      <ProductViewTracker
-        product={{ id: product.id, name: product.name, priceRub: product.priceRub }}
-      />
+        {/* MOBILE BUY BAR — sticky bottom on mobile, IO-driven via the
+            `data-add-to-cart-row` sentinel inside AddToCartWithQuantity. */}
+        <MobileBuyBarMount product={product} />
+        <ProductViewTracker
+          product={{ id: product.id, name: product.name, priceRub: product.priceRub }}
+        />
+      </div>
 
       {/* AMP discovery: поисковики ищут <link rel="amphtml"> на канонической
           странице. Намеренно ПОСЛЕДНИЙ ребёнок фрагмента: React 19 переносит

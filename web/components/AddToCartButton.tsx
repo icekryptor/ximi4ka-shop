@@ -79,7 +79,7 @@ export function AddToCartButton({
             disabled={disabled}
             onClick={handleClick}
             aria-label={`${label}: ${product.name}`}
-            className="lj-btn lj-btn-outline px-4 py-3 @min-[12.5rem]:size-10 @min-[12.5rem]:p-0"
+            className="lj-btn x-btn lj-btn-outline px-4 py-3 @min-[12.5rem]:size-10 @min-[12.5rem]:p-0"
           >
             {/* «Добавлено ✓» — отклик, видимый и без анимации бёрста
                 (prefers-reduced-motion её выключает). */}
@@ -102,7 +102,9 @@ export function AddToCartButton({
             disabled={disabled}
             onClick={handleClick}
             className={`inline-flex items-center gap-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full disabled:opacity-50 disabled:cursor-not-allowed ${
-              inlineFeedback ? `w-full justify-center px-4 ${QUIET_CTA}` : 'px-6 lj-cta-bright'
+              inlineFeedback
+                ? `w-full justify-center px-4 ${QUIET_CTA}`
+                : 'px-6 lj-cta-bright x-btn'
             }`}
           >
             {inlineFeedback && toastVisible ? 'Добавлено ✓' : label}

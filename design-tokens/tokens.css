@@ -1,0 +1,235 @@
+/* Дизайн-система ximi4ka 2026 — «магия химии».
+   Единственный источник токенов для магазина (Tailwind 4) и обучалки (Tailwind 3),
+   поэтому здесь чистый CSS без синтаксиса Tailwind. Все цвета в OKLCH: градиенты
+   между ними идут без серой середины.
+
+   Проверка контраста: `npm test -w design-tokens` (check-contrast.mjs читает этот файл). */
+
+:root {
+  /* ── Нейтрали: чернила и бумага с фиолетовым подтоном ───────────────────── */
+  --x-ink: oklch(0.2 0.04 295);
+  --x-ink-2: oklch(0.42 0.04 295);
+  --x-ink-3: oklch(0.52 0.035 295);
+  --x-paper: oklch(0.975 0.012 300);
+  --x-paper-2: oklch(0.95 0.022 300);
+  --x-white: oklch(1 0 0);
+  --x-line: oklch(0.2 0.04 295 / 0.12);
+  --x-line-strong: oklch(0.2 0.04 295 / 0.24);
+
+  /* Тёмные «лабораторные» секции. Тёмной темы у системы нет. */
+  --x-night: oklch(0.17 0.05 290);
+  --x-night-2: oklch(0.23 0.06 290);
+  --x-on-night: oklch(0.96 0.02 300);
+  --x-on-night-2: oklch(0.96 0.02 300 / 0.66);
+
+  /* ── Спектр «реакция»: из него собираются все градиенты ─────────────────── */
+  --x-violet: oklch(0.55 0.25 292);
+  --x-magenta: oklch(0.63 0.27 340);
+  --x-coral: oklch(0.72 0.19 30);
+  --x-amber: oklch(0.83 0.17 80);
+  --x-lime: oklch(0.9 0.21 125);
+  --x-cyan: oklch(0.82 0.14 205);
+  --x-blue: oklch(0.55 0.22 262);
+
+  /* ── Состояния ──────────────────────────────────────────────────────────── */
+  --x-success: oklch(0.55 0.15 150);
+  --x-warning: oklch(0.75 0.15 75);
+  --x-danger: oklch(0.55 0.22 15);
+
+  /* ── Тройная схема по умолчанию (фирменная) ─────────────────────────────── */
+  --theme-bg: oklch(0.96 0.03 300);
+  --theme-accent: var(--x-violet);
+  --theme-counter: var(--x-lime);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+
+  /* ── Цвета продуктов: фон, акцент, контракцент ──────────────────────────────
+     Собраны владельцем на стенде /ru/design-lab/schemes 01.12.2026. Схемы
+     [data-theme] ниже и схемы комбо ссылаются на эти значения. */
+  --kit-himichka-30-bg: oklch(0.876 0.087 313.8);
+  --kit-himichka-30-accent: oklch(0.5 0.24 292);
+  --kit-himichka-30-counter: oklch(0.919 0.208 130.5);
+
+  --kit-elektrohimichka-bg: oklch(0.9 0.06 142);
+  --kit-elektrohimichka-accent: oklch(0.107 0.011 266.5);
+  --kit-elektrohimichka-counter: oklch(0.939 0.223 120.1);
+
+  --kit-mini-himichka-bg: oklch(0.866 0.068 283);
+  --kit-mini-himichka-accent: oklch(0.516 0.271 270.3);
+  --kit-mini-himichka-counter: oklch(0.982 0.014 328.9);
+
+  --kit-oge-bg: oklch(0.845 0.165 139.2);
+  --kit-oge-accent: oklch(0.501 0.269 298.9);
+  --kit-oge-counter: oklch(1 0 0);
+
+  --kit-learn-bg: oklch(0.931 0.041 304.4);
+  --kit-learn-accent: oklch(0.542 0.234 293);
+  --kit-learn-counter: oklch(0.83 0.164 326.5);
+
+  /* ── Типографика ────────────────────────────────────────────────────────── */
+  /* Заголовки — Geologica, текст — Onest (обе OFL). Выбраны владельцем 01.12.2026. */
+  --x-font-display: 'Geologica', system-ui, sans-serif;
+  --x-font-text: 'Onest', system-ui, sans-serif;
+  --x-font-mono: ui-monospace, monospace;
+
+  --x-text-mega: clamp(3rem, 1.2rem + 8vw, 8.5rem);
+  --x-text-h1: clamp(2.25rem, 1.4rem + 3.6vw, 4.5rem);
+  --x-text-h2: clamp(1.75rem, 1.3rem + 2vw, 3rem);
+  --x-text-h3: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  --x-text-lead: clamp(1.125rem, 1.05rem + 0.3vw, 1.3125rem);
+  --x-text-body: 1rem;
+  --x-text-small: 0.875rem;
+  --x-text-micro: 0.75rem;
+
+  /* Жирность заголовков убывает с размером. */
+  --x-weight-mega: 800;
+  --x-weight-h1: 700;
+  --x-weight-h2: 600;
+  --x-weight-h3: 600;
+
+  --x-leading-tight: 0.98;
+  --x-leading-heading: 1.1;
+  --x-leading-body: 1.55;
+  --x-tracking-display: -0.02em;
+  --x-tracking-caps: 0.08em;
+
+  /* ── Радиусы, срезы ─────────────────────────────────────────────────────── */
+  --x-radius-sm: 12px;
+  --x-radius-md: 20px;
+  --x-radius-lg: 32px;
+  --x-radius-xl: 44px;
+  --x-radius-full: 9999px;
+  --x-cut: 18px;
+
+  /* ── Стекло ─────────────────────────────────────────────────────────────── */
+  --x-glass-blur-thin: 10px;
+  --x-glass-blur-frost: 22px;
+  --x-glass-blur-thick: 40px;
+  --x-glass-saturate: 1.7;
+
+  /* ── Движение ───────────────────────────────────────────────────────────── */
+  --x-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --x-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --x-dur-fast: 160ms;
+  --x-dur: 320ms;
+  --x-dur-flow: 28s;
+}
+
+/* ── Тройные схемы продуктов: фон, акцент, контракцент ────────────────────── */
+[data-theme='himichka-30'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-himichka-30-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+}
+
+[data-theme='elektrohimichka'] {
+  --theme-bg: var(--kit-elektrohimichka-bg);
+  --theme-accent: var(--kit-elektrohimichka-accent);
+  --theme-counter: var(--kit-elektrohimichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+}
+
+[data-theme='mini-himichka'] {
+  --theme-bg: var(--kit-mini-himichka-bg);
+  --theme-accent: var(--kit-mini-himichka-accent);
+  --theme-counter: var(--kit-mini-himichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+}
+
+[data-theme='oge'] {
+  --theme-bg: var(--kit-oge-bg);
+  --theme-accent: var(--kit-oge-accent);
+  --theme-counter: var(--kit-oge-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+}
+
+[data-theme='learn'] {
+  --theme-bg: var(--kit-learn-bg);
+  --theme-accent: var(--kit-learn-accent);
+  --theme-counter: var(--kit-learn-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+}
+
+/* Производные считаются заново в каждой области темы: переменная с var()
+   вычисляется там, где объявлена, поэтому одного :root недостаточно. */
+:root,
+[data-theme] {
+  --theme-mid: color-mix(in oklch, var(--theme-accent) 62%, var(--theme-bg));
+  /* Акцент уходит в свой светлый тон, контракцент — искрой в углу: прямой переход
+     между контрастными цветами даёт грязную середину. */
+  --theme-gradient:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      var(--theme-counter),
+      color-mix(in oklch, var(--theme-counter) 0%, transparent) 46%
+    ),
+    linear-gradient(135deg in oklch, var(--theme-accent), var(--theme-mid));
+  --theme-glass-tint: color-mix(in oklch, var(--theme-accent) 10%, transparent);
+  --theme-glow: color-mix(in oklch, var(--theme-accent) 42%, transparent);
+  --theme-soft: color-mix(in oklch, var(--theme-accent) 14%, var(--theme-bg));
+}
+
+/* ── Комбо: фон и акцент первого набора, градиент проходит по акцентам всех
+   входящих наборов, контракцент — последнего. Блоки стоят после производных,
+   чтобы свой градиент не перебивался общим. */
+[data-theme='himichka-i-elektrohimichka'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-elektrohimichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent)
+  );
+}
+
+[data-theme='vse-tri-nabora'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-mini-himichka-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-mini-himichka-accent)
+  );
+}
+
+[data-theme='himichka-elektro-oge'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-oge-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-oge-accent)
+  );
+}
+
+[data-theme='vse-chetyre-nabora'] {
+  --theme-bg: var(--kit-himichka-30-bg);
+  --theme-accent: var(--kit-himichka-30-accent);
+  --theme-counter: var(--kit-oge-counter);
+  --theme-on-accent: var(--x-white);
+  --theme-on-counter: var(--x-ink);
+  --theme-gradient: linear-gradient(
+    135deg in oklch,
+    var(--kit-himichka-30-accent),
+    var(--kit-elektrohimichka-accent),
+    var(--kit-mini-himichka-accent),
+    var(--kit-oge-accent)
+  );
+}

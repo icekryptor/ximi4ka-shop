@@ -17,7 +17,7 @@ export function PreFooterCta({ title, lead, cta }: Props) {
       <Container>
         <Reveal>
           <div className="flex flex-col items-center gap-6 text-center">
-            <h2 className="font-lj-display font-[900] text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.95] tracking-[-0.045em] text-[var(--color-lj-bone)]">
+            <h2 className="font-lj-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.95] tracking-[-0.045em] text-[var(--color-lj-bone)] font-semibold">
               {title}
             </h2>
             {lead && (
@@ -27,7 +27,7 @@ export function PreFooterCta({ title, lead, cta }: Props) {
             )}
             <Link
               href={cta.href}
-              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
             >
               {cta.label}
             </Link>

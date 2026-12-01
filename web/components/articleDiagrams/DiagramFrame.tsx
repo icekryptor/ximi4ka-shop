@@ -23,12 +23,12 @@ export function DiagramFrame({
       <p className="mb-2 inline-flex items-center gap-2 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[var(--color-lj-brand-deep)] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--color-lj-brand)] before:content-['']">
         Схема
       </p>
-      <p className="mb-5 font-lj-display text-[1.25rem] font-[800] leading-[1.15] tracking-[-0.02em]">
+      <p className="mb-5 font-lj-display text-[1.25rem] leading-[1.15] tracking-[-0.02em] font-semibold">
         {title}
       </p>
       {children}
       {caption && (
-        <figcaption className="mt-5 text-[0.875rem] italic leading-[1.45] opacity-70">
+        <figcaption className="mt-5 text-[0.875rem] leading-[1.45] opacity-70">
           {caption}
         </figcaption>
       )}

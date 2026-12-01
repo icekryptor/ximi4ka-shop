@@ -25,10 +25,11 @@ describe('CatalogPromoBanner', () => {
     expect(banner.className).toContain('rounded-[var(--radius-lj-bright)]')
   })
 
-  it('sets the headline in Mazzard light italic without the molecule decor (Figma «Каталог — 1440»)', () => {
+  it('sets the headline in the display font, semibold and upright, without the molecule decor', () => {
     const { container } = render(<CatalogPromoBanner headline="Оффер" />)
     const headline = within(container).getByRole('heading', { name: 'Оффер' })
-    expect(headline).toHaveClass('font-lj-mazzard', 'font-light', 'italic')
+    expect(headline).toHaveClass('font-lj-display', 'font-semibold')
+    expect(headline).not.toHaveClass('italic')
     expect(container.querySelector('svg')).toBeNull()
   })
 

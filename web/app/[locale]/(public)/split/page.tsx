@@ -26,7 +26,7 @@ const STEPS = [
   'После оплаты вы вернётесь на страницу заказа. Статус «Оплачен» появится автоматически — обычно сразу, иногда через несколько минут.',
 ]
 
-const SECTION_H2 = 'font-lj-display text-2xl font-[700] tracking-[-0.03em]'
+const SECTION_H2 = 'font-lj-display text-2xl font-semibold tracking-[-0.03em]'
 const BODY = 'flex max-w-[48rem] flex-col gap-3 font-lj-body text-base leading-[1.6]'
 const LIST = 'm-0 flex flex-col gap-2 pl-5'
 const LINK = 'underline underline-offset-4'
@@ -68,7 +68,7 @@ export default async function SplitGuidePage({ params }: Props) {
       <LabSection variant="cream" className="px-6 pt-12 pb-24">
         <div className="mx-auto flex max-w-[var(--max-lj-content)] flex-col gap-16">
           <header className="flex max-w-[48rem] flex-col gap-4">
-            <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] font-[900] leading-[0.95] tracking-[-0.045em]">
+            <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] font-bold">
               {PAGE_TITLE}
             </h1>
             <p className="font-lj-body text-lg opacity-80">

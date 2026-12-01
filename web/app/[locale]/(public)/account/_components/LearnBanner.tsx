@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { LEARN_THEME } from '@/lib/productThemes'
 import { LEARN_URL } from '@/lib/promoSlides'
 import { QUIET_CTA } from '@/components/quietCta'
 
@@ -10,6 +11,7 @@ export function LearnBanner() {
   return (
     <section
       aria-labelledby="account-learn-heading"
+      data-theme={LEARN_THEME}
       className="relative flex min-h-[10rem] flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[var(--color-lj-rule)] bg-white px-5 py-4 text-[var(--color-lj-ink)]"
     >
       <div
@@ -26,16 +28,16 @@ export function LearnBanner() {
         />
       </div>
       <div className="relative flex flex-col gap-2 sm:max-w-[62%]">
-        <p className="m-0 inline-flex items-center gap-2 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[#5c5c5c] before:h-2 before:w-2 before:rounded-full before:bg-[var(--color-lj-brand)] before:content-['']">
+        <p className="m-0 inline-flex items-center gap-2 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[var(--x-ink-2)] before:h-2 before:w-2 before:rounded-full before:bg-[var(--color-lj-brand)] before:content-['']">
           learn.ximi4ka.ru
         </p>
         <h2
           id="account-learn-heading"
-          className="m-0 font-lj-display font-[900] text-2xl tracking-[-0.03em]"
+          className="m-0 font-lj-display text-2xl tracking-[-0.03em] font-semibold"
         >
           Наша обучающая платформа
         </h2>
-        <p className="m-0 text-sm leading-[1.5] text-[#5c5c5c]">
+        <p className="m-0 text-sm leading-[1.5] text-[var(--x-ink-2)]">
           Теория и интересные упражнения по химии. Входите тем же аккаунтом, что и в магазине, —
           доступен пробный период.
         </p>

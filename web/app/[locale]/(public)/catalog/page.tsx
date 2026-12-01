@@ -85,7 +85,7 @@ export default async function CatalogPage({ params }: Props) {
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           {/* В макете страница открывается сразу промо-баннером, видимого
               заголовка нет — h1 остаётся для поисковиков и скринридеров. */}
-          <h1 className="sr-only">Каталог</h1>
+          <h1 className="sr-only font-bold">Каталог</h1>
 
           {/* Промо-баннер */}
           <div className="mb-16">

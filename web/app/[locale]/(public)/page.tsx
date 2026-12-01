@@ -246,12 +246,12 @@ export default async function HomePage({ params }: Props) {
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />
 
       {/* 2. v3 Catalog — asymmetric 3-card row (LAB CREAM) */}
-      <section className="bg-[var(--color-lj-cream)] px-6 py-32 relative">
+      <section className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           <div className="flex justify-between items-end mb-24 gap-8 flex-wrap">
             <div>
-              <h2 className="font-lj-display font-[900] text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] whitespace-nowrap leading-[0.92] tracking-[-0.045em]">
-                Готовые <em className="italic text-[var(--color-lj-brand)] font-[900]">наборы</em>
+              <h2 className="font-lj-display text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] whitespace-nowrap leading-[0.92] tracking-[-0.045em] font-semibold">
+                Готовые <em className="text-[var(--color-lj-brand)]">наборы</em>
               </h2>
             </div>
           </div>
@@ -310,18 +310,14 @@ export default async function HomePage({ params }: Props) {
 
       {/* 2а. Комбо (LAB CREAM) — продолжение витрины наборов; без комбо блока нет */}
       {combos.length > 0 && (
-        <section
-          id="combo"
-          aria-labelledby="combo-heading"
-          className="bg-[var(--color-lj-cream)] px-6 pb-32 relative"
-        >
+        <section id="combo" aria-labelledby="combo-heading" className="px-6 pb-32 relative">
           <div className="max-w-[var(--max-lj-content)] mx-auto">
             <div className="flex justify-between items-end mb-16 gap-x-8 gap-y-4 flex-wrap">
               <h2
                 id="combo-heading"
-                className="font-lj-display font-[900] text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] leading-[0.92] tracking-[-0.045em]"
+                className="font-lj-display text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] leading-[0.92] tracking-[-0.045em] font-semibold"
               >
-                <em className="italic text-[var(--color-lj-brand)] font-[900]">Комбо</em>
+                <em className="text-[var(--color-lj-brand)]">Комбо</em>
               </h2>
               <Link
                 href={`/categories/${COMBO_CATEGORY_SLUG}`}
@@ -361,10 +357,10 @@ export default async function HomePage({ params }: Props) {
       {/* 4. Каталог по интересам (LAB CREAM) — v3 LJ tiles with molecule motifs */}
       <LabSection variant="cream" className="px-6 py-32">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
-          <h2 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16">
+          <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16 font-semibold">
             Каталог по
             <br />
-            <em className="italic text-[var(--color-lj-brand)] font-[900]">интересам</em>
+            <em className="text-[var(--color-lj-brand)]">интересам</em>
           </h2>
           {featuredCategories.length > 0 ? (
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-5">
@@ -391,9 +387,8 @@ export default async function HomePage({ params }: Props) {
       {/* 5. Как это работает (DARK INK) — v3 LJ NumberCell steps */}
       <LabSection variant="ink" id="how-it-works" className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-narrow)] mx-auto relative z-[2]">
-          <h2 className="font-lj-display font-[700] text-[clamp(2rem,4vw,3.5rem)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[20ch]">
-            От заказа до <em className="italic text-[var(--color-lj-brand)] font-[700]">опыта</em> —
-            три шага
+          <h2 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[20ch] font-semibold">
+            От заказа до <em className="text-[var(--color-lj-brand)]">опыта</em> — три шага
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <HowItWorksStepLJ
@@ -428,10 +423,10 @@ export default async function HomePage({ params }: Props) {
       {testimonials.length > 0 && (
         <LabSection variant="cream" className="px-6 py-32">
           <div className="max-w-[var(--max-lj-content)] mx-auto">
-            <h2 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16">
+            <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16 font-semibold">
               Отзывы
               <br />
-              <em className="italic text-[var(--color-lj-brand)] font-[900]">покупателей</em>
+              <em className="text-[var(--color-lj-brand)]">покупателей</em>
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
               {testimonials.slice(0, 3).map((t, i) => {
@@ -457,8 +452,8 @@ export default async function HomePage({ params }: Props) {
       {faqBlocks.length > 0 && (
         <LabSection variant="cream" className="px-6 py-32" id="faq">
           <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-            <h2 className="font-lj-display font-[700] text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.035em] mb-12 max-w-[20ch]">
-              Частые <em className="italic text-[var(--color-lj-brand)] font-[700]">вопросы</em>
+            <h2 className="font-lj-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.035em] mb-12 max-w-[20ch] font-semibold">
+              Частые <em className="text-[var(--color-lj-brand)]">вопросы</em>
             </h2>
             <BlockRenderer blocks={faqBlocks} />
           </div>

@@ -57,7 +57,7 @@ export default async function OrderProcessPage({ params }: Props) {
       <LabSection variant="cream" className="px-6 pt-12 pb-24">
         <div className="mx-auto flex max-w-[var(--max-lj-content)] flex-col gap-20">
           <header className="flex max-w-[48rem] flex-col gap-4">
-            <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] font-[900] leading-[0.95] tracking-[-0.045em]">
+            <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] font-bold">
               Как проходит заказ и доставка
             </h1>
             <p className="font-lj-body text-lg opacity-80">
@@ -74,7 +74,7 @@ export default async function OrderProcessPage({ params }: Props) {
             >
               <h2
                 id={`step-${step.index}`}
-                className="font-lj-display text-2xl font-[700] tracking-[-0.03em]"
+                className="font-lj-display text-2xl tracking-[-0.03em] font-semibold"
               >
                 {step.index}. {step.title}
               </h2>

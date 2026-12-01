@@ -19,6 +19,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY api/package.json api/
 COPY shared/package.json shared/
+COPY design-tokens design-tokens
 COPY web/package.json web/
 
 # ---- build -------------------------------------------------------------------

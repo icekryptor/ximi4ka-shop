@@ -1,0 +1,461 @@
+/* Эффекты дизайн-системы ximi4ka 2026: флюидный фон, стекло, формы, 3D.
+   Чистый CSS, классы с префиксом x-. Цвета берутся из тройной схемы
+   (--theme-bg / --theme-accent / --theme-counter), поэтому любой блок
+   перекрашивается атрибутом data-theme на нём или на предке. */
+
+@property --x-spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* ── Флюидный фон ───────────────────────────────────────────────────────────
+   Два размытых пятна двигаются transform-ом и слегка меняют оттенок: размытие
+   растрируется один раз, дальше работает только композитор. */
+.x-aurora {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--theme-bg);
+}
+
+.x-aurora::before,
+.x-aurora::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.55;
+  will-change: transform;
+  animation: x-drift var(--x-dur-flow) ease-in-out infinite alternate;
+}
+
+.x-aurora::before {
+  top: -30%;
+  left: -15%;
+  background: radial-gradient(
+    circle at 35% 35%,
+    var(--theme-accent),
+    color-mix(in oklch, var(--theme-accent) 40%, transparent) 55%,
+    transparent 72%
+  );
+}
+
+.x-aurora::after {
+  right: -20%;
+  bottom: -40%;
+  background: radial-gradient(
+    circle at 60% 40%,
+    var(--theme-counter),
+    color-mix(in oklch, var(--theme-mid) 50%, transparent) 55%,
+    transparent 72%
+  );
+  animation-duration: calc(var(--x-dur-flow) * 1.4);
+  animation-direction: alternate-reverse;
+}
+
+.x-aurora-night {
+  background: var(--x-night);
+  color: var(--x-on-night);
+}
+
+.x-aurora-night::before,
+.x-aurora-night::after {
+  opacity: 0.5;
+}
+
+/* Спокойный вариант для мелких повторяющихся блоков (карточки в сетке):
+   пятна стоят на месте — десятки анимированных размытий нагружают видеокарту. */
+.x-aurora-calm::before,
+.x-aurora-calm::after {
+  animation: none;
+  will-change: auto;
+}
+
+/* Фон страницы: слой на весь экран под содержимым. Ставится вместе с .x-aurora;
+   внутри [data-theme] берёт цвета схемы. Пятна слабее, чтобы не спорить с текстом. */
+.x-page-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.x-page-aurora::before,
+.x-page-aurora::after {
+  width: 60vmax;
+  opacity: 0.32;
+}
+
+@keyframes x-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: blur(72px) hue-rotate(0deg);
+  }
+  50% {
+    transform: translate3d(14%, 10%, 0) scale(1.18) rotate(40deg);
+    filter: blur(72px) hue-rotate(18deg);
+  }
+  100% {
+    transform: translate3d(-8%, 18%, 0) scale(0.94) rotate(-25deg);
+    filter: blur(72px) hue-rotate(-14deg);
+  }
+}
+
+/* ── Перелив ────────────────────────────────────────────────────────────────
+   Градиент темы для текста и заливок; .x-iris — вращающийся конический
+   перелив для небольших элементов (кнопки, бейджи, кромки). */
+.x-gradient {
+  background-image: var(--theme-gradient);
+}
+
+.x-gradient-text {
+  background-image: var(--theme-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.x-iris {
+  background-image: conic-gradient(
+    from var(--x-spin) in oklch,
+    var(--theme-accent),
+    var(--theme-counter),
+    var(--theme-mid),
+    var(--theme-accent)
+  );
+  animation: x-spin 9s linear infinite;
+}
+
+@keyframes x-spin {
+  to {
+    --x-spin: 360deg;
+  }
+}
+
+/* ── Стекло ─────────────────────────────────────────────────────────────────
+   Три толщины. Общая основа — .x-glass, толщина задаётся модификатором. */
+.x-glass {
+  --x-glass-blur: var(--x-glass-blur-frost);
+  --x-glass-fill: 0.5;
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      140deg,
+      oklch(1 0 0 / calc(var(--x-glass-fill) + 0.22)),
+      oklch(1 0 0 / var(--x-glass-fill)) 45%,
+      oklch(1 0 0 / calc(var(--x-glass-fill) - 0.12))
+    ),
+    var(--theme-glass-tint);
+  -webkit-backdrop-filter: blur(var(--x-glass-blur)) saturate(var(--x-glass-saturate));
+  backdrop-filter: blur(var(--x-glass-blur)) saturate(var(--x-glass-saturate));
+  border: 1px solid oklch(1 0 0 / 0.62);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.85),
+    inset 0 -1px 0 oklch(1 0 0 / 0.18),
+    0 1px 2px oklch(0.2 0.04 295 / 0.06),
+    0 18px 48px -18px var(--theme-glow);
+}
+
+.x-glass-thin {
+  --x-glass-blur: var(--x-glass-blur-thin);
+  --x-glass-fill: 0.38;
+}
+
+.x-glass-frost {
+  --x-glass-blur: var(--x-glass-blur-frost);
+  --x-glass-fill: 0.5;
+}
+
+.x-glass-thick {
+  --x-glass-blur: var(--x-glass-blur-thick);
+  --x-glass-fill: 0.66;
+}
+
+/* Морозная текстура: один SVG-шум поверх стекла. */
+.x-glass-frost::after,
+.x-glass-thick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.2;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Стекло на тёмной секции. */
+.x-glass-night {
+  background:
+    linear-gradient(140deg, oklch(1 0 0 / 0.16), oklch(1 0 0 / 0.06) 50%, oklch(1 0 0 / 0.03)),
+    var(--theme-glass-tint);
+  border-color: oklch(1 0 0 / 0.18);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.28),
+    0 18px 48px -18px var(--theme-glow);
+  color: var(--x-on-night);
+}
+
+/* Без backdrop-filter стекло становится плотной светлой плашкой. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .x-glass {
+    background: color-mix(in oklch, var(--theme-bg) 30%, oklch(1 0 0 / 0.94));
+  }
+
+  .x-glass-night {
+    background: var(--x-night-2);
+  }
+}
+
+/* ── Формы ──────────────────────────────────────────────────────────────────*/
+/* Шестиугольник — бензольное кольцо. Задайте ширину; высота посчитается. */
+.x-hex {
+  aspect-ratio: 2 / 1.732;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+/* Многоугольник со срезанными углами: верхний левый и нижний правый. */
+.x-cut {
+  clip-path: polygon(
+    var(--x-cut) 0,
+    100% 0,
+    100% calc(100% - var(--x-cut)),
+    calc(100% - var(--x-cut)) 100%,
+    0 100%,
+    0 var(--x-cut)
+  );
+}
+
+/* Тень для обрезанных форм: box-shadow под clip-path не виден. */
+.x-shape-shadow {
+  filter: drop-shadow(0 14px 22px var(--theme-glow));
+}
+
+/* ── 3D ─────────────────────────────────────────────────────────────────────
+   Наклон: --x-rx / --x-ry задаёт скрипт по движению указателя; без скрипта
+   карточка просто приподнимается при наведении. */
+.x-tilt-scene {
+  perspective: 1100px;
+}
+
+.x-tilt {
+  --x-rx: 0deg;
+  --x-ry: 0deg;
+  transform: rotateX(var(--x-rx)) rotateY(var(--x-ry));
+  transform-style: preserve-3d;
+  transition: transform var(--x-dur) var(--x-ease-out);
+}
+
+.x-tilt-pop {
+  transform: translateZ(36px);
+}
+
+/* Шестигранная призма из стекла. Размер — переменной --x-prism (длина ребра). */
+.x-prism-scene {
+  perspective: 900px;
+}
+
+.x-prism {
+  --x-prism: 90px;
+  --x-prism-h: calc(var(--x-prism) * 2.1);
+  position: relative;
+  width: var(--x-prism);
+  height: var(--x-prism-h);
+  transform-style: preserve-3d;
+  animation: x-prism-turn 24s linear infinite;
+}
+
+.x-prism > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg in oklch,
+    color-mix(in oklch, var(--theme-counter) 62%, transparent),
+    color-mix(in oklch, var(--theme-accent) 58%, transparent)
+  );
+  border: 1px solid oklch(1 0 0 / 0.6);
+  box-shadow: inset 0 0 26px oklch(1 0 0 / 0.38);
+  transform: rotateY(calc(var(--i) * 60deg)) translateZ(calc(var(--x-prism) * 0.866));
+}
+
+.x-prism > b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--x-prism) * 2);
+  height: calc(var(--x-prism) * 1.732);
+  margin: calc(var(--x-prism) * -0.866) 0 0 calc(var(--x-prism) * -1);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: color-mix(in oklch, var(--theme-counter) 70%, oklch(1 0 0 / 0.5));
+  transform: rotateX(90deg) translateZ(calc(var(--x-prism-h) / 2));
+}
+
+.x-prism > b + b {
+  background: color-mix(in oklch, var(--theme-accent) 70%, transparent);
+  transform: rotateX(90deg) translateZ(calc(var(--x-prism-h) / -2));
+}
+
+@keyframes x-prism-turn {
+  from {
+    transform: rotateX(-18deg) rotateY(0deg) rotateZ(8deg);
+  }
+  to {
+    transform: rotateX(-18deg) rotateY(360deg) rotateZ(8deg);
+  }
+}
+
+/* ── Кнопки ─────────────────────────────────────────────────────────────────
+   Поведение любой кнопки системы (утверждено 01.12.2026): небольшой объём
+   с утапливанием при нажатии, блик раз в три секунды в покое, пузырьки при
+   наведении. Заливку, размер и скругление задаёт сама кнопка; .x-btn добавляет
+   только поведение. Цвета слоёв — тремя переменными:
+     --btn-edge    торец кнопки (тёмный тон её заливки);
+     --btn-glow    цвет тени под кнопкой;
+     --btn-bubble  цвет пузырьков — обычно цвет текста кнопки.
+   На светлых кнопках ставьте .x-btn-light: тёмные пузырьки делаются слабее. */
+.x-btn {
+  --btn-edge: color-mix(in oklch, var(--theme-accent) 62%, black);
+  --btn-glow: var(--theme-accent);
+  --btn-bubble: var(--theme-on-accent);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.4),
+    0 2.5px 0 var(--btn-edge),
+    0 8px 16px -8px color-mix(in oklch, var(--btn-glow) 55%, transparent);
+  transition:
+    transform var(--x-dur-fast) var(--x-ease-spring),
+    box-shadow var(--x-dur-fast) var(--x-ease-out),
+    background-color var(--x-dur) var(--x-ease-out),
+    color var(--x-dur) var(--x-ease-out);
+}
+
+.x-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.4),
+    0 3.5px 0 var(--btn-edge),
+    0 12px 20px -8px color-mix(in oklch, var(--btn-glow) 60%, transparent);
+}
+
+.x-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 3px oklch(0 0 0 / 0.18),
+    0 0.5px 0 var(--btn-edge);
+}
+
+.x-btn-counter {
+  --btn-edge: color-mix(in oklch, var(--theme-counter) 62%, black);
+  --btn-glow: var(--theme-counter);
+  --btn-bubble: var(--theme-on-counter);
+}
+
+.x-btn-light {
+  --btn-edge: oklch(0.2 0.04 295 / 0.28);
+  --btn-bubble: var(--x-ink);
+  --btn-bubble-strong: 18%;
+  --btn-bubble-soft: 11%;
+}
+
+.x-btn::before,
+.x-btn::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Блик: полоса проходит за 0,7 с, затем три секунды покоя. */
+.x-btn::before {
+  inset: -20% auto -20% 0;
+  width: 45%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    oklch(1 0 0 / 0.55) 45%,
+    oklch(1 0 0 / 0.15) 60%,
+    transparent
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  animation: x-btn-sheen 3.7s var(--x-ease-out) infinite;
+}
+
+@keyframes x-btn-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  19%,
+  100% {
+    transform: translateX(340%) skewX(-18deg);
+  }
+}
+
+/* Пузырьки: слой вдвое выше кнопки с повторяющимся узором едет вверх. */
+.x-btn::after {
+  --b1: color-mix(in oklch, var(--btn-bubble) var(--btn-bubble-strong, 42%), transparent);
+  --b2: color-mix(in oklch, var(--btn-bubble) var(--btn-bubble-soft, 28%), transparent);
+  inset: 0 0 -100% 0;
+  opacity: 0;
+  background-image:
+    radial-gradient(circle at 12% 20%, var(--b1) 0 3px, transparent 4px),
+    radial-gradient(circle at 34% 62%, var(--b2) 0 5px, transparent 6px),
+    radial-gradient(circle at 52% 30%, var(--b1) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 78%, var(--b2) 0 4px, transparent 5px),
+    radial-gradient(circle at 88% 44%, var(--b1) 0 3px, transparent 4px),
+    radial-gradient(circle at 24% 90%, var(--b2) 0 2px, transparent 3px);
+  background-size: 100% 50%;
+  transition: opacity var(--x-dur) var(--x-ease-out);
+}
+
+.x-btn:hover:not(:disabled)::after {
+  opacity: 1;
+  animation: x-btn-bubbles 1.6s linear infinite;
+}
+
+@keyframes x-btn-bubbles {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.x-btn:disabled::before {
+  animation: none;
+}
+
+/* ── Покой ──────────────────────────────────────────────────────────────────*/
+@media (prefers-reduced-motion: reduce) {
+  .x-aurora::before,
+  .x-aurora::after,
+  .x-iris,
+  .x-prism {
+    animation: none;
+  }
+
+  .x-btn,
+  .x-btn::before,
+  .x-btn::after {
+    transition: none;
+    animation: none !important;
+  }
+
+  .x-btn:hover:not(:disabled),
+  .x-btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .x-tilt {
+    transition: none;
+    transform: none;
+  }
+}

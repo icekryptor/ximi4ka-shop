@@ -5,7 +5,8 @@
   "workspaces": [
     "web",
     "api",
-    "shared"
+    "shared",
+    "design-tokens"
   ],
   "scripts": {
     "lint": "npm run lint -ws --if-present",

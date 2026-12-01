@@ -178,7 +178,7 @@ export default async function BlogPostPage({ params }: Props) {
               <p className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.08em] mb-5 inline-flex items-center gap-3 before:content-[''] before:w-2 before:h-2 before:bg-[var(--color-lj-brand)] before:rounded-full">
                 {post.rubric ?? 'Статья'}
               </p>
-              <h1 className="font-lj-display font-[900] text-[clamp(2.25rem,4.6vw,4rem)] leading-[0.98] tracking-[-0.045em] mb-5 max-w-[24ch]">
+              <h1 className="font-lj-display text-[clamp(2.25rem,4.6vw,4rem)] leading-[0.98] tracking-[-0.045em] mb-5 max-w-[24ch] font-bold">
                 {title}
               </h1>
               <p className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em] opacity-60 mb-6">

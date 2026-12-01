@@ -60,7 +60,7 @@ export function CompactProductCard({ product, images, imageLoading = 'lazy' }: P
         <span className="md:hidden font-lj-mazzard font-bold text-sm leading-[1.18] text-[var(--color-lj-ink)] opacity-55">
           № {sku}
         </span>
-        <h3 className="font-lj-mazzard text-[0.9375rem] leading-[1.2] line-clamp-2 min-h-[2.4em]">
+        <h3 className="font-lj-display text-[0.9375rem] leading-[1.2] line-clamp-2 min-h-[2.4em] font-semibold">
           <Link href={`/product/${product.slug}`}>{product.name}</Link>
         </h3>
 

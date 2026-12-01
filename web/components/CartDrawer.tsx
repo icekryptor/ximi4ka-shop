@@ -69,7 +69,7 @@ export function CartDrawer() {
         className="flex-1 bg-[var(--color-lj-ink)]/40"
       />
 
-      <aside className="w-full max-w-md bg-[var(--color-lj-cream)] border-l border-[var(--color-lj-rule)] h-full flex flex-col">
+      <aside className="x-glass x-glass-thick w-full max-w-md h-full flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-lj-rule)] font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em]">
           <span className="text-[var(--color-lj-ink)]">
             {items.length > 0 ? `КОРЗИНА · ${items.length}` : 'КОРЗИНА (0)'}
@@ -133,7 +133,7 @@ export function CartDrawer() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--color-lj-ink)] truncate">
+                      <div className="font-lj-display text-base tracking-[-0.02em] text-[var(--color-lj-ink)] truncate font-semibold">
                         {item.name}
                       </div>
                       <div className="font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] opacity-60 mt-1">
@@ -162,7 +162,7 @@ export function CartDrawer() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                      <div className="font-lj-display font-[900] text-base tracking-[-0.03em] text-[var(--color-lj-ink)]">
+                      <div className="font-lj-display text-base tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold">
                         {formatRub(item.priceRub * item.quantity)}
                       </div>
                       <button
@@ -230,7 +230,7 @@ export function CartDrawer() {
             data-testid="drawer-checkout-bar"
             className="shrink-0 border-t border-[var(--color-lj-rule)] px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
           >
-            <div className="flex items-baseline justify-between font-lj-display font-[900] text-xl tracking-[-0.04em] text-[var(--color-lj-ink)]">
+            <div className="flex items-baseline justify-between font-lj-display text-xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold">
               <span>Итого</span>
               <span data-testid="drawer-total">{formatRub(totals.totalRub)}</span>
             </div>
@@ -239,7 +239,7 @@ export function CartDrawer() {
             <Link
               href="/checkout"
               onClick={() => setOpen(false)}
-              className="inline-flex items-center justify-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+              className="inline-flex items-center justify-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
             >
               Оформить заказ →
             </Link>

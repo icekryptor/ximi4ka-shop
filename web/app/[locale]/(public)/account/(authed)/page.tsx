@@ -37,7 +37,7 @@ export default async function AccountPage() {
       <section aria-labelledby="account-orders-heading" className="flex flex-col gap-4">
         <h2
           id="account-orders-heading"
-          className="font-lj-display font-[900] text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)]"
+          className="font-lj-display text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold"
         >
           Мои заказы
         </h2>

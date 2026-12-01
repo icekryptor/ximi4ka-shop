@@ -28,6 +28,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY api/package.json api/
 COPY shared/package.json shared/
+COPY design-tokens/package.json design-tokens/
 COPY web/package.json web/
 
 # ---- build: dev deps + tsc ---------------------------------------------------
@@ -60,6 +61,7 @@ COPY --from=prod-deps /app/api/node_modules ./api/node_modules
 COPY package.json ./
 COPY api/package.json api/
 COPY shared/package.json shared/
+COPY design-tokens/package.json design-tokens/
 COPY shared/src shared/src
 COPY --from=build /app/api/dist api/dist
 COPY api/certs api/certs

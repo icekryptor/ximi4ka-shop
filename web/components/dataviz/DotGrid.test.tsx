@@ -12,13 +12,13 @@ describe('<DotGrid>', () => {
   it('marks the last dot with brand color', () => {
     const { container } = render(<DotGrid total={4} cols={2} />)
     const circles = container.querySelectorAll('circle')
-    expect(circles[circles.length - 1].getAttribute('fill')).toBe('#836efe')
+    expect(circles[circles.length - 1].getAttribute('fill')).toBe('var(--color-lj-brand)')
   })
 
   it('all non-last dots use bone color', () => {
     const { container } = render(<DotGrid total={4} cols={2} />)
     const circles = container.querySelectorAll('circle')
-    expect(circles[0].getAttribute('fill')).toBe('#EFEDE6')
+    expect(circles[0].getAttribute('fill')).toBe('var(--color-lj-bone)')
   })
 
   it('marks SVG aria-hidden', () => {

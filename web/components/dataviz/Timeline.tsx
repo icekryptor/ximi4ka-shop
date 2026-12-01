@@ -18,7 +18,7 @@ export function Timeline({ points, active }: Props) {
               cx={cx}
               cy={18}
               r={isActive ? 6 : 3}
-              fill={isActive ? '#836efe' : 'rgba(239,237,230,0.6)'}
+              fill={isActive ? 'var(--color-lj-brand)' : 'rgba(239,237,230,0.6)'}
               stroke={isActive ? 'none' : 'rgba(239,237,230,0.6)'}
               strokeWidth={isActive ? 0 : 1.2}
             />
@@ -27,7 +27,7 @@ export function Timeline({ points, active }: Props) {
               y={34}
               fontFamily="var(--font-lj-mono)"
               fontSize={8}
-              fill={isActive ? '#836efe' : 'rgba(239,237,230,0.55)'}
+              fill={isActive ? 'var(--color-lj-brand)' : 'rgba(239,237,230,0.55)'}
               textAnchor="middle"
             >
               &apos;{label}

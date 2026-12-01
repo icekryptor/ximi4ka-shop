@@ -87,7 +87,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
               <p className="mt-1 flex items-baseline gap-2 font-lj-mono text-[0.9375rem]">
                 {formatRub(kit.priceRub)} ₽
                 {kit.compareAtPriceRub != null && kit.compareAtPriceRub > kit.priceRub && (
-                  <s className="text-[0.8125rem] text-[#5c5c5c]">
+                  <s className="text-[0.8125rem] text-[var(--x-ink-2)]">
                     {formatRub(kit.compareAtPriceRub)} ₽
                   </s>
                 )}
@@ -109,7 +109,7 @@ export function KitsCarousel({ kits }: { kits: KitSlide[] }) {
       {kits.length > 1 && (
         <div className="mt-3 flex items-center justify-between">
           <span
-            className="font-lj-mono text-[length:var(--text-lj-mono-xs)] text-[#5c5c5c]"
+            className="font-lj-mono text-[length:var(--text-lj-mono-xs)] text-[var(--x-ink-2)]"
             aria-live="polite"
           >
             {index + 1} / {kits.length}

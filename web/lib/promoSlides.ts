@@ -55,7 +55,7 @@ export function buildPromoSlides(): PromoSlide[] {
       ],
       cta: { label: 'Подробнее', href: `/product/${OGE_PRODUCT_SLUG}` },
       visual: 'oge',
-      background: 'linear-gradient(62.47deg, #363143 1.1133%, #a5f896 93.091%)',
+      background: 'linear-gradient(62.47deg, var(--x-night-2) 1.1133%, var(--kit-oge-bg) 93.091%)',
     },
     {
       id: 'learn',
@@ -66,7 +66,8 @@ export function buildPromoSlides(): PromoSlide[] {
       leadWidth: 557.08,
       cta: { label: 'Подробнее', href: LEARN_URL, external: true },
       visual: 'learn',
-      background: 'linear-gradient(62.47deg, #363143 1.1133%, #8a5eb3 93.091%)',
+      background:
+        'linear-gradient(62.47deg, var(--x-night-2) 1.1133%, var(--kit-learn-accent) 93.091%)',
     },
   ]
 }

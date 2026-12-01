@@ -262,7 +262,7 @@ export function WholesaleCatalog({ perView = 4, onPick, stagedIds }: Props) {
             <p className="font-lj-body text-sm">Не удалось загрузить каталог</p>
             <button
               type="button"
-              className="lj-btn lj-btn-outline rounded-[4px] px-4 py-2"
+              className="lj-btn x-btn lj-btn-outline rounded-[4px] px-4 py-2"
               onClick={retry}
             >
               Повторить
@@ -333,7 +333,7 @@ export function WholesaleCatalog({ perView = 4, onPick, stagedIds }: Props) {
                         onClick={() => {
                           if (!staged) addToOrder(p)
                         }}
-                        className="lj-btn lj-btn-outline mt-auto rounded-[4px] px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50"
+                        className="lj-btn x-btn lj-btn-outline mt-auto rounded-[4px] px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50"
                       >
                         {soldOut ? 'Нет в наличии' : staged ? 'В заказе' : 'В заказ'}
                       </button>

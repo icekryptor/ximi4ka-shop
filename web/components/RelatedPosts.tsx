@@ -12,7 +12,7 @@ export function RelatedPosts({ posts }: Props) {
   return (
     <LabSection variant="cream" className="px-6 pb-20">
       <div className="max-w-[var(--max-lj-content)] mx-auto">
-        <h2 className="font-lj-display font-[700] text-[clamp(1.5rem,2.5vw,2.25rem)] leading-[1.05] tracking-[-0.035em] mb-8">
+        <h2 className="font-lj-display text-[clamp(1.5rem,2.5vw,2.25rem)] leading-[1.05] tracking-[-0.035em] mb-8 font-semibold">
           Похожие статьи
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

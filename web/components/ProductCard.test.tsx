@@ -103,7 +103,7 @@ describe('<ProductCard> v3', () => {
     expect(cta).toHaveAttribute('href', '/product/himichka-3')
   })
 
-  it('sets the title and price in Mazzard', () => {
+  it('sets the title in the display font at heading weight, the price in the text font', () => {
     render(
       <ProductCard
         product={baseProduct}
@@ -112,7 +112,10 @@ describe('<ProductCard> v3', () => {
         images={[]}
       />,
     )
-    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass('font-lj-mazzard')
+    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass(
+      'font-lj-display',
+      'font-semibold',
+    )
     expect(screen.getByText(/3.{0,3}399/)).toHaveClass('font-lj-mazzard')
   })
 
@@ -324,7 +327,9 @@ describe('ProductCard images behavior', () => {
     const { container } = render(
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
-    expect(container.querySelector('a[href^="/product/"] > div')).toHaveClass('aspect-square')
+    // Фото лежит внутри 3D-наклона (Tilt) и обрезано срезанными углами.
+    const photo = container.querySelector('a[href^="/product/"] .x-tilt > div')
+    expect(photo).toHaveClass('aspect-square', 'x-cut')
   })
 
   it('does not render a corner-mark label on the image', () => {
