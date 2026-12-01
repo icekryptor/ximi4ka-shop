@@ -7,6 +7,13 @@ const KIT_CUTOUTS: Readonly<Record<string, string>> = {
   elektrohimichka: '/img/kits/elektrohimichka.webp',
   'mini-himichka': '/img/kits/mini-himichka.webp',
   'bolshoi-nabor-dlya-oge': '/img/kits/bolshoi-nabor-dlya-oge.webp',
+  // Комбо: композиции из тех же коробок, собраны скриптом tools/kit-cutouts/compose-combos.cjs.
+  'himichka-i-elektrohimichka': '/img/kits/himichka-i-elektrohimichka.webp',
+  'vse-tri-nabora': '/img/kits/vse-tri-nabora.webp',
+  'himichka-elektro-oge': '/img/kits/himichka-elektro-oge.webp',
+  'vse-chetyre-nabora': '/img/kits/vse-chetyre-nabora.webp',
+  // На проде «Все четыре набора» заведён под слагом all-4-kits.
+  'all-4-kits': '/img/kits/vse-chetyre-nabora.webp',
 }
 
 /** Путь к фото набора без фона или undefined, если такого фото нет. */

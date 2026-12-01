@@ -176,6 +176,13 @@
   --x-glass-fill: 0.66;
 }
 
+/* Лёгкое стекло для мелких блоков в сетке (компактные карточки): тот же вид,
+   но без размытия фона — десятки backdrop-filter на странице тормозят прокрутку. */
+.x-glass-lite {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Морозная текстура: один SVG-шум поверх стекла. */
 .x-glass-frost::after,
 .x-glass-thick::after {
