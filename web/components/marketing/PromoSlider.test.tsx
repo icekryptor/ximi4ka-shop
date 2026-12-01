@@ -92,17 +92,16 @@ describe('<PromoSlider>', () => {
     act(() => {
       vi.advanceTimersByTime(10)
     })
-    const srcs = Array.from(container.querySelectorAll('img[src*="/img/promo/"]')).map((img) =>
-      img.getAttribute('src'),
-    )
+    const srcs = Array.from(container.querySelectorAll('img')).map((img) => img.getAttribute('src'))
     expect(srcs).toEqual(
       expect.arrayContaining([
-        '/img/promo/gift-kit-oge.webp',
+        '/img/kits/himichka-30.webp',
+        '/img/kits/elektrohimichka.webp',
         '/img/promo/oge-box.webp',
         '/img/promo/learn-tablet-1.webp',
       ]),
     )
-    container.querySelectorAll('img[src*="/img/promo/"]').forEach((img) => {
+    container.querySelectorAll('img[src*="/img/promo/"], img[src*="/img/kits/"]').forEach((img) => {
       expect(img.closest('[aria-hidden="true"]')).not.toBeNull()
     })
   })
@@ -112,7 +111,7 @@ describe('<PromoSlider>', () => {
     const { container } = render(<PromoSlider slides={SLIDES} autoPlayMs={0} />)
     // Скрытые слайды лежат в той же ячейке сетки, так что lazy-картинки в них
     // «видны» браузеру и качались до LCP, деля канал с главной картинкой.
-    expect(container.querySelector('img[src*="gift-kit-oge.webp"]')).not.toBeNull()
+    expect(container.querySelector('img[src*="himichka-30.webp"]')).not.toBeNull()
     expect(container.querySelector('img[src*="oge-box.webp"]')).toBeNull()
     expect(container.querySelector('img[src*="learn-tablet"]')).toBeNull()
     // Каркас слайда на месте: высота не прыгает, когда картинки подгрузятся.
@@ -141,13 +140,13 @@ describe('<PromoSlider>', () => {
 
   it('loads the first banner hero (the LCP image) eagerly with high fetch priority', () => {
     const { container } = render(<PromoSlider slides={SLIDES} autoPlayMs={0} />)
-    const hero = container.querySelector('img[src*="gift-kit-oge.webp"]')
+    const hero = container.querySelector('img[src*="himichka-30.webp"]')
     expect(hero).not.toBeNull()
     expect(hero).toHaveAttribute('fetchpriority', 'high')
     expect(hero).toHaveAttribute('loading', 'eager')
     // остальные иллюстрации не должны отбирать у неё канал
     container
-      .querySelectorAll('img[src*="/img/promo/"]:not([src*="gift-kit-oge.webp"])')
+      .querySelectorAll('img[src*="/img/"]:not([src*="himichka-30.webp"])')
       .forEach((img) => {
         expect(img).not.toHaveAttribute('fetchpriority')
       })
