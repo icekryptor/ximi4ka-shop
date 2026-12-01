@@ -177,7 +177,8 @@ function ProductCard({ product }: { product: Product }) {
   )
 }
 
-export function DesignLab() {
+/** `basePath` — где лежит стенд: в админке он живёт под /admin/design-system/lab. */
+export function DesignLab({ basePath = '/ru/design-lab' }: { basePath?: string } = {}) {
   const [focus, setFocus] = useState(PRODUCTS[0].theme)
   const focused = PRODUCTS.find((product) => product.theme === focus) ?? PRODUCTS[0]
 
@@ -415,7 +416,7 @@ export function DesignLab() {
       {/* ── Пульт стенда ───────────────────────────────────────────────────── */}
       <div className="x-glass x-glass-thick fixed inset-x-2 bottom-2 z-30 mx-auto flex max-w-fit flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[var(--x-radius-lg)] px-4 py-3">
         <Link
-          href="/ru/design-lab/schemes"
+          href={`${basePath}/schemes`}
           className="lab-btn lab-btn-accent min-h-9 px-4 text-[length:var(--x-text-small)]"
         >
           Стенд схем →

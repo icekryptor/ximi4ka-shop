@@ -32,7 +32,8 @@ const RADII = [
   { role: 'pill', step: 'full', use: 'Кнопка, чип, бейдж, аватар' },
 ] as const
 
-export function BackgroundLab() {
+/** `basePath` — где лежит стенд: в админке он живёт под /admin/design-system/lab. */
+export function BackgroundLab({ basePath = '/ru/design-lab' }: { basePath?: string } = {}) {
   const [theme, setTheme] = useState<string>('brand')
   const [mods, setMods] = useState<Record<ModId, boolean>>({
     calm: false,
@@ -47,7 +48,7 @@ export function BackgroundLab() {
   return (
     <div className="lab min-h-screen pb-40" data-theme={theme}>
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-10 pb-8 md:px-8">
-        <Link href="/ru/design-lab" className="lab-caps text-[var(--theme-accent)]">
+        <Link href={basePath} className="lab-caps text-[var(--theme-accent)]">
           ← Стенд дизайн-системы
         </Link>
         <h1 className="lab-display lab-h1">Флюидные фоны</h1>

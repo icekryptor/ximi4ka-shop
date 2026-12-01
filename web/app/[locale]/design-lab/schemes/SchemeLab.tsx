@@ -335,7 +335,8 @@ function Preview({ product }: { product: Product }) {
   )
 }
 
-export function SchemeLab() {
+/** `basePath` — где лежит стенд: в админке он живёт под /admin/design-system/lab. */
+export function SchemeLab({ basePath = '/ru/design-lab' }: { basePath?: string } = {}) {
   const [schemes, setSchemes] = useState<Schemes>(DEFAULTS)
   const [activeId, setActiveId] = useState(PRODUCTS[0].id)
   const [copied, setCopied] = useState(false)
@@ -406,7 +407,7 @@ export function SchemeLab() {
               подвиньте цвета — правки сохраняются в этом браузере.
             </p>
           </div>
-          <Link href="/ru/design-lab" className="lab-btn lab-btn-glass x-glass x-glass-thin">
+          <Link href={basePath} className="lab-btn lab-btn-glass x-glass x-glass-thin">
             ← Общий стенд
           </Link>
         </header>

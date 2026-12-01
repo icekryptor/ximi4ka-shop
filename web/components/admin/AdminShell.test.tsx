@@ -39,7 +39,7 @@ describe('AdminShell', () => {
     }
   })
 
-  it('renders all 11 sidebar nav items with correct hrefs', () => {
+  it('renders all 12 sidebar nav items with correct hrefs', () => {
     render(
       <AdminShell admin={admin}>
         <div>content</div>
@@ -57,6 +57,7 @@ describe('AdminShell', () => {
       ['Покупатели', '/admin/customers'],
       ['Редиректы', '/admin/redirects'],
       ['Медиа', '/admin/media'],
+      ['Дизайн-система', '/admin/design-system'],
       ['Настройки', '/admin/settings'],
     ]
     for (const [label, href] of labels) {
@@ -83,6 +84,7 @@ describe('AdminShell', () => {
       'Блог',
       'Редиректы',
       'Медиа',
+      'Дизайн-система',
     ]) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
     }
