@@ -7,6 +7,8 @@
 | ---------------------- | --------------------------------------------------------------------------- |
 | `tokens.css`           | Цвета (OKLCH), типографика, радиусы, стекло, движение, схемы `[data-theme]` |
 | `effects.css`          | Классы `x-*`: флюидный фон, стекло, кнопки, формы, 3D                       |
+| `backgrounds.css`      | Библиотека флюидных фонов: блок `x-fluid` и десять рисунков                 |
+| `DESIGN-SYSTEM.md`     | Полное описание: блоки, элементы, модификаторы, правила скруглений, пробелы |
 | `tailwind3-preset.cjs` | Утилиты Tailwind 3, ссылающиеся на переменные из `tokens.css`               |
 | `check-contrast.mjs`   | Проверка контраста текстовых пар (`npm test -w design-tokens`)              |
 
@@ -23,6 +25,11 @@
 ## Эффекты
 
 - **Фон:** `x-aurora` (блок), `x-aurora x-page-aurora` (вся страница), `x-aurora-calm` (без анимации, для сеток).
+- **Библиотека фонов:** `x-fluid` + рисунок (`x-fluid-ribbon`, `-titration`, `-indicator`, `-plasma`,
+  `-precipitate`, `-meniscus`, `-flame`, `-crystal`, `-solution`, `-electrolysis`); модификаторы `-calm`, `-soft`,
+  `-night`, `-page`, `-grain`. Стенд — `/ru/design-lab/backgrounds`.
+- **Скругления:** шесть ролей `--x-radius-tag / -field / -card / -panel / -section / -pill`; правила —
+  `DESIGN-SYSTEM.md`, раздел 4.
 - **Стекло:** `x-glass` + `x-glass-thin` (шапка, чипы) / `x-glass-frost` (карточки) / `x-glass-thick` (корзина,
   модальные окна); на тёмном — `x-glass-night`.
 - **Кнопки:** `x-btn` добавляет поведение любой кнопке: объём, блик раз в 3 с, пузырьки при наведении.
@@ -33,7 +40,7 @@
 
 ## Подключение в магазине
 
-`web/app/globals.css` импортирует `tokens.css` и `effects.css` (эффекты — в слой `components`, чтобы утилиты
+`web/app/globals.css` импортирует `tokens.css`, `effects.css` и `backgrounds.css` (эффекты и фоны — в слой `components`, чтобы утилиты
 Tailwind могли их перебить) и привязывает старые имена токенов витрины (`--color-lj-*`) к `--x-*`.
 
 ## Подключение в обучалке (Tailwind 3)
@@ -45,6 +52,7 @@ Tailwind могли их перебить) и привязывает стары�
    @import '@ximi4ka-shop/design-tokens/tokens.css';
    @layer components {
      @import '@ximi4ka-shop/design-tokens/effects.css';
+     @import '@ximi4ka-shop/design-tokens/backgrounds.css';
    }
    ```
 

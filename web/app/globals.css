@@ -4,6 +4,7 @@
    (fixed, sticky, overflow) могли их перебить. */
 @import '@ximi4ka-shop/design-tokens/tokens.css';
 @import '@ximi4ka-shop/design-tokens/effects.css' layer(components);
+@import '@ximi4ka-shop/design-tokens/backgrounds.css' layer(components);
 
 /* YS Text — только для чипа Сплита (макет владельца). Подмножество: латиница, кириллица,
    цифры, ₽, ×, пробелы — 10 КБ; грузится лишь там, где есть чип. */

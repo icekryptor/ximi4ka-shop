@@ -1,0 +1,408 @@
+/* Библиотека флюидных фонов дизайн-системы ximi4ka 2026 — десять «реакций».
+
+   Блок        .x-fluid               основа: слои, движение, переменные
+   Рисунок     .x-fluid-<имя>         один из десяти (см. ниже), ровно один на блок
+   Модификатор .x-fluid-calm          без движения — для сеток и мелких плашек
+               .x-fluid-soft          вполсилы — под длинный текст
+               .x-fluid-night         тёмная основа и светлый текст
+               .x-fluid-page          слой на весь экран под содержимым
+               .x-fluid-grain         зерно поверх: убирает полосы на плавных переходах
+
+   Как устроено. Два слоя (::before и ::after) в полтора раза больше блока; в каждом
+   несколько мягких радиальных или конических градиентов в OKLCH. Размытия filter нет:
+   мягкость дают сами градиенты, поэтому слой растрируется один раз, а дальше его
+   двигает композитор (transform). Слои прозрачны по краям — поворот не открывает шов.
+
+   Положение пятен задаётся в координатах слоя: видимая часть блока — от 17% до 83%
+   по обеим осям, центр — 50%.
+
+   Цвета — из тройной схемы: A — акцент, B — контракцент, C — их середина, D — мягкий
+   тон фона. Любой рисунок перекрашивается атрибутом data-theme. Исключения —
+   «Индикатор» и «Пламя»: они берут спектр --x-* и от схемы не зависят.
+
+   Свой цвет: переопределите --fluid-a / --fluid-b / --fluid-c / --fluid-d на блоке. */
+
+.x-fluid {
+  --fluid-base: var(--theme-bg);
+  --fluid-a: var(--theme-accent);
+  --fluid-b: var(--theme-counter);
+  --fluid-c: var(--theme-mid);
+  --fluid-d: var(--theme-soft);
+  --fluid-strength: 1;
+  --fluid-speed: var(--x-dur-flow);
+  --fluid-grain: none;
+  --fluid-1: none;
+  --fluid-2: none;
+  --fluid-o1: 0.8;
+  --fluid-o2: 0.7;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--fluid-base);
+}
+
+.x-fluid::before,
+.x-fluid::after {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  will-change: transform;
+  animation: x-fluid-swirl var(--fluid-speed) ease-in-out infinite alternate;
+}
+
+.x-fluid::before {
+  background-image: var(--fluid-1);
+  opacity: calc(var(--fluid-o1) * var(--fluid-strength));
+}
+
+.x-fluid::after {
+  background-image: var(--fluid-grain), var(--fluid-2);
+  background-repeat: repeat, no-repeat;
+  opacity: calc(var(--fluid-o2) * var(--fluid-strength));
+  animation-duration: calc(var(--fluid-speed) * 1.37);
+  animation-direction: alternate-reverse;
+}
+
+/* ── Модификаторы ───────────────────────────────────────────────────────────*/
+.x-fluid-soft {
+  --fluid-strength: 0.5;
+}
+
+.x-fluid-night {
+  --fluid-base: var(--x-night);
+  --fluid-d: var(--x-night-2);
+  color: var(--x-on-night);
+}
+
+.x-fluid-page {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --fluid-strength: 0.55;
+}
+
+/* Одноцветный шум с малой непрозрачностью: смешивание слоёв не нужно. */
+.x-fluid-grain {
+  --fluid-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.55 -0.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── 1. «Сияние» — наклонные ленты акцента и контракцента ───────────────────
+   Герой главной, первые экраны разделов. */
+.x-fluid-ribbon {
+  --fluid-1:
+    radial-gradient(ellipse 46% 11% at 42% 36% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 38% 9% at 66% 60% in oklch, var(--fluid-c), transparent 100%),
+    radial-gradient(ellipse 30% 22% at 24% 70% in oklch, var(--fluid-d), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 40% 8% at 58% 44% in oklch, var(--fluid-b), transparent 100%),
+    radial-gradient(ellipse 34% 10% at 30% 54% in oklch, var(--fluid-a), transparent 100%);
+  --fluid-o2: 0.6;
+}
+
+.x-fluid-ribbon::before,
+.x-fluid-ribbon::after {
+  --fluid-tilt: -16deg;
+  animation-name: x-fluid-sway;
+}
+
+.x-fluid-ribbon::after {
+  --fluid-tilt: -24deg;
+}
+
+/* ── 2. «Титрование» — капля падает сверху и расходится кольцом ─────────────
+   Блоки «как это работает», шаги опыта, подписка. */
+.x-fluid-titration {
+  --fluid-1:
+    radial-gradient(ellipse 9% 30% at 50% 22% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 30% 26% at 50% 52% in oklch, var(--fluid-a), transparent 100%);
+  --fluid-2:
+    radial-gradient(
+      ellipse 44% 34% at 50% 56% in oklch,
+      transparent 34%,
+      var(--fluid-c) 58%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse 10% 8% at 61% 43% in oklch, var(--fluid-b), transparent 100%);
+  --fluid-o1: 0.85;
+  --fluid-o2: 0.65;
+}
+
+.x-fluid-titration::before {
+  animation-name: x-fluid-rise;
+}
+
+.x-fluid-titration::after {
+  animation-name: x-fluid-breathe;
+}
+
+/* ── 3. «Индикатор» — спектр pH от кислоты к щёлочи; от схемы не зависит ────
+   Общие разделы без продукта: блог, «о нас», 404. */
+.x-fluid-indicator {
+  --fluid-1:
+    radial-gradient(ellipse 22% 34% at 22% 42% in oklch, var(--x-magenta), transparent 100%),
+    radial-gradient(ellipse 22% 36% at 50% 60% in oklch, var(--x-blue), transparent 100%),
+    radial-gradient(ellipse 22% 34% at 78% 42% in oklch, var(--x-lime), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 20% 32% at 36% 54% in oklch, var(--x-violet), transparent 100%),
+    radial-gradient(ellipse 20% 32% at 64% 46% in oklch, var(--x-cyan), transparent 100%);
+  --fluid-o1: 0.6;
+  --fluid-o2: 0.6;
+}
+
+.x-fluid-indicator::before,
+.x-fluid-indicator::after {
+  --fluid-tilt: 0deg;
+  animation-name: x-fluid-sway;
+}
+
+/* ── 4. «Плазма» — горячее ядро на тёмной основе ────────────────────────────
+   Тёмные «лабораторные» секции, промо, чёрная пятница. */
+.x-fluid-plasma {
+  --fluid-base: var(--x-night);
+  --fluid-1:
+    radial-gradient(ellipse 30% 36% at 40% 46% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 26% 30% at 64% 58% in oklch, var(--x-magenta), transparent 100%),
+    radial-gradient(ellipse 34% 24% at 54% 76% in oklch, var(--x-blue), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 12% 14% at 52% 50% in oklch, var(--fluid-b), transparent 100%),
+    radial-gradient(ellipse 24% 20% at 30% 64% in oklch, var(--x-magenta), transparent 100%),
+    radial-gradient(ellipse 22% 26% at 72% 36% in oklch, var(--fluid-a), transparent 100%);
+  --fluid-o1: 0.85;
+  --fluid-o2: 0.6;
+  --fluid-speed: calc(var(--x-dur-flow) * 0.8);
+  color: var(--x-on-night);
+}
+
+/* ── 5. «Осадок» — плотный цвет оседает на дно, верх чистый ─────────────────
+   Блоки с заголовком наверху: подвал, призыв в конце страницы. */
+.x-fluid-precipitate {
+  --fluid-1:
+    radial-gradient(ellipse 56% 26% at 50% 86% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 30% 20% at 28% 74% in oklch, var(--fluid-c), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 26% 16% at 70% 76% in oklch, var(--fluid-b), transparent 100%),
+    radial-gradient(ellipse 7% 6% at 40% 60% in oklch, var(--fluid-c), transparent 100%),
+    radial-gradient(ellipse 5% 4% at 62% 54% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 4% 4% at 30% 48% in oklch, var(--fluid-b), transparent 100%);
+  --fluid-o1: 0.85;
+  --fluid-o2: 0.7;
+}
+
+.x-fluid-precipitate::before {
+  animation-name: x-fluid-breathe;
+}
+
+.x-fluid-precipitate::after {
+  animation-name: x-fluid-rise;
+}
+
+/* ── 6. «Мениск» — выпуклые дуги жидкости снизу ─────────────────────────────
+   Широкие баннеры, разделители между секциями. */
+.x-fluid-meniscus {
+  --fluid-1: radial-gradient(
+    circle at 50% 128% in oklch,
+    var(--fluid-a) 0%,
+    var(--fluid-a) 40%,
+    var(--fluid-c) 52%,
+    transparent 64%
+  );
+  --fluid-2:
+    radial-gradient(
+      circle at 26% 124% in oklch,
+      transparent 44%,
+      var(--fluid-b) 53%,
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 78% 132% in oklch,
+      transparent 50%,
+      var(--fluid-d) 58%,
+      transparent 68%
+    );
+  --fluid-o1: 0.8;
+  --fluid-o2: 0.75;
+}
+
+.x-fluid-meniscus::before,
+.x-fluid-meniscus::after {
+  --fluid-tilt: 0deg;
+  animation-name: x-fluid-sway;
+}
+
+/* ── 7. «Пламя» — проба на пламя: тёплые языки снизу; от схемы не зависит ───
+   Распродажи, срочные предложения, счётчики. */
+.x-fluid-flame {
+  --fluid-1:
+    radial-gradient(ellipse 14% 44% at 34% 84% in oklch, var(--x-magenta), transparent 100%),
+    radial-gradient(ellipse 16% 52% at 52% 86% in oklch, var(--x-coral), transparent 100%),
+    radial-gradient(ellipse 13% 40% at 70% 84% in oklch, var(--x-violet), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 9% 30% at 44% 84% in oklch, var(--x-amber), transparent 100%),
+    radial-gradient(ellipse 8% 26% at 61% 84% in oklch, var(--x-amber), transparent 100%),
+    radial-gradient(ellipse 44% 12% at 50% 86% in oklch, var(--x-coral), transparent 100%);
+  --fluid-o1: 0.8;
+  --fluid-o2: 0.75;
+  --fluid-speed: calc(var(--x-dur-flow) * 0.6);
+}
+
+.x-fluid-flame::before,
+.x-fluid-flame::after {
+  transform-origin: 50% 84%;
+  animation-name: x-fluid-rise;
+}
+
+/* ── 8. «Кристалл» — грани: два конических перелива вращаются навстречу ─────
+   Карточки достижений, химикоины, премиальные плашки. */
+.x-fluid-crystal {
+  --fluid-1: conic-gradient(
+    from 20deg at 50% 50% in oklch,
+    var(--fluid-a),
+    var(--fluid-d),
+    var(--fluid-b),
+    var(--fluid-c),
+    var(--fluid-d),
+    var(--fluid-a)
+  );
+  --fluid-2: conic-gradient(
+    from 200deg at 46% 54% in oklch,
+    transparent,
+    var(--fluid-c),
+    transparent,
+    var(--fluid-b),
+    transparent,
+    var(--fluid-a),
+    transparent
+  );
+  --fluid-o1: 0.7;
+  --fluid-o2: 0.55;
+}
+
+.x-fluid-crystal::before,
+.x-fluid-crystal::after {
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 20%, transparent 100%);
+  animation: x-fluid-turn calc(var(--fluid-speed) * 3) linear infinite;
+}
+
+.x-fluid-crystal::after {
+  animation-duration: calc(var(--fluid-speed) * 2.2);
+  animation-direction: reverse;
+}
+
+/* ── 9. «Раствор» — едва окрашенная вода ────────────────────────────────────
+   Фон страниц с длинным текстом: статья, чекаут, кабинет. */
+.x-fluid-solution {
+  --fluid-1:
+    radial-gradient(ellipse 44% 40% at 28% 34% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 40% 36% at 74% 70% in oklch, var(--fluid-c), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 36% 30% at 72% 28% in oklch, var(--fluid-b), transparent 100%),
+    radial-gradient(ellipse 34% 30% at 26% 74% in oklch, var(--fluid-d), transparent 100%);
+  --fluid-o1: 0.26;
+  --fluid-o2: 0.3;
+  --fluid-speed: calc(var(--x-dur-flow) * 1.5);
+}
+
+/* ── 10. «Электролиз» — два полюса: акцент слева, контракцент справа ────────
+   Сравнения, комбо-наборы, блоки «до и после». */
+.x-fluid-electrolysis {
+  --fluid-1:
+    radial-gradient(ellipse 30% 46% at 20% 50% in oklch, var(--fluid-a), transparent 100%),
+    radial-gradient(ellipse 14% 24% at 40% 42% in oklch, var(--fluid-c), transparent 100%);
+  --fluid-2:
+    radial-gradient(ellipse 30% 46% at 80% 50% in oklch, var(--fluid-b), transparent 100%),
+    radial-gradient(ellipse 14% 24% at 60% 58% in oklch, var(--fluid-d), transparent 100%),
+    radial-gradient(
+      ellipse 2% 30% at 50% 50% in oklch,
+      color-mix(in oklch, var(--x-white) 55%, transparent),
+      transparent 100%
+    );
+  --fluid-o1: 0.85;
+  --fluid-o2: 0.8;
+}
+
+.x-fluid-electrolysis::before {
+  transform-origin: 17% 50%;
+  animation-name: x-fluid-breathe;
+}
+
+.x-fluid-electrolysis::after {
+  transform-origin: 83% 50%;
+  animation-name: x-fluid-breathe;
+}
+
+/* ── Движение ───────────────────────────────────────────────────────────────*/
+@keyframes x-fluid-swirl {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) rotate(16deg) scale(1.14);
+  }
+  100% {
+    transform: translate3d(-3%, 4%, 0) rotate(-12deg) scale(0.96);
+  }
+}
+
+@keyframes x-fluid-sway {
+  0% {
+    transform: rotate(var(--fluid-tilt, 0deg)) translate3d(-5%, 0, 0) skewX(-5deg);
+  }
+  100% {
+    transform: rotate(var(--fluid-tilt, 0deg)) translate3d(5%, 2%, 0) skewX(6deg);
+  }
+}
+
+@keyframes x-fluid-rise {
+  0% {
+    transform: translate3d(0, 3%, 0) scale(1, 0.94);
+  }
+  100% {
+    transform: translate3d(1.5%, -4%, 0) scale(1.04, 1.14);
+  }
+}
+
+@keyframes x-fluid-breathe {
+  0% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes x-fluid-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Без движения ленты остаются наклонёнными, остальное — в исходном положении. */
+@media (prefers-reduced-motion: reduce) {
+  .x-fluid::before,
+  .x-fluid::after {
+    animation: none;
+    will-change: auto;
+  }
+
+  .x-fluid-ribbon::before,
+  .x-fluid-ribbon::after {
+    transform: rotate(var(--fluid-tilt, 0deg));
+  }
+}
+
+/* Стоит в конце и с двойным классом: перебивает движение любого рисунка. */
+.x-fluid.x-fluid-calm::before,
+.x-fluid.x-fluid-calm::after {
+  animation: none;
+  will-change: auto;
+}
+
+.x-fluid-calm.x-fluid-ribbon::before,
+.x-fluid-calm.x-fluid-ribbon::after {
+  transform: rotate(var(--fluid-tilt, 0deg));
+}

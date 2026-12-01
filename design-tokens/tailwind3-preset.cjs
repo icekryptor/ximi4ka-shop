@@ -51,10 +51,17 @@ module.exports = {
         lead: ['var(--x-text-lead)', { lineHeight: 'var(--x-leading-body)' }],
       },
       borderRadius: {
+        'x-xs': 'var(--x-radius-xs)',
         'x-sm': 'var(--x-radius-sm)',
         'x-md': 'var(--x-radius-md)',
         'x-lg': 'var(--x-radius-lg)',
         'x-xl': 'var(--x-radius-xl)',
+        'x-tag': 'var(--x-radius-tag)',
+        'x-field': 'var(--x-radius-field)',
+        'x-card': 'var(--x-radius-card)',
+        'x-panel': 'var(--x-radius-panel)',
+        'x-section': 'var(--x-radius-section)',
+        'x-pill': 'var(--x-radius-pill)',
       },
       backgroundImage: {
         'theme-gradient': 'var(--theme-gradient)',
