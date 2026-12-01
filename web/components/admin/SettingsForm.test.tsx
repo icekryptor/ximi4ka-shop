@@ -314,4 +314,19 @@ describe('SettingsForm', () => {
       expect(adminUpdateSettings).not.toHaveBeenCalled()
     },
   )
+
+  describe('плавающая кнопка сохранения', () => {
+    it('кнопка закреплена в углу экрана', () => {
+      render(<SettingsForm initial={baseSettings} />)
+      const bar = screen.getByRole('button', { name: 'Сохранить' }).closest('[data-save-bar]')
+      expect(bar).toHaveClass('fixed')
+    })
+
+    it('Ctrl+S сохраняет настройки', async () => {
+      vi.mocked(adminUpdateSettings).mockResolvedValueOnce(baseSettings)
+      render(<SettingsForm initial={baseSettings} />)
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true })
+      await waitFor(() => expect(adminUpdateSettings).toHaveBeenCalledTimes(1))
+    })
+  })
 })

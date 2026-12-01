@@ -23,6 +23,7 @@ export function ProductEditClient({ initial }: Props) {
   const [product, setProduct] = useState<AdminProduct>(initial)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const [publishBusy, setPublishBusy] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
@@ -32,6 +33,7 @@ export function ProductEditClient({ initial }: Props) {
     try {
       const updated = await adminUpdateProduct(product.id, input)
       setProduct(updated)
+      setSavedAt(Date.now())
       router.refresh()
     } catch (err) {
       if (err instanceof ApiError) setError(err)
@@ -93,12 +95,15 @@ export function ProductEditClient({ initial }: Props) {
         onSubmit={handleSubmit}
         submitting={submitting}
         error={error}
+        savedAt={savedAt}
       />
       <RevisionsPanel
         entityType="product"
         entityId={product.id}
         onRestored={() => router.refresh()}
       />
+      {/* Запас под плавающую кнопку «Сохранить» из ProductForm. */}
+      <div aria-hidden className="h-16" />
     </>
   )
 }

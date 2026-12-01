@@ -17,16 +17,15 @@ export function CategoryEditClient({ initial, allCategories }: Props) {
   const [category, setCategory] = useState<ProductCategory>(initial)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
 
   async function handleSubmit(input: AdminCategoryInput) {
     setSubmitting(true)
     setError(null)
-    setSaved(false)
     try {
       const updated = await adminUpdateCategory(category.id, input)
       setCategory(updated)
-      setSaved(true)
+      setSavedAt(Date.now())
       router.refresh()
     } catch (err) {
       if (err instanceof ApiError) setError(err)
@@ -38,11 +37,6 @@ export function CategoryEditClient({ initial, allCategories }: Props) {
 
   return (
     <>
-      {saved && !error ? (
-        <div role="status" className="p-3 rounded-xl bg-green-50 text-green-700 text-sm">
-          Сохранено
-        </div>
-      ) : null}
       <CategoryForm
         mode="edit"
         initialValue={category}
@@ -50,12 +44,15 @@ export function CategoryEditClient({ initial, allCategories }: Props) {
         onSubmit={handleSubmit}
         submitting={submitting}
         error={error}
+        savedAt={savedAt}
       />
       <RevisionsPanel
         entityType="product_category"
         entityId={category.id}
         onRestored={() => router.refresh()}
       />
+      {/* Запас под плавающую кнопку «Сохранить» из формы. */}
+      <div aria-hidden className="h-16" />
     </>
   )
 }

@@ -265,4 +265,46 @@ describe('BlogPostForm', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Подборка товаров' }))
     expect(screen.getByLabelText(/Slugs товаров/)).toBeInTheDocument()
   })
+
+  describe('плавающая кнопка сохранения', () => {
+    it('кнопка закреплена в углу экрана', () => {
+      render(
+        <BlogPostForm
+          mode="edit"
+          initialValue={makePost()}
+          onSubmit={async () => undefined}
+          submitting={false}
+        />,
+      )
+      const bar = screen.getByRole('button', { name: 'Сохранить' }).closest('[data-save-bar]')
+      expect(bar).toHaveClass('fixed')
+    })
+
+    it('Ctrl+S сохраняет статью', async () => {
+      const onSubmit = vi.fn<(input: AdminBlogPostInput) => Promise<void>>(async () => undefined)
+      render(
+        <BlogPostForm
+          mode="edit"
+          initialValue={makePost()}
+          onSubmit={onSubmit}
+          submitting={false}
+        />,
+      )
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true })
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    })
+
+    it('после сохранения показывает «Сохранено»', () => {
+      render(
+        <BlogPostForm
+          mode="edit"
+          initialValue={makePost()}
+          onSubmit={async () => undefined}
+          submitting={false}
+          savedAt={Date.now()}
+        />,
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('Сохранено')
+    })
+  })
 })

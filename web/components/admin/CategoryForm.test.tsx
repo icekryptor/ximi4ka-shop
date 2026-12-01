@@ -210,4 +210,51 @@ describe('CategoryForm', () => {
     fireEvent.wheel(input, { deltaY: 100 })
     expect(input).not.toHaveFocus()
   })
+
+  describe('плавающая кнопка сохранения', () => {
+    const existing = cat('c1', 'Наборы', null)
+
+    it('кнопка закреплена в углу экрана', () => {
+      render(
+        <CategoryForm
+          mode="edit"
+          initialValue={existing}
+          allCategories={[existing]}
+          onSubmit={async () => undefined}
+          submitting={false}
+        />,
+      )
+      const bar = screen.getByRole('button', { name: 'Сохранить' }).closest('[data-save-bar]')
+      expect(bar).toHaveClass('fixed')
+    })
+
+    it('Ctrl+S сохраняет категорию', async () => {
+      const onSubmit = vi.fn<(input: AdminCategoryInput) => Promise<void>>(async () => undefined)
+      render(
+        <CategoryForm
+          mode="edit"
+          initialValue={existing}
+          allCategories={[existing]}
+          onSubmit={onSubmit}
+          submitting={false}
+        />,
+      )
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true })
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    })
+
+    it('после сохранения показывает «Сохранено»', () => {
+      render(
+        <CategoryForm
+          mode="edit"
+          initialValue={existing}
+          allCategories={[existing]}
+          onSubmit={async () => undefined}
+          submitting={false}
+          savedAt={Date.now()}
+        />,
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('Сохранено')
+    })
+  })
 })
