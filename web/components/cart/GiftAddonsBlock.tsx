@@ -10,7 +10,11 @@ import { useAvailableGiftAddons, useGiftAddons } from '@/lib/giftAddons'
 import { formatRub } from '@/lib/stockLabel'
 
 const CHECKBOX_CLASS =
-  'mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--color-lj-brand-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-lj-brand-deep)]'
+  'mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded-[var(--x-radius-tag)] accent-[var(--theme-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)]'
+const LABEL_CLASS = 'flex cursor-pointer items-start gap-3 text-[var(--x-ink)]'
+const LABEL_TEXT_CLASS = 'font-lj-body text-[length:var(--x-text-small)] leading-[1.3]'
+const PRICE_CLASS =
+  'whitespace-nowrap font-lj-display font-[700] tracking-[-0.02em] text-[var(--x-ink)]'
 
 /**
  * «Сделать подарком»: открытка с текстом и подарочная упаковка. Нет добавок в
@@ -34,24 +38,24 @@ export function GiftAddonsBlock() {
   return (
     <fieldset
       data-testid="gift-addons"
-      className="m-0 border border-[var(--color-lj-rule)] p-4 flex flex-col gap-3 min-w-0"
+      className="x-glass x-glass-frost m-0 flex min-w-0 flex-col gap-3 rounded-[var(--x-radius-card)] border border-[var(--x-line)] p-4"
     >
-      <legend className="px-2 font-lj-mazzard font-[700] text-xl tracking-[-0.02em] text-[var(--color-lj-ink)]">
+      <legend className="float-left mb-0 w-full p-0 font-lj-display text-xl font-[600] tracking-[-0.02em] text-[var(--x-ink)]">
         Сделать подарком
       </legend>
 
       {card ? (
         <div className="flex flex-col gap-2">
-          <label className="flex cursor-pointer items-start gap-3 text-[var(--color-lj-ink)]">
+          <label className={LABEL_CLASS}>
             <input
               type="checkbox"
               checked={cardChecked}
               onChange={(e) => setState({ ...state, card: e.target.checked })}
               className={CHECKBOX_CLASS}
             />
-            <span className="font-lj-mazzard text-[0.9375rem] leading-[1.25]">
+            <span className={LABEL_TEXT_CLASS}>
               Открытка с вашим текстом ·{' '}
-              <span className="whitespace-nowrap font-[700]">{formatRub(card.priceRub)}</span>
+              <span className={PRICE_CLASS}>{formatRub(card.priceRub)}</span>
             </span>
           </label>
           {cardChecked ? (
@@ -66,11 +70,11 @@ export function GiftAddonsBlock() {
                 rows={3}
                 aria-describedby={hintId}
                 onChange={(e) => setState({ ...state, message: e.target.value })}
-                className="w-full resize-y border border-[var(--color-lj-rule)] bg-[var(--color-lj-bone)] p-3 font-lj-mazzard text-base text-[var(--color-lj-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-lj-brand-deep)]"
+                className="w-full resize-y rounded-[var(--x-radius-field)] border border-[var(--x-line)] bg-[var(--x-white)] p-3 font-lj-body text-base text-[var(--x-ink)] hover:border-[var(--x-line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)]"
               />
               <div
                 id={hintId}
-                className="flex justify-between gap-3 font-lj-mono text-[length:var(--text-lj-mono-xs)] tracking-[0.02em] text-[var(--color-lj-ink)] opacity-70"
+                className="flex justify-between gap-3 font-lj-body text-[length:var(--x-text-micro)] text-[var(--x-ink-3)]"
               >
                 <span>Напечатаем и вложим в посылку. Можно оставить пустым</span>
                 <span className="shrink-0">
@@ -83,16 +87,15 @@ export function GiftAddonsBlock() {
       ) : null}
 
       {wrap ? (
-        <label className="flex cursor-pointer items-start gap-3 text-[var(--color-lj-ink)]">
+        <label className={LABEL_CLASS}>
           <input
             type="checkbox"
             checked={wrapChecked}
             onChange={(e) => setState({ ...state, wrap: e.target.checked })}
             className={CHECKBOX_CLASS}
           />
-          <span className="font-lj-mazzard text-[0.9375rem] leading-[1.25]">
-            Подарочная упаковка ·{' '}
-            <span className="whitespace-nowrap font-[700]">{formatRub(wrap.priceRub)}</span>
+          <span className={LABEL_TEXT_CLASS}>
+            Подарочная упаковка · <span className={PRICE_CLASS}>{formatRub(wrap.priceRub)}</span>
           </span>
         </label>
       ) : null}
