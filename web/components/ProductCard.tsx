@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { kitCutout } from '@/lib/kitCutouts'
 import { Tilt } from '@/components/ui/Tilt'
 import { productTheme } from '@/lib/productThemes'
 import Link from 'next/link'
@@ -99,38 +100,38 @@ export function ProductCard({
   // Раскладка по макету Figma «Карточки», Density=Kit: квадратное фото,
   // название, под ним цена с «Заказать набор →», затем описание, статы, чипсы.
   // Вертикальные отступы и кегль названия — Desktop с md, ниже — Mobile.
+  const cutout = kitCutout(product.slug)
+
   return (
     <article
       data-theme={productTheme(product.slug)}
       className="group/pcard lj-lift x-aurora x-aurora-calm relative cursor-pointer rounded-[var(--x-radius-lg)] p-2.5 md:p-3"
     >
-      {images.length === 0 ? (
+      {!cutout && images.length === 0 ? (
         <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
       ) : (
         <Link href={`/product/${product.slug}`} className="block">
           <Tilt>
+            {/* Фото без фона лежит прямо на плитке карточки; обычное — в белой
+                рамке со срезанными углами. При наведении картинка не меняется. */}
             <div
-              className={`relative ${featured ? 'aspect-[16/10] xl:aspect-square' : 'aspect-square'} x-cut bg-white overflow-hidden`}
+              className={`relative ${featured ? 'aspect-[16/10] xl:aspect-square' : 'aspect-square'} ${
+                cutout ? '' : 'x-cut bg-white overflow-hidden'
+              }`}
             >
               <Image
-                src={images[0].url}
-                alt={images[0].alt}
+                src={cutout ?? images[0].url}
+                alt={images[0]?.alt ?? product.name}
                 fill
                 sizes={photoSizes}
                 quality={PHOTO_QUALITY}
                 {...imageLoadingProps(imageLoading)}
-                className="object-cover transition-[opacity,transform] duration-500 group-hover/pcard:scale-[1.04] group-hover/pcard:opacity-0"
+                className={`transition-transform duration-500 group-hover/pcard:scale-[1.04] ${
+                  cutout
+                    ? 'object-contain drop-shadow-[0_18px_22px_var(--theme-glow)]'
+                    : 'object-cover'
+                }`}
               />
-              {images[1] && (
-                <Image
-                  src={images[1].url}
-                  alt={images[1].alt}
-                  fill
-                  sizes={photoSizes}
-                  quality={PHOTO_QUALITY}
-                  className="absolute inset-0 object-cover opacity-0 transition-[opacity,transform] duration-500 group-hover/pcard:opacity-100 group-hover/pcard:scale-[1.04]"
-                />
-              )}
               {hoverFormula && (
                 <div className="absolute bottom-3.5 left-3.5 z-10 font-lj-mono text-[length:var(--text-lj-mono-xs)] tracking-[0.04em] text-[var(--color-lj-ink)] bg-[var(--color-lj-cream)] px-2.5 py-1.5 border border-[var(--color-lj-ink)] opacity-0 translate-y-2 transition-[opacity,transform] duration-500 group-hover/pcard:opacity-100 group-hover/pcard:translate-y-0">
                   {hoverFormula}
