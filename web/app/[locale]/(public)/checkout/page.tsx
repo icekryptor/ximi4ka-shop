@@ -648,25 +648,26 @@ export default function CheckoutPage() {
                     <li
                       key={addon.id}
                       data-testid={`summary-addon-${addon.slug}`}
-                      className="py-3 border-b border-[var(--color-lj-rule)]"
+                      className="py-3 border-b border-[var(--x-line)]"
                     >
                       <div className="flex items-baseline justify-between gap-4">
-                        <span className="font-lj-body text-base text-[var(--color-lj-ink)] min-w-0 truncate">
+                        <span className="font-lj-body text-base text-[var(--x-ink)] min-w-0 truncate">
                           {addon.name}
-                          <span className="font-lj-mono text-[length:var(--text-lj-mono-xs)] opacity-60">
+                          <span className="text-[length:var(--x-text-small)] text-[var(--x-ink-3)]">
                             {' '}
                             × 1
                           </span>
                         </span>
-                        <span className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--color-lj-ink)] whitespace-nowrap">
+                        <span className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--x-ink)] whitespace-nowrap">
                           {formatRub(addon.priceRub)}
                         </span>
                       </div>
                       {addon.slug === GIFT_CARD_SLUG && giftMessage && (
                         <p
                           data-testid="summary-card-message"
-                          className="font-lj-body text-sm italic opacity-70 m-0 mt-1 whitespace-pre-line break-words"
+                          className="font-lj-body text-[length:var(--x-text-small)] text-[var(--x-ink-2)] m-0 mt-1 whitespace-pre-line break-words"
                         >
+                          <span className="text-[var(--x-ink-3)]">Текст открытки: </span>
                           {giftMessage}
                         </p>
                       )}
@@ -703,7 +704,7 @@ export default function CheckoutPage() {
                     {addonsRub > 0 && (
                       <div
                         data-testid="summary-addons"
-                        className="flex justify-between gap-4 font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em] opacity-70"
+                        className="flex justify-between gap-4 font-lj-body text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-ink-3)]"
                       >
                         <span>Открытка и упаковка</span>
                         <span className="whitespace-nowrap">{formatRub(addonsRub)}</span>
