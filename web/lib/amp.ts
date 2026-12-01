@@ -1,5 +1,6 @@
 import type { Page, Product } from '@ximi4ka-shop/shared'
 import { escapeXml } from './ymlFeed'
+import { productHeading } from './productHeading'
 
 // AMP (Accelerated Mobile Pages) HTML generation.
 //
@@ -159,7 +160,7 @@ export function renderAmpProduct(product: Product, siteUrl: string): string {
 
   const body = [
     `<nav class="breadcrumbs"><a href="${escapeXml(siteUrl)}/">Главная</a> / <a href="${escapeXml(siteUrl)}/catalog">Каталог</a></nav>`,
-    `<h1>${escapeXml(product.name)}</h1>`,
+    `<h1>${escapeXml(productHeading(product))}</h1>`,
     `<p class="stock">${escapeXml(stockLabelRu(product.stockStatus))}</p>`,
     gallery ? `<div class="gallery">${gallery}</div>` : '',
     `<div class="price">${escapeXml(formatRubForAmp(product.priceRub))} ₽ ${compare}</div>`,
@@ -171,7 +172,7 @@ export function renderAmpProduct(product: Product, siteUrl: string): string {
 
   return wrapAmpDocument(
     {
-      title: product.metaTitle?.trim() || product.name,
+      title: product.metaTitle?.trim() || productHeading(product),
       canonical,
       description: product.metaDescription ?? product.shortDescription,
     },

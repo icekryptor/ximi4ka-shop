@@ -174,6 +174,26 @@ describe('generateYmlXml — category mapping', () => {
 })
 
 describe('generateYmlXml — offers', () => {
+  it('name оффера — полный заголовок из h1, без h1 — короткое имя', () => {
+    const xml = generateYmlXml({
+      products: [
+        makeProduct({
+          id: 'p1',
+          slug: 'a',
+          name: 'Химичка 3.0',
+          h1: 'Набор химика для опытов Химичка 3.0',
+          categoryIds: ['cat-1'],
+        }),
+        makeProduct({ id: 'p2', slug: 'b', name: 'Пробирка', h1: null, categoryIds: ['cat-1'] }),
+      ],
+      categories: [makeCategory({ id: 'cat-1', name: 'A' })],
+      settings: baseSettings,
+      siteUrl: 'https://new.ximi4ka.ru',
+    })
+    expect(xml).toContain('<name>Набор химика для опытов Химичка 3.0</name>')
+    expect(xml).toContain('<name>Пробирка</name>')
+  })
+
   it('maps the first product category uuid to the correct integer id', () => {
     const xml = generateYmlXml({
       products: [makeProduct({ id: 'p1', slug: 'p', categoryIds: ['cat-2', 'cat-1'] })],

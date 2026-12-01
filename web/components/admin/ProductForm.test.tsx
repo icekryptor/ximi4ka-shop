@@ -117,6 +117,38 @@ describe('ProductForm', () => {
     expect(input.translations?.gallery).toBeUndefined()
   })
 
+  it('полный заголовок H1: подставляет текущий, пустой отправляет как null', async () => {
+    const onSubmit = vi.fn<(input: AdminProductInput) => Promise<void>>(async () => undefined)
+    const initialValue = {
+      ...EDIT_PRODUCT,
+      name: 'Химичка ОГЭ',
+      h1: 'Набор химика для опытов Химичка ОГЭ',
+    } as unknown as Parameters<typeof ProductForm>[0]['initialValue']
+    render(
+      <ProductForm
+        mode="edit"
+        initialValue={initialValue}
+        onSubmit={onSubmit}
+        submitting={false}
+      />,
+    )
+    const field = screen.getByLabelText('Заголовок H1 на странице товара')
+    expect(field).toHaveValue('Набор химика для опытов Химичка ОГЭ')
+    expect(field).toHaveAttribute('placeholder', 'Химичка ОГЭ')
+    fireEvent.change(field, { target: { value: '  Набор химика для опытов ОГЭ  ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Химичка ОГЭ',
+      h1: 'Набор химика для опытов ОГЭ',
+    })
+
+    fireEvent.change(field, { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    expect(onSubmit.mock.calls[1][0].h1).toBeNull()
+  })
+
   it('отправляет флаг «Купить в 1 клик через Яндекс»', async () => {
     const onSubmit = vi.fn<(input: AdminProductInput) => Promise<void>>(async () => undefined)
     render(<ProductForm mode="create" onSubmit={onSubmit} submitting={false} />)

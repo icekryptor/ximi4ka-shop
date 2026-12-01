@@ -54,6 +54,8 @@ export interface AdminProductInput {
   slug: string
   sku?: string | null
   name: string
+  /** Полный заголовок H1 страницы товара; null — витрина берёт name. */
+  h1?: string | null
   shortDescription?: string | null
   longDescriptionBlocks?: unknown[]
   priceRub: number

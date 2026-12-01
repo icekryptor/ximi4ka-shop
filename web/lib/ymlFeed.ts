@@ -1,6 +1,7 @@
 import type { Product, ProductCategory } from '@ximi4ka-shop/shared'
 import type { PublicSettings } from './api'
 import { BRAND_NAME } from './jsonLd'
+import { productHeading } from './productHeading'
 
 // --- XML escaping ---
 //
@@ -214,7 +215,7 @@ export function generateYmlXml(input: YmlGeneratorInput): string {
       `      <currencyId>${escapeXml(currency)}</currencyId>`,
       `      <categoryId>${categoryId}</categoryId>`,
       pictureLines,
-      `      <name>${escapeXml(product.name)}</name>`,
+      `      <name>${escapeXml(productHeading(product))}</name>`,
       `      <vendor>${escapeXml(BRAND_NAME)}</vendor>`,
       vendorCode ? `      <vendorCode>${escapeXml(vendorCode)}</vendorCode>` : '',
       description ? `      <description>${escapeXml(description)}</description>` : '',

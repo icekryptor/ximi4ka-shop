@@ -76,6 +76,17 @@ function makeBlogPost(overrides: Partial<BlogPost> = {}): BlogPost {
 }
 
 describe('generateTurboRss', () => {
+  it('товар: title и h1 — полный заголовок из h1', () => {
+    const xml = generateTurboRss({
+      products: [makeProduct({ name: 'Химичка 3.0', h1: 'Набор химика для опытов Химичка 3.0' })],
+      pages: [],
+      siteUrl: 'https://new.ximi4ka.ru',
+    })
+    expect(xml).toContain('<title>Набор химика для опытов Химичка 3.0</title>')
+    expect(xml).toContain('<h1>Набор химика для опытов Химичка 3.0</h1>')
+    expect(xml).not.toContain('<title>Химичка 3.0</title>')
+  })
+
   it('emits RSS 2.0 with Turbo namespace', () => {
     const xml = generateTurboRss({
       products: [],

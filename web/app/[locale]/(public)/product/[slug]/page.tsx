@@ -46,6 +46,7 @@ import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { densityForSlug } from '@/lib/catalogApi'
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, isLocale, pickField, type Locale } from '@/lib/i18n'
+import { productHeading } from '@/lib/productHeading'
 
 export const revalidate = 60
 
@@ -90,7 +91,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = rawLocale
   try {
     const product = await getPublishedProduct(slug)
-    const name = pickField<string>(product, 'name', locale) ?? product.name
+    const heading = productHeading(product, locale)
     const shortDescription = pickField<string>(product, 'shortDescription', locale)
     const metaTitle = pickField<string>(product, 'metaTitle', locale)
     const metaDescription = pickField<string>(product, 'metaDescription', locale)
@@ -100,7 +101,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ) as Record<Locale, string>
 
     return buildMetadata({
-      title: name,
+      title: heading,
       // shortDescription — HTML и может быть длинным: для <meta> режем до сниппета.
       description: truncateDescription(shortDescription),
       metaTitle,
@@ -271,8 +272,25 @@ export default async function ProductPage({ params }: Props) {
     Boolean(yandexPay?.split) && category !== undefined && densityForSlug(category.slug) === 'kit'
   const crumbs = productBreadcrumbs({ locale, name, slug: product.slug, category })
 
-  // Первое слово названия — фиолетовое (Figma: «Набор» lj/brand).
-  const [firstWord, ...restWords] = name.split(/\s+/)
+  // H1 — полный заголовок (h1 с ключом), крошки и корзина — короткий name.
+  // Выделен цветом бренда короткий name внутри заголовка («Набор химика для
+  // опытов **Химичка 3.0**»); без отдельного h1 или если имени в нём нет —
+  // первое слово (Figma: «Набор»).
+  const heading = productHeading(product, locale)
+  const accentAt = heading === name ? -1 : heading.indexOf(name)
+  const [firstWord, ...restWords] = heading.split(/\s+/)
+  const headingParts =
+    accentAt >= 0
+      ? {
+          before: heading.slice(0, accentAt),
+          accent: name,
+          after: heading.slice(accentAt + name.length),
+        }
+      : {
+          before: '',
+          accent: firstWord,
+          after: restWords.length > 0 ? ` ${restWords.join(' ')}` : '',
+        }
 
   const theme = productTheme(product.slug)
 
@@ -301,7 +319,7 @@ export default async function ProductPage({ params }: Props) {
             <div className="lg:sticky lg:top-[calc(var(--lj-header-height)+1.5rem)]">
               <ProductHeroImage
                 images={galleryImages}
-                alt={name}
+                alt={heading}
                 sku={product.sku ?? product.slug}
               />
             </div>
@@ -312,8 +330,9 @@ export default async function ProductPage({ params }: Props) {
                   <StockChip status={product.stockStatus} />
 
                   <h1 className="font-lj-display text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-[-0.04em] text-[var(--color-lj-ink)] font-bold">
-                    <span className="text-[var(--color-lj-brand)]">{firstWord}</span>
-                    {restWords.length > 0 && ` ${restWords.join(' ')}`}
+                    {headingParts.before}
+                    <span className="text-[var(--color-lj-brand)]">{headingParts.accent}</span>
+                    {headingParts.after}
                   </h1>
 
                   {shortDescription && (
