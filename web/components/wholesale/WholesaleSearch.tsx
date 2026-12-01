@@ -164,7 +164,7 @@ export function WholesaleSearch({ onPick }: Props) {
         </div>
         <button
           type="submit"
-          className="lj-btn lj-btn-primary absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-4 py-2 sm:px-5"
+          className="lj-btn x-btn lj-btn-primary absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-4 py-2 sm:px-5"
         >
           Найти
         </button>

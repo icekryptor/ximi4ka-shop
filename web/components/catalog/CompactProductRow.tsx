@@ -55,7 +55,7 @@ export function CompactProductRow({ product, images }: Props) {
               {formula}
             </span>
           )}
-          <h3 className="font-lj-mazzard text-[0.9375rem] leading-[1.2] text-[var(--color-lj-ink)]">
+          <h3 className="font-lj-display text-[0.9375rem] leading-[1.2] text-[var(--color-lj-ink)] font-semibold">
             <Link href={href} className="hover:text-[var(--color-lj-brand-deep)] transition-colors">
               {product.name}
             </Link>

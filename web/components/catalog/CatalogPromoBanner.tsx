@@ -25,7 +25,7 @@ export function CatalogPromoBanner({ headline, sub, eyebrow, link }: Props) {
             {eyebrow}
           </p>
         )}
-        <h2 className="font-lj-mazzard font-light italic text-[clamp(2rem,4vw,3rem)] leading-[0.98] tracking-[-0.035em] text-[var(--color-lj-on-bright)]">
+        <h2 className="font-lj-display text-[clamp(2rem,4vw,3rem)] leading-[0.98] tracking-[-0.035em] text-[var(--color-lj-on-bright)] font-semibold">
           {headline}
         </h2>
         {sub && (

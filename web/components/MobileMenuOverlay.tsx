@@ -55,8 +55,17 @@ export function MobileMenuOverlay({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Меню" className="fixed inset-0 z-[60]">
-      <LabSection variant="cream" className="h-full overflow-y-auto px-6 pt-6 pb-12">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Меню"
+      className="x-glass x-glass-thick fixed inset-0 z-[60] border-0"
+    >
+      {/* Фон секции прозрачный: его даёт толстое стекло диалога поверх страницы. */}
+      <LabSection
+        variant="cream"
+        className="h-full overflow-y-auto px-6 pt-6 pb-12 !bg-transparent"
+      >
         <GridOverlay />
         <div className="relative z-[2]">
           <div className="flex items-center justify-between font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em] mb-12">
@@ -89,7 +98,7 @@ export function MobileMenuOverlay({
                     </span>
                     <div className="flex flex-col gap-1">
                       <span
-                        className={`font-lj-display font-[700] text-[2rem] leading-none tracking-[-0.035em] ${active ? 'text-[var(--color-lj-brand)]' : ''}`}
+                        className={`font-lj-display text-[2rem] leading-none tracking-[-0.035em] ${active ? 'text-[var(--color-lj-brand)]' : ''} font-semibold`}
                       >
                         {item.label}
                       </span>

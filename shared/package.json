@@ -20,6 +20,7 @@
     "./types/blogPost": "./src/types/blogPost.ts",
     "./types/blocks": "./src/types/blocks.ts",
     "./types/materialLead": "./src/types/materialLead.ts",
+    "./types/designRequest": "./src/types/designRequest.ts",
     "./types/analytics": "./src/types/analytics.ts",
     "./types/traffic": "./src/types/traffic.ts",
     "./types/deliveryDates": "./src/types/deliveryDates.ts",

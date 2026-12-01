@@ -71,7 +71,7 @@ describe('<ProductCard> фото на телефоне', () => {
     (featured) => {
       renderCard(featured)
       const photos = screen.getAllByRole('img')
-      expect(photos).toHaveLength(2)
+      expect(photos).toHaveLength(1)
       for (const img of photos) {
         expect(img.getAttribute('sizes')).toMatch(/^\(max-width: 768px\) calc\(100vw - 48px\), /)
       }

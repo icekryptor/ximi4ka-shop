@@ -179,7 +179,7 @@ export function MaterialsForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="self-start inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright disabled:cursor-not-allowed disabled:opacity-60"
+        className="self-start inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn disabled:cursor-not-allowed disabled:opacity-60"
       >
         Получить методичку
       </button>

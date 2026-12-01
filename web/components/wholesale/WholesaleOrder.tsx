@@ -211,7 +211,7 @@ export function WholesaleOrder({ catalogPerView }: { catalogPerView?: 4 | 6 }) {
           </span>
           <button
             type="button"
-            className="lj-btn lj-btn-outline rounded-[4px] px-4 py-2"
+            className="lj-btn x-btn lj-btn-outline rounded-[4px] px-4 py-2"
             onClick={() => setLines([...suggestion.nextLines])}
           >
             Заменить на комбо
@@ -238,7 +238,7 @@ export function WholesaleOrder({ catalogPerView }: { catalogPerView?: 4 | 6 }) {
           type="button"
           onClick={addAll}
           disabled={lines.length === 0}
-          className="lj-btn lj-btn-primary mt-2 self-start rounded-[4px] px-7 py-4 disabled:cursor-not-allowed disabled:opacity-40"
+          className="lj-btn x-btn lj-btn-primary mt-2 self-start rounded-[4px] px-7 py-4 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Добавить в корзину
         </button>

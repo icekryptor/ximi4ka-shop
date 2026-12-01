@@ -72,9 +72,11 @@ const browser = await chromium.launch({
     '--disable-quic',
     ...(process.env.UPSTREAM ? ['--ignore-certificate-errors'] : []),
     // Без GPU первый кадр ждёт компиляции шейдеров — это эффект серверов PSI, не поля.
-    '--use-angle=metal',
-    '--enable-gpu',
-    '--ignore-gpu-blocklist',
+    // ANGLE=swiftshader воспроизводит такой сервер: так меряют цену эффектов первого
+    // экрана (стекло, тени) для PageSpeed.
+    ...(process.env.ANGLE === 'swiftshader'
+      ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']),
   ],
 })
 

@@ -71,25 +71,103 @@ describe('<ProductCard> v3', () => {
     expect(screen.queryByText(/№\s*X-30/)).not.toBeInTheDocument()
   })
 
-  it('puts the price and «Заказать набор →» right under the title, before the description', () => {
+  const renderKit = (product: Product = baseProduct) =>
     render(
       <ProductCard
-        product={baseProduct}
+        product={product}
         stats={{ reagents: 18, instruments: 12, reactions: 161 }}
         statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
         images={[]}
       />,
     )
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('раскладка: название → описание → цена и доставка → «В корзину» и «Подробнее»', () => {
+    renderKit()
     const title = screen.getByRole('heading', { name: 'Химичка 3.0' })
-    const cta = screen.getByRole('link', { name: 'Заказать набор →' })
     const description = screen.getByText(baseProduct.shortDescription!)
-    const follows = (a: Node, b: Node) =>
-      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(title, cta)).toBe(true)
-    expect(follows(cta, description)).toBe(true)
+    const more = screen.getByRole('link', { name: 'Узнать подробнее' })
+    const price = screen.getByText(/3.{0,3}399/)
+    const delivery = screen.getByTestId('delivery-eta')
+    const cart = screen.getByRole('button', { name: 'В корзину' })
+    const details = screen.getByRole('link', { name: 'Подробнее' })
+    expect(follows(title, description)).toBe(true)
+    expect(follows(description, more)).toBe(true)
+    expect(follows(more, price)).toBe(true)
+    expect(follows(price, delivery)).toBe(true)
+    expect(follows(delivery, cart)).toBe(true)
+    expect(follows(cart, details)).toBe(true)
+    expect(screen.queryByRole('link', { name: /Заказать набор/ })).not.toBeInTheDocument()
   })
 
-  it('renders «Заказать набор →» as the gradient Primary/XS button', () => {
+  it('фото без фона стоит по центру и выступает за верхний край, стекло заходит на него снизу', () => {
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'elektrohimichka' }}
+        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
+        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
+        images={[]}
+      />,
+    )
+    const article = container.querySelector('article')!
+    // Фон-аврора — отдельным слоем: у самой карточки нет overflow: hidden,
+    // иначе набор не выйдет за край.
+    expect(article).not.toHaveClass('x-aurora')
+    const aurora = Array.from(article.children).find((el) => el.classList.contains('x-aurora'))
+    expect(aurora).toHaveClass('absolute', 'inset-0')
+    const photoLink = container.querySelector('a[href="/product/elektrohimichka"]')!
+    expect(photoLink.className).not.toMatch(/translate-x/)
+    expect(photoLink.className).toMatch(/-mt-/)
+    expect(container.querySelector('.x-glass')!.className).toMatch(/-mt-/)
+  })
+
+  it('«В корзину» — градиентная Primary, «Подробнее» — лёгкая белая ссылка на товар', () => {
+    renderKit()
+    expect(screen.getByRole('button', { name: 'В корзину' })).toHaveClass(
+      'lj-btn',
+      'lj-btn-primary',
+    )
+    const details = screen.getByRole('link', { name: 'Подробнее' })
+    expect(details).toHaveClass('lj-btn', 'lj-btn-white')
+    expect(details).toHaveAttribute('href', '/product/himichka-3')
+  })
+
+  it('кнопки делят ширину 65/35: «В корзину» шире «Подробнее»', () => {
+    renderKit()
+    const row = screen.getByRole('link', { name: 'Подробнее' }).parentElement!
+    expect(row).toHaveClass('grid', 'grid-cols-[13fr_7fr]')
+  })
+
+  it('описание — не выше четырёх строк, четвёртая растворяется; «Узнать подробнее» ведёт на товар', () => {
+    renderKit()
+    const description = screen.getByTestId('kit-description')
+    expect(description).toHaveClass('max-h-[5.8em]', 'overflow-hidden')
+    expect(description.className).toContain('mask-image')
+    expect(screen.getByRole('link', { name: 'Узнать подробнее' })).toHaveAttribute(
+      'href',
+      '/product/himichka-3',
+    )
+  })
+
+  it('синтетический товар главной в корзину не кладёт: «В корзину» ведёт на страницу товара', () => {
+    renderKit({ ...baseProduct, id: 'synthetic-himichka-3' })
+    expect(screen.queryByRole('button', { name: 'В корзину' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'В корзину' })).toHaveAttribute(
+      'href',
+      '/product/himichka-3',
+    )
+  })
+
+  it('наклоняется целиком (3D-наклон дизайн-системы) и тянется на высоту ячейки', () => {
+    const { container } = renderKit()
+    const tilt = container.querySelector('.x-tilt')
+    expect(tilt).toHaveClass('h-full')
+    expect(tilt?.parentElement).toHaveClass('x-tilt-scene', 'h-full')
+    expect(tilt?.querySelector('article')).toHaveClass('h-full', 'flex', 'flex-col')
+  })
+
+  it('sets the title in the display font at heading weight, the price in the text font', () => {
     render(
       <ProductCard
         product={baseProduct}
@@ -98,50 +176,15 @@ describe('<ProductCard> v3', () => {
         images={[]}
       />,
     )
-    const cta = screen.getByRole('link', { name: 'Заказать набор →' })
-    expect(cta).toHaveClass('lj-btn', 'lj-btn-primary')
-    expect(cta).toHaveAttribute('href', '/product/himichka-3')
-  })
-
-  it('sets the title and price in Mazzard', () => {
-    render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
-        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
-        images={[]}
-      />,
+    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass(
+      'font-lj-display',
+      'font-semibold',
     )
-    expect(screen.getByRole('heading', { name: 'Химичка 3.0' })).toHaveClass('font-lj-mazzard')
     expect(screen.getByText(/3.{0,3}399/)).toHaveClass('font-lj-mazzard')
   })
 
-  it('renders 3 StatBars', () => {
+  it('статы и тэги набора пока скрыты', () => {
     const { container } = render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
-        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
-        images={[]}
-      />,
-    )
-    expect(container.querySelectorAll('[data-statbar]').length).toBe(3)
-  })
-
-  it('hides the stats block entirely when all stats are zero (no broken bars)', () => {
-    const { container } = render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 0, instruments: 0, reactions: 0 }}
-        statMaxes={{ reagents: 1, instruments: 1, reactions: 1 }}
-        images={[]}
-      />,
-    )
-    expect(container.querySelectorAll('[data-statbar]').length).toBe(0)
-  })
-
-  it('renders chips lowercase', () => {
-    render(
       <ProductCard
         product={baseProduct}
         stats={{ reagents: 18, instruments: 12, reactions: 161 }}
@@ -150,7 +193,8 @@ describe('<ProductCard> v3', () => {
         images={[]}
       />,
     )
-    expect(screen.getByText('безопасно')).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-statbar]').length).toBe(0)
+    expect(screen.queryByText('безопасно')).not.toBeInTheDocument()
   })
 
   it('formats price with thin spaces', () => {
@@ -209,7 +253,7 @@ describe('ProductCard images behavior', () => {
     expect(screen.queryByText('ФОТО ГОТОВИТСЯ')).not.toBeInTheDocument()
   })
 
-  it('renders two stacked Images when ≥2 images provided (crossfade-ready)', () => {
+  it('renders only the first photo even when ≥2 images provided (no hover swap)', () => {
     const images = [
       { id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 },
       { id: 'i2', productId: 'p1', url: '/b.png', alt: 'b', sortOrder: 1 },
@@ -218,7 +262,8 @@ describe('ProductCard images behavior', () => {
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
     const imgs = container.querySelectorAll('img')
-    expect(imgs.length).toBe(2)
+    expect(imgs.length).toBe(1)
+    expect(imgs[0]).toHaveAttribute('alt', 'a')
   })
 
   describe('загрузка фото (imageLoading)', () => {
@@ -254,9 +299,8 @@ describe('ProductCard images behavior', () => {
       const imgs = container.querySelectorAll('img')
       expect(imgs[0]).toHaveAttribute('loading', 'eager')
       expect(imgs[0]).toHaveAttribute('fetchpriority', 'high')
-      // Второе фото — подмена при наведении, в первом экране не нужна.
-      expect(imgs[1]).toHaveAttribute('loading', 'lazy')
-      expect(imgs[1]).not.toHaveAttribute('fetchpriority')
+      // Подмены при наведении больше нет: в карточке одно фото.
+      expect(imgs).toHaveLength(1)
     })
 
     it('eager: фото без lazy, но без fetchpriority', () => {
@@ -324,7 +368,46 @@ describe('ProductCard images behavior', () => {
     const { container } = render(
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
-    expect(container.querySelector('a[href^="/product/"] > div')).toHaveClass('aspect-square')
+    // Обычное фото (не вырезка без фона) обрезано срезанными углами.
+    const photo = container.querySelector('a[href^="/product/"] > div')
+    expect(photo).toHaveClass('aspect-square', 'x-cut')
+  })
+
+  it('не меняет картинку при наведении: вторая фотография в карточку не попадает', () => {
+    const images = [
+      { id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 },
+      { id: 'i2', productId: 'p1', url: '/b.png', alt: 'b', sortOrder: 1 },
+    ]
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'tri-kisloti' }}
+        stats={stats}
+        statMaxes={statMaxes}
+        images={images}
+      />,
+    )
+    const photos = container.querySelectorAll('a[href^="/product/"] img')
+    expect(photos).toHaveLength(1)
+    expect(photos[0].className).not.toMatch(/opacity-0/)
+  })
+
+  it('показывает набор фотографией без фона: без белой рамки и срезанных углов', () => {
+    const images = [{ id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 }]
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'elektrohimichka' }}
+        stats={stats}
+        statMaxes={statMaxes}
+        images={images}
+      />,
+    )
+    const photo = container.querySelector('a[href^="/product/"] img') as HTMLImageElement
+    expect(decodeURIComponent(photo.getAttribute('src') ?? '')).toContain(
+      '/img/kits/elektrohimichka.webp',
+    )
+    expect(photo).toHaveClass('object-contain')
+    expect(photo.parentElement).not.toHaveClass('x-cut')
+    expect(photo.parentElement).not.toHaveClass('bg-white')
   })
 
   it('does not render a corner-mark label on the image', () => {

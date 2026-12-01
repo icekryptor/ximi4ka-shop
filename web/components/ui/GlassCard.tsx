@@ -7,9 +7,7 @@ interface Props {
 
 export function GlassCard({ children, className = '' }: Props) {
   return (
-    <div
-      className={`bg-[var(--color-surface-glass)] backdrop-blur-md rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] shadow-[var(--shadow-md)] p-6 ${className}`}
-    >
+    <div className={`x-glass x-glass-frost rounded-[var(--x-radius-lg)] p-6 ${className}`}>
       {children}
     </div>
   )

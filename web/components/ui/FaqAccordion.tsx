@@ -34,7 +34,7 @@ export function FaqAccordion({ items }: Props) {
                 −
               </span>
             </summary>
-            <p className="italic text-[1.0625rem] leading-[1.55] text-[var(--color-lj-ink)] opacity-80 pb-6 pr-12 max-w-[60ch]">
+            <p className="text-[1.0625rem] leading-[1.55] text-[var(--color-lj-ink)] opacity-80 pb-6 pr-12 max-w-[60ch]">
               {item.a}
             </p>
           </details>

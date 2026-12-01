@@ -24,6 +24,7 @@ import { CustomerAlias } from '../entities/CustomerAlias.js'
 import { EntityRevision } from '../entities/EntityRevision.js'
 import { Redirect } from '../entities/Redirect.js'
 import { MaterialLead } from '../entities/MaterialLead.js'
+import { DesignRequest } from '../entities/DesignRequest.js'
 import { LearningMaterial } from '../entities/LearningMaterial.js'
 import { LearningMaterialProduct } from '../entities/LearningMaterialProduct.js'
 import { MaterialGrant } from '../entities/MaterialGrant.js'
@@ -114,6 +115,7 @@ export const AppDataSource = new DataSource({
     EntityRevision,
     Redirect,
     MaterialLead,
+    DesignRequest,
     LearningMaterial,
     LearningMaterialProduct,
     MaterialGrant,

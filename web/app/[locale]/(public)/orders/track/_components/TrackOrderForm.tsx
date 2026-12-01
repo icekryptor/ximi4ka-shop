@@ -22,9 +22,9 @@ export function TrackOrderForm() {
   }
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+    <section className="px-6 py-16 min-h-[70vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-        <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-6 text-[var(--color-lj-ink)]">
+        <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-6 text-[var(--color-lj-ink)] font-bold">
           Отследить заказ
         </h1>
 
@@ -58,7 +58,7 @@ export function TrackOrderForm() {
           )}
           <button
             type="submit"
-            className="self-start inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+            className="self-start inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
           >
             Найти заказ →
           </button>

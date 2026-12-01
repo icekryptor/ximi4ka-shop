@@ -78,7 +78,7 @@ export function DeliveryCityDialog({ onChoose, onClose }: Props) {
       >
         <h2
           id={titleId}
-          className="m-0 pr-10 font-lj-display text-xl font-[900] tracking-[-0.04em] text-[var(--color-lj-ink)]"
+          className="m-0 pr-10 font-lj-display text-xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold"
         >
           Город доставки
         </h2>

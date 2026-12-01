@@ -53,45 +53,42 @@ export const SITE_CATALOG = [
     hoverFormula: 'Cu + 2 AgNO₃ → Cu(NO₃)₂ + 2 Ag↓',
     chips: ['по методичке', 'ярко', '14+'],
     stats: { reagents: 18, instruments: 12, reactions: 161 },
-    staggerOffset: 0,
   },
   {
     sku: 'X-MINI',
     slug: 'mini-himichka',
     name: 'Мини-Химичка',
     shortDescription:
-      'Те же реакции, компактнее. Базовая посуда, идеален как первый набор или подарок.',
+      'Те же 17 реактивов, что в Химичке 3.0, плюс фенолфталеин — в компактной коробке. Внутри две пробирки, ложка-шпатель и пипетка Пастера, методичка электронная, общая с Химичкой 3.0.',
     priceRub: 1699,
     emphasisWord: 'Мини-',
     hoverFormula: 'Pocket lab · 18 реактивов',
     chips: ['подарок', '14+'],
     stats: { reagents: 18, instruments: 4, reactions: 161 },
-    staggerOffset: 4, // rem
   },
   {
     sku: 'X-EL',
     slug: 'elektrohimichka',
     name: 'Электрохимичка',
-    shortDescription: 'Электролиз, гальваника, батарея. Полный комплект для опытов с током.',
+    shortDescription:
+      'Опыты с током: электролиз растворов, ОВР и процессы на электродах. Внутри 13 реактивов, блок питания и батарейки, графитовые стержни, провода с зажимами, очки, перчатки и Электрометодичка.',
     priceRub: 3190,
     emphasisWord: 'Электро',
     hoverFormula: '2 H₂O → 2 H₂↑ + O₂↑',
     chips: ['ток', 'гальваника', '14+'],
     stats: { reagents: 14, instruments: 20, reactions: 74 },
-    staggerOffset: 8, // rem
   },
   {
     sku: 'X-OGE',
     slug: 'bolshoi-nabor-dlya-oge',
     name: 'Химичка ОГЭ',
     shortDescription:
-      'Подготовка к экспериментальной части ОГЭ по химии: 29 реактивов, 2 индикатора, методичка на 110+ реакций.',
+      'Для подготовки к заданию 23 ОГЭ по химии: 29 реактивов и 2 индикатора, штатив и пробирки, бумажная методичка на 110+ реакций и месяц доступа к модулю ОГЭ на учебной платформе.',
     priceRub: 3590,
     emphasisWord: 'ОГЭ',
     hoverFormula: 'CuSO₄ + Fe → FeSO₄ + Cu↓',
     chips: ['ОГЭ', 'методичка', '9 класс'],
     stats: { reagents: 29, instruments: 5, reactions: 110 },
-    staggerOffset: 4, // rem
   },
 ] as const
 
@@ -245,25 +242,20 @@ export default async function HomePage({ params }: Props) {
       {/* 1. Hero — промо-слайдер из трёх баннеров, по макету Figma (баннеры, 144:4627…) */}
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />
 
-      {/* 2. v3 Catalog — asymmetric 3-card row (LAB CREAM) */}
-      <section className="bg-[var(--color-lj-cream)] px-6 py-32 relative">
+      {/* 2. v3 Catalog — ряд из четырёх наборов одной высоты, ровно по верхнему
+          краю: кнопки у всех карточек на одной линии. */}
+      <section className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           <div className="flex justify-between items-end mb-24 gap-8 flex-wrap">
             <div>
-              <h2 className="font-lj-display font-[900] text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] whitespace-nowrap leading-[0.92] tracking-[-0.045em]">
-                Готовые <em className="italic text-[var(--color-lj-brand)] font-[900]">наборы</em>
+              <h2 className="font-lj-display text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] whitespace-nowrap leading-[0.92] tracking-[-0.045em] font-semibold">
+                Готовые <em className="text-[var(--color-lj-brand)]">наборы</em>
               </h2>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {flagships.map((entry) => {
-              const stagger =
-                entry.staggerOffset === 0
-                  ? 'lg:mt-0'
-                  : entry.staggerOffset === 4
-                    ? 'lg:mt-16'
-                    : 'lg:mt-32'
               // Synthetic Product fallback when slug doesn't resolve in DB.
               // Should be unreachable in prod (drift test catches misses at
               // CI), but we degrade gracefully here so the page still renders.
@@ -290,7 +282,7 @@ export default async function HomePage({ params }: Props) {
                 updatedAt: '',
               }
               return (
-                <div key={entry.slug} className={stagger}>
+                <div key={entry.slug} className="h-full">
                   <ProductCard
                     product={product}
                     emphasisWord={entry.emphasisWord}
@@ -310,18 +302,14 @@ export default async function HomePage({ params }: Props) {
 
       {/* 2а. Комбо (LAB CREAM) — продолжение витрины наборов; без комбо блока нет */}
       {combos.length > 0 && (
-        <section
-          id="combo"
-          aria-labelledby="combo-heading"
-          className="bg-[var(--color-lj-cream)] px-6 pb-32 relative"
-        >
+        <section id="combo" aria-labelledby="combo-heading" className="px-6 pb-32 relative">
           <div className="max-w-[var(--max-lj-content)] mx-auto">
             <div className="flex justify-between items-end mb-16 gap-x-8 gap-y-4 flex-wrap">
               <h2
                 id="combo-heading"
-                className="font-lj-display font-[900] text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] leading-[0.92] tracking-[-0.045em]"
+                className="font-lj-display text-[clamp(1.5rem,8vw,2.5rem)] sm:text-[clamp(2.5rem,5vw,4.75rem)] leading-[0.92] tracking-[-0.045em] font-semibold"
               >
-                <em className="italic text-[var(--color-lj-brand)] font-[900]">Комбо</em>
+                <em className="text-[var(--color-lj-brand)]">Комбо</em>
               </h2>
               <Link
                 href={`/categories/${COMBO_CATEGORY_SLUG}`}
@@ -361,10 +349,10 @@ export default async function HomePage({ params }: Props) {
       {/* 4. Каталог по интересам (LAB CREAM) — v3 LJ tiles with molecule motifs */}
       <LabSection variant="cream" className="px-6 py-32">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
-          <h2 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16">
+          <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16 font-semibold">
             Каталог по
             <br />
-            <em className="italic text-[var(--color-lj-brand)] font-[900]">интересам</em>
+            <em className="text-[var(--color-lj-brand)]">интересам</em>
           </h2>
           {featuredCategories.length > 0 ? (
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-5">
@@ -391,9 +379,8 @@ export default async function HomePage({ params }: Props) {
       {/* 5. Как это работает (DARK INK) — v3 LJ NumberCell steps */}
       <LabSection variant="ink" id="how-it-works" className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-narrow)] mx-auto relative z-[2]">
-          <h2 className="font-lj-display font-[700] text-[clamp(2rem,4vw,3.5rem)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[20ch]">
-            От заказа до <em className="italic text-[var(--color-lj-brand)] font-[700]">опыта</em> —
-            три шага
+          <h2 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[20ch] font-semibold">
+            От заказа до <em className="text-[var(--color-lj-brand)]">опыта</em> — три шага
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <HowItWorksStepLJ
@@ -428,10 +415,10 @@ export default async function HomePage({ params }: Props) {
       {testimonials.length > 0 && (
         <LabSection variant="cream" className="px-6 py-32">
           <div className="max-w-[var(--max-lj-content)] mx-auto">
-            <h2 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16">
+            <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] mb-16 font-semibold">
               Отзывы
               <br />
-              <em className="italic text-[var(--color-lj-brand)] font-[900]">покупателей</em>
+              <em className="text-[var(--color-lj-brand)]">покупателей</em>
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
               {testimonials.slice(0, 3).map((t, i) => {
@@ -457,8 +444,8 @@ export default async function HomePage({ params }: Props) {
       {faqBlocks.length > 0 && (
         <LabSection variant="cream" className="px-6 py-32" id="faq">
           <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-            <h2 className="font-lj-display font-[700] text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.035em] mb-12 max-w-[20ch]">
-              Частые <em className="italic text-[var(--color-lj-brand)] font-[700]">вопросы</em>
+            <h2 className="font-lj-display text-[clamp(2rem,4vw,3rem)] leading-[1.05] tracking-[-0.035em] mb-12 max-w-[20ch] font-semibold">
+              Частые <em className="text-[var(--color-lj-brand)]">вопросы</em>
             </h2>
             <BlockRenderer blocks={faqBlocks} />
           </div>

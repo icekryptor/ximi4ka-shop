@@ -66,6 +66,19 @@ beforeAll(async () => {
 }, 60_000)
 
 describe('renderAmpProduct', () => {
+  it('h1 и title — полный заголовок из h1, когда metaTitle пуст', () => {
+    const html = renderAmpProduct(
+      makeProduct({
+        name: 'Химичка 3.0',
+        h1: 'Набор химика для опытов Химичка 3.0',
+        metaTitle: null,
+      }),
+      'https://new.ximi4ka.ru',
+    )
+    expect(html).toContain('<h1>Набор химика для опытов Химичка 3.0</h1>')
+    expect(html).toContain('<title>Набор химика для опытов Химичка 3.0</title>')
+  })
+
   it('produces AMP-valid HTML for a typical product', () => {
     const html = renderAmpProduct(makeProduct(), 'https://new.ximi4ka.ru')
     const result = validator.validateString(html)

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Product } from '@ximi4ka-shop/shared'
 import { useCartActions } from '@/lib/cart'
 import { AddToCartBurst } from '@/components/AddToCartBurst'
+import { QUIET_CTA } from '@/components/quietCta'
 
 interface Props {
   // images optional: часть вызовов может не иметь картинок под рукой —
@@ -19,9 +20,24 @@ interface Props {
   // карточке — текст «В корзину», в широкой (от 12.5rem, container query
   // карточки) — квадрат 40×40 с иконкой корзины.
   compact?: boolean
+  // Узкая карточка без места под строку «Товар добавлен ✓» (сайдбар статьи):
+  // отклик «Добавлено ✓» пишется в самой кнопке, live-регион остаётся только
+  // для скринридера, кнопка тянется на ширину ячейки. Кнопка тихая — светлый
+  // тон бренда вместо яркого градиента, чтобы не спорить с текстом статьи.
+  inlineFeedback?: boolean
+  // Кнопка в нижнем ряду карточки набора (рядом с «Подробнее»): градиентная
+  // Primary/XS, тянется на свободную ширину ряда, отклик «Добавлено ✓» — в
+  // самой кнопке (строке статуса в ряду с двумя кнопками места нет).
+  card?: boolean
 }
 
-export function AddToCartButton({ product, quantity = 1, compact = false }: Props) {
+export function AddToCartButton({
+  product,
+  quantity = 1,
+  compact = false,
+  inlineFeedback = false,
+  card = false,
+}: Props) {
   const { add } = useCartActions()
   const [pending, setPending] = useState(false)
   const [toastVisible, setToastVisible] = useState(false)
@@ -60,15 +76,26 @@ export function AddToCartButton({ product, quantity = 1, compact = false }: Prop
   const label = product.stockStatus === 'out_of_stock' ? 'Нет в наличии' : 'В корзину'
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="relative inline-flex">
-        {compact ? (
+    <div
+      className={card ? 'flex grow' : inlineFeedback ? 'flex w-full' : 'flex items-center gap-3'}
+    >
+      <span className={inlineFeedback || card ? 'relative flex w-full' : 'relative inline-flex'}>
+        {card ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handleClick}
+            className="lj-btn x-btn lj-btn-primary w-full px-3 py-2.5"
+          >
+            {toastVisible ? 'Добавлено ✓' : label}
+          </button>
+        ) : compact ? (
           <button
             type="button"
             disabled={disabled}
             onClick={handleClick}
             aria-label={`${label}: ${product.name}`}
-            className="lj-btn lj-btn-outline px-4 py-3 @min-[12.5rem]:size-10 @min-[12.5rem]:p-0"
+            className="lj-btn x-btn lj-btn-outline px-4 py-3 @min-[12.5rem]:size-10 @min-[12.5rem]:p-0"
           >
             {/* «Добавлено ✓» — отклик, видимый и без анимации бёрста
                 (prefers-reduced-motion её выключает). */}
@@ -90,9 +117,13 @@ export function AddToCartButton({ product, quantity = 1, compact = false }: Prop
             type="button"
             disabled={disabled}
             onClick={handleClick}
-            className="inline-flex items-center gap-3 px-6 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`inline-flex items-center gap-3 py-3 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full disabled:opacity-50 disabled:cursor-not-allowed ${
+              inlineFeedback
+                ? `w-full justify-center px-4 ${QUIET_CTA}`
+                : 'px-6 lj-cta-bright x-btn'
+            }`}
           >
-            {label}
+            {inlineFeedback && toastVisible ? 'Добавлено ✓' : label}
           </button>
         )}
         <AddToCartBurst burstKey={burstKey} ringClassName={compact ? 'rounded-[5px]' : undefined} />
@@ -103,7 +134,9 @@ export function AddToCartButton({ product, quantity = 1, compact = false }: Prop
       <span
         role="status"
         aria-live="polite"
-        className={compact ? 'sr-only' : 'text-sm text-green-700 font-medium'}
+        className={
+          compact || inlineFeedback || card ? 'sr-only' : 'text-sm text-green-700 font-medium'
+        }
       >
         {toastVisible ? 'Товар добавлен ✓' : ''}
       </span>

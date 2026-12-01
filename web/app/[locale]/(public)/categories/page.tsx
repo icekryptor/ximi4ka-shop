@@ -75,7 +75,7 @@ export default async function CategoriesListPage({ params }: Props) {
       {/* X. Каталог (LAB CREAM) — v3 LJ hero + drawer-card grid */}
       <LabSection variant="cream" className="px-6 pt-12 pb-24">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
-          <h1 className="font-lj-display font-[900] text-[clamp(3rem,7vw,6rem)] leading-[0.92] tracking-[-0.045em] mb-8">
+          <h1 className="font-lj-display text-[clamp(3rem,7vw,6rem)] leading-[0.92] tracking-[-0.045em] mb-8 font-bold">
             Категории
           </h1>
           <p className="text-xl leading-[1.45] opacity-78 max-w-[48ch] mb-16">

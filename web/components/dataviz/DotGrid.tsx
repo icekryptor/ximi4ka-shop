@@ -30,7 +30,7 @@ export function DotGrid({ total, cols, cellW = 10, cellH = 14, dotR = 2 }: Props
           cx={d.cx}
           cy={d.cy}
           r={dotR}
-          fill={d.isLast ? '#836efe' : '#EFEDE6'}
+          fill={d.isLast ? 'var(--color-lj-brand)' : 'var(--color-lj-bone)'}
           opacity={d.isLast ? 1 : 0.55}
         />
       ))}

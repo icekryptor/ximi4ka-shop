@@ -19,7 +19,7 @@ export function KeyFactsListLJ({ facts }: Props) {
           <span className="text-[var(--color-lj-ink)] opacity-70 whitespace-nowrap">
             {pad(i + 1)} / {f.label}
           </span>
-          <span className="font-lj-display font-[700] text-[0.95rem] text-[var(--color-lj-ink)] tracking-[-0.02em] normal-case">
+          <span className="font-lj-display text-[0.95rem] text-[var(--color-lj-ink)] tracking-[-0.02em] normal-case font-semibold">
             {f.value}
           </span>
         </li>

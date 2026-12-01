@@ -52,9 +52,9 @@ export function ContentsSection({ blocks, className = '' }: Props) {
       />
 
       <div className="relative z-[2] max-w-[var(--max-lj-narrow)] mx-auto">
-        <h2 className="font-lj-display font-[700] text-[length:var(--text-lj-display)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[18ch]">
+        <h2 className="font-lj-display text-[length:var(--text-lj-display)] leading-[1.0] tracking-[-0.04em] mb-16 max-w-[18ch] font-semibold">
           <span>Что </span>
-          <em className="italic text-[var(--color-lj-brand)] font-[700] relative after:absolute after:content-[''] after:left-0 after:right-0 after:bottom-1 after:h-[5px] after:bg-[var(--color-lj-brand)] after:opacity-50 after:rounded-sm">
+          <em className="text-[var(--color-lj-brand)] relative after:absolute after:content-[''] after:left-0 after:right-0 after:bottom-1 after:h-[5px] after:bg-[var(--color-lj-brand)] after:opacity-50 after:rounded-sm">
             внутри
           </em>
           <span> набора</span>

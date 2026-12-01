@@ -19,7 +19,7 @@ interface Props {
 export function Hero({ title, subtitle, slides }: Props) {
   return (
     <section className="p-5">
-      <h1 className="sr-only">
+      <h1 className="sr-only font-bold">
         {title} — {subtitle}
       </h1>
 

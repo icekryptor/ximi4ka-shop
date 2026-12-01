@@ -1,5 +1,6 @@
 import type { BlogPost, Page, Product } from '@ximi4ka-shop/shared'
 import { escapeXml } from './ymlFeed'
+import { productHeading } from './productHeading'
 
 // Yandex Turbo RSS. One <item> per published product, one per published
 // CMS page and one per published blog post. The Turbo-page HTML fragment
@@ -54,7 +55,7 @@ function productTurboContent(product: Product): string {
     }
   }
   const parts = [
-    `<header><h1>${escapeXml(product.name)}</h1></header>`,
+    `<header><h1>${escapeXml(productHeading(product))}</h1></header>`,
     `<p><strong>${escapeXml(price)}</strong></p>`,
     description ? `<p>${escapeXml(description)}</p>` : '',
     ...longParas,
@@ -137,7 +138,7 @@ export function generateTurboRss(input: TurboInput): string {
       [
         `    <item turbo="true">`,
         `      <link>${escapeXml(url)}</link>`,
-        `      <title>${escapeXml(product.name)}</title>`,
+        `      <title>${escapeXml(productHeading(product))}</title>`,
         `      <pubDate>${pubDate}</pubDate>`,
         `      <turbo:content><![CDATA[`,
         productTurboContent(product),

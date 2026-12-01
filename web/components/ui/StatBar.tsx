@@ -46,7 +46,7 @@ export function StatBar({ index, label, value, fillPercent }: Props) {
           } as React.CSSProperties
         }
       />
-      <span className="font-lj-display font-[700] text-[0.95rem] text-right tracking-[-0.02em] text-[var(--color-lj-ink)]">
+      <span className="font-lj-display text-[0.95rem] text-right tracking-[-0.02em] text-[var(--color-lj-ink)] font-semibold">
         {value}
       </span>
     </li>

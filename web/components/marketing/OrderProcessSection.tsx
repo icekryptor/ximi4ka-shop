@@ -18,8 +18,8 @@ export function OrderProcessSection({ href }: Props) {
       className="border-b border-[var(--color-lj-rule)] px-6 py-32"
     >
       <div className="mx-auto flex max-w-[var(--max-lj-content)] flex-col gap-16">
-        <h2 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em]">
-          Заказ и <em className="italic text-[var(--color-lj-brand)] font-[900]">доставка</em>
+        <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] font-semibold">
+          Заказ и <em className="text-[var(--color-lj-brand)]">доставка</em>
         </h2>
 
         <ol
@@ -34,7 +34,7 @@ export function OrderProcessSection({ href }: Props) {
               <span className="font-lj-mazzard text-sm font-bold leading-[1.18] text-[var(--color-lj-brand-deep)]">
                 {String(step.index).padStart(2, '0')}
               </span>
-              <h3 className="m-0 font-lj-mazzard text-[1.125rem] leading-[1.15] tracking-[-0.02em]">
+              <h3 className="m-0 font-lj-display text-[1.125rem] leading-[1.15] tracking-[-0.02em] font-semibold">
                 {step.title}
               </h3>
               <p className="m-0 font-lj-body text-[0.9375rem] leading-[1.5] opacity-80">
@@ -46,13 +46,13 @@ export function OrderProcessSection({ href }: Props) {
 
         <div className="grid gap-12 lg:grid-cols-2">
           <div className="flex flex-col gap-4">
-            <h3 className="m-0 font-lj-display text-2xl font-[700] tracking-[-0.03em]">
+            <h3 className="m-0 font-lj-display text-2xl tracking-[-0.03em] font-semibold">
               Бесплатная доставка
             </h3>
             <DeliveryZones />
           </div>
           <div className="flex flex-col gap-4">
-            <h3 className="m-0 font-lj-display text-2xl font-[700] tracking-[-0.03em]">
+            <h3 className="m-0 font-lj-display text-2xl tracking-[-0.03em] font-semibold">
               Сроки СДЭК
             </h3>
             <CdekTerms />

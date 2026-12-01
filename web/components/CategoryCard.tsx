@@ -7,7 +7,7 @@ export function CategoryCard({ category }: { category: ProductCategory }) {
       href={`/categories/${category.slug}`}
       className="border border-gray-200 rounded-2xl p-6 hover:shadow-md transition block"
     >
-      <h3 className="font-semibold text-lg">{category.name}</h3>
+      <h3 className="text-lg font-semibold">{category.name}</h3>
     </Link>
   )
 }

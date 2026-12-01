@@ -56,7 +56,7 @@ export function AddToCartWithQuantity({ product }: Props) {
           type="button"
           onClick={handleAdd}
           disabled={isOutOfStock}
-          className="lj-btn lj-btn-primary rounded-[4px] px-7 py-4"
+          className="lj-btn x-btn lj-btn-primary rounded-[4px] px-7 py-4"
         >
           {isOutOfStock ? 'Нет в наличии' : 'В корзину →'}
         </button>

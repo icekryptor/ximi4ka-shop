@@ -33,7 +33,7 @@ export function LoginPanel({ next, config }: { next: string; config: AuthConfig 
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
-        <h2 className="font-lj-mono uppercase tracking-[0.08em] text-[length:var(--text-lj-mono-sm)] opacity-70 m-0">
+        <h2 className="font-lj-mono uppercase tracking-[0.08em] text-[length:var(--text-lj-mono-sm)] opacity-70 m-0 font-semibold">
           По почте
         </h2>
         {config.email ? (
@@ -45,7 +45,7 @@ export function LoginPanel({ next, config }: { next: string; config: AuthConfig 
 
       {config.telegram && (
         <section className="flex flex-col gap-4">
-          <h2 className="font-lj-mono uppercase tracking-[0.08em] text-[length:var(--text-lj-mono-sm)] opacity-70 m-0">
+          <h2 className="font-lj-mono uppercase tracking-[0.08em] text-[length:var(--text-lj-mono-sm)] opacity-70 m-0 font-semibold">
             Через Telegram
           </h2>
           <TelegramConnect label="Войти через Telegram" start={startTelegramLogin} onDone={done} />

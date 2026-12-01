@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import type { BlogPost } from '@ximi4ka-shop/shared'
 
 vi.mock('@/lib/api', async () => {
@@ -8,6 +8,7 @@ vi.mock('@/lib/api', async () => {
     ...actual,
     listBlogPosts: vi.fn(),
     getBlogPostBySlug: vi.fn(),
+    listProductsByCategory: vi.fn(),
   }
 })
 
@@ -17,7 +18,7 @@ import BlogPostPage, {
   generateStaticParams,
   generateMetadata,
 } from './page'
-import { getBlogPostBySlug, listBlogPosts } from '@/lib/api'
+import { getBlogPostBySlug, listBlogPosts, listProductsByCategory } from '@/lib/api'
 
 function makePost(overrides: Partial<BlogPost> = {}): BlogPost {
   return {
@@ -54,6 +55,7 @@ const props = {
 describe('BlogPostPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(listProductsByCategory).mockRejectedValue(new Error('offline'))
   })
 
   afterEach(() => {
@@ -180,7 +182,7 @@ describe('BlogPostPage', () => {
       expect(img).toHaveAttribute('alt', 'Почему пламя синее')
     })
 
-    it('обложка, оглавление, текст и автор лежат в колонке на 9 из 12 колонок', async () => {
+    it('заголовок, оглавление, обложка, текст и автор — в левой колонке, справа сайдбар', async () => {
       vi.mocked(getBlogPostBySlug).mockResolvedValue(
         makePost({
           coverImageUrl: '/uploads/blog/flame.jpg',
@@ -196,21 +198,31 @@ describe('BlogPostPage', () => {
       const { container } = render(await BlogPostPage(props))
       const column = container.querySelector('[data-blog-article-column]')
       expect(column).not.toBeNull()
-      // 9/12 только с lg: на узких экранах колонка занимает всю ширину.
-      expect(column!.className).toContain('lg:w-9/12')
+      // Сетка 70/30 только с lg: на узких экранах колонки идут друг под другом.
+      expect(column!.parentElement!.className).toContain(
+        'lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]',
+      )
       // Абзацы блоков внутри колонки не ограничены 60ch.
       expect(column!.className).toContain('[&_[data-block=paragraph]]:max-w-none')
+      expect(column!.querySelector('h1')).not.toBeNull()
       expect(column!.querySelector('img')).not.toBeNull()
       expect(column!.querySelector('[data-block=paragraph]')).not.toBeNull()
       expect(column!.querySelector('nav')).not.toBeNull() // оглавление
       expect(column!.querySelector('section')).not.toBeNull() // «Об авторе»
+      // Оглавление стоит до обложки и текста — «в начале».
+      const nav = column!.querySelector('nav')!
+      const img = column!.querySelector('img')!
+      expect(nav.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Сайдбар — следующая колонка сетки.
+      expect(column!.nextElementSibling?.hasAttribute('data-blog-sidebar')).toBe(true)
     })
 
     it('omits the cover block when there is no cover', async () => {
       vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
 
       const { container } = render(await BlogPostPage(props))
-      expect(container.querySelector('img')).toBeNull()
+      // Картинки сайдбара (баннер learn) не в счёт — смотрим колонку статьи.
+      expect(container.querySelector('[data-blog-article-column] img')).toBeNull()
     })
   })
 
@@ -379,6 +391,110 @@ describe('BlogPostPage', () => {
           screen.getByRole('heading', { level: 1, name: 'Почему пламя синее' }),
         ).toBeInTheDocument()
         expect(screen.queryByText('Похожие статьи')).toBeNull()
+      })
+    })
+
+    describe('сайдбар', () => {
+      const product = (slug: string, name: string) => ({
+        id: slug,
+        slug,
+        name,
+        priceRub: 4990,
+        compareAtPriceRub: null,
+        stockStatus: 'in_stock',
+        isPublished: true,
+        images: [
+          { id: 'i', productId: slug, url: `/uploads/${slug}.webp`, alt: name, sortOrder: 0 },
+        ],
+      })
+      const page = (items: unknown[]) =>
+        ({ data: items, pagination: { limit: 12, offset: 0, total: items.length } }) as never
+
+      it('порядок: наборы и комбо → платформа → Telegram; карточки с «Подробнее» и «В корзину»', async () => {
+        vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
+        vi.mocked(listProductsByCategory).mockImplementation(async (slug: string) =>
+          slug === 'kits'
+            ? page([product('himichka-30', 'Химичка 3.0')])
+            : page([product('himichka-elektro-oge', 'Химичка 3.0 + Электро + ОГЭ')]),
+        )
+        const { container } = render(await BlogPostPage(props))
+
+        expect(listProductsByCategory).toHaveBeenCalledWith('kits', { limit: 12 })
+        expect(listProductsByCategory).toHaveBeenCalledWith('combo', { limit: 12 })
+        const aside = screen.getByRole('complementary', { name: 'Полезное от Химички' })
+        const order = Array.from(aside.querySelectorAll('[data-banner-slot] > *')).map((el) =>
+          ['data-sidebar-kits', 'data-sidebar-learn', 'data-sidebar-telegram'].find((a) =>
+            el.hasAttribute(a),
+          ),
+        )
+        expect(order).toEqual(['data-sidebar-kits', 'data-sidebar-learn', 'data-sidebar-telegram'])
+        // Все три баннера одной высоты.
+        for (const el of aside.querySelectorAll('[data-banner-slot] > *')) {
+          expect(el.className).toContain('h-[580px]')
+        }
+
+        const carousel = within(aside).getByRole('list', { name: 'Наборы и комбо Химички' })
+        expect(within(carousel).getAllByRole('listitem')).toHaveLength(2) // набор + комбо
+        expect(
+          within(carousel).getByRole('link', { name: 'Подробнее: Химичка 3.0' }),
+        ).toHaveAttribute('href', '/product/himichka-30')
+        expect(within(carousel).getAllByRole('button', { name: 'В корзину' })).toHaveLength(2)
+        expect(within(aside).getByRole('link', { name: /обучающая платформа/i })).toHaveAttribute(
+          'href',
+          'https://learn.ximi4ka.ru',
+        )
+        expect(within(aside).getByRole('link', { name: 'Подписаться' })).toHaveAttribute(
+          'href',
+          'https://t.me/ximi4kapublic',
+        )
+        // До первой прокрутки виден первый баннер — наборы.
+        const slots = container.querySelectorAll('[data-banner-slot]')
+        expect(Array.from(slots).map((el) => el.getAttribute('data-active'))).toEqual([
+          'true',
+          'false',
+          'false',
+        ])
+      })
+
+      it('сбой каталога убирает только карусель', async () => {
+        vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
+        render(await BlogPostPage(props))
+        const aside = screen.getByRole('complementary', { name: 'Полезное от Химички' })
+        expect(within(aside).queryByRole('list', { name: 'Наборы и комбо Химички' })).toBeNull()
+        expect(within(aside).getByRole('link', { name: 'Подписаться' })).toBeInTheDocument()
+      })
+    })
+
+    describe('схемы к разделам', () => {
+      it('у статьи из списка схема встаёт в конец своего раздела', async () => {
+        vi.mocked(getBlogPostBySlug).mockResolvedValue(
+          makePost({
+            slug: 's-chem-reagiruet-sernaya-kislota',
+            blocks: [
+              { type: 'paragraph', html: '<h2>Ряд активности: с какими металлами</h2>' },
+              { type: 'paragraph', html: '<p>Текст про ряд.</p>' },
+              { type: 'paragraph', html: '<h2>Безопасность</h2>' },
+            ],
+          }),
+        )
+        const { container } = render(await BlogPostPage(props))
+        const figures = container.querySelectorAll('[data-article-diagram]')
+        expect(figures).toHaveLength(1)
+        expect(figures[0].textContent).toContain('Ряд активности металлов')
+        const text = screen.getByText('Текст про ряд.')
+        const safety = screen.getByRole('heading', { level: 2, name: 'Безопасность' })
+        expect(
+          text.compareDocumentPosition(figures[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(
+          figures[0].compareDocumentPosition(safety) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      })
+
+      it('у остальных статей схем нет', async () => {
+        vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
+        const { container } = render(await BlogPostPage(props))
+        expect(container.querySelector('[data-article-diagram]')).toBeNull()
       })
     })
   })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ProductCategory } from '@ximi4ka-shop/shared'
 import { ApiError, type AdminCategoryInput } from '@/lib/adminApi'
 import {
@@ -12,6 +12,7 @@ import {
 import { LanguageTabs, countFilled } from './LanguageTabs'
 import { BlockEditor } from './block-editor/BlockEditor'
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n'
+import { SaveBar, useSaveShortcut } from './SaveBar'
 
 const EN_TRACKED_FIELDS = ['name', 'metaTitle', 'metaDescription'] as const
 
@@ -25,6 +26,8 @@ interface Props {
   onSubmit: (input: AdminCategoryInput) => Promise<void>
   submitting: boolean
   error?: ApiError | null
+  // Метка времени последнего успешного сохранения — «Сохранено» у кнопки.
+  savedAt?: number | null
 }
 
 const SLUG_RE = /^[a-z0-9-]+$/
@@ -36,6 +39,7 @@ export function CategoryForm({
   onSubmit,
   submitting,
   error,
+  savedAt,
 }: Props) {
   const [slug, setSlug] = useState(initialValue?.slug ?? '')
   const [name, setName] = useState(initialValue?.name ?? '')
@@ -123,8 +127,12 @@ export function CategoryForm({
   const slugConflictError = error?.code === 'slug_conflict'
   const enFilled = countFilled([enName, enMetaTitle, enMetaDescription])
 
+  const formRef = useRef<HTMLFormElement>(null)
+  useSaveShortcut(formRef, submitting)
+
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       aria-label={mode === 'create' ? 'Создание категории' : 'Редактирование категории'}
       className="space-y-8"
@@ -272,21 +280,12 @@ export function CategoryForm({
         <BlockEditor value={seoBlocks} onChange={(b) => setSeoBlocks(b)} />
       </Section>
 
-      {formError || (error && !slugConflictError) ? (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">
-          {formError ?? error?.message}
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-5 py-2.5 rounded-full bg-brand text-white font-semibold disabled:opacity-50"
-        >
-          {submitting ? 'Сохранение...' : mode === 'create' ? 'Создать' : 'Сохранить'}
-        </button>
-      </div>
+      <SaveBar
+        submitting={submitting}
+        label={mode === 'create' ? 'Создать' : 'Сохранить'}
+        savedAt={savedAt}
+        error={formError ?? (error && !slugConflictError ? error.message : null)}
+      />
     </form>
   )
 }

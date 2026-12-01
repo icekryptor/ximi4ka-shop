@@ -420,9 +420,9 @@ export default function CheckoutPage() {
   }
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[80vh]">
+    <section className="px-6 py-16 min-h-[80vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
-        <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-12 text-[var(--color-lj-ink)]">
+        <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] mb-12 text-[var(--color-lj-ink)] font-bold">
           Оформление заказа
         </h1>
 
@@ -439,7 +439,7 @@ export default function CheckoutPage() {
             <p className="text-xl text-[var(--color-lj-ink)] opacity-70">Корзина пуста</p>
             <Link
               href="/categories"
-              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+              className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
             >
               Открыть каталог →
             </Link>
@@ -605,7 +605,7 @@ export default function CheckoutPage() {
 
               {/* ---- Правая колонка: сводка заказа ---- */}
               <aside className="border border-[var(--color-lj-rule)] p-6 flex flex-col gap-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
-                <h2 className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.08em] opacity-70 m-0">
+                <h2 className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.08em] opacity-70 m-0 font-semibold">
                   Ваш заказ
                 </h2>
 
@@ -622,7 +622,7 @@ export default function CheckoutPage() {
                           × {item.quantity}
                         </span>
                       </span>
-                      <span className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--color-lj-ink)] whitespace-nowrap">
+                      <span className="font-lj-display text-base tracking-[-0.02em] text-[var(--color-lj-ink)] whitespace-nowrap font-semibold">
                         {formatRub(item.priceRub * item.quantity)}
                       </span>
                     </li>
@@ -728,7 +728,7 @@ export default function CheckoutPage() {
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-[var(--color-lj-rule)] pt-4 font-lj-display font-[900] text-2xl tracking-[-0.04em] text-[var(--color-lj-ink)]">
+                  <div className="flex justify-between border-t border-[var(--color-lj-rule)] pt-4 font-lj-display text-2xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold">
                     <span>Итого</span>
                     <span data-testid="summary-total">{formatRub(totalRub)}</span>
                   </div>
@@ -772,7 +772,7 @@ export default function CheckoutPage() {
                 <button
                   type="submit"
                   disabled={submitting || (!isCis && delivery.quoting)}
-                  className="inline-flex items-center justify-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex items-center justify-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {submitting ? 'Оформляем…' : 'Оформить заказ →'}
                 </button>

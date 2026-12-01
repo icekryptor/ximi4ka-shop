@@ -14,12 +14,11 @@ describe('GlassCard', () => {
 
   it('applies glassmorphic background and blur', () => {
     const { container } = render(<GlassCard>x</GlassCard>)
-    expect(container.firstChild).toHaveClass('bg-[var(--color-surface-glass)]')
-    expect(container.firstChild).toHaveClass('backdrop-blur-md')
+    expect(container.firstChild).toHaveClass('x-glass', 'x-glass-frost')
   })
 
   it('applies large rounded corners', () => {
     const { container } = render(<GlassCard>x</GlassCard>)
-    expect(container.firstChild).toHaveClass('rounded-[var(--radius-lg)]')
+    expect(container.firstChild).toHaveClass('rounded-[var(--x-radius-lg)]')
   })
 })

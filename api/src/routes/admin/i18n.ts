@@ -13,6 +13,7 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number]
 export const TranslatableFieldsSchema = z
   .object({
     name: z.string().max(500).optional(),
+    h1: z.string().max(255).nullable().optional(),
     title: z.string().max(500).optional(),
     shortDescription: z.string().max(2000).nullable().optional(),
     longDescriptionBlocks: z.array(z.unknown()).optional(),

@@ -33,6 +33,7 @@ const NAV: NavItem[] = [
   { href: '/admin/customers', label: 'Покупатели', adminOnly: true },
   { href: '/admin/redirects', label: 'Редиректы' },
   { href: '/admin/media', label: 'Медиа' },
+  { href: '/admin/design-system', label: 'Дизайн-система' },
   { href: '/admin/settings', label: 'Настройки', adminOnly: true },
 ]
 

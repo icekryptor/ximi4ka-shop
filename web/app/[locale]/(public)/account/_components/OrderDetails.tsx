@@ -97,7 +97,7 @@ export function OrderDetails({ order }: Readonly<{ order: AccountOrderSummary }>
             href={trackingUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${LINK_BUTTON_CLASS} lj-cta-bright font-lj-mono uppercase tracking-[0.08em]`}
+            className={`${LINK_BUTTON_CLASS} lj-cta-bright x-btn font-lj-mono uppercase tracking-[0.08em]`}
           >
             Отследить посылку →
           </a>

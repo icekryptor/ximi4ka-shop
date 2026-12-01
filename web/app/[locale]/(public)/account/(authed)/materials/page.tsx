@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function AccountMaterialsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="font-lj-display font-[900] text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)]">
+      <h2 className="font-lj-display text-2xl tracking-[-0.03em] text-[var(--color-lj-ink)] font-semibold">
         Мои материалы
       </h2>
       <MaterialsList />
