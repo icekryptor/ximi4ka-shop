@@ -71,36 +71,69 @@ describe('<ProductCard> v3', () => {
     expect(screen.queryByText(/№\s*X-30/)).not.toBeInTheDocument()
   })
 
-  it('puts the price and «Заказать набор →» right under the title, before the description', () => {
+  const renderKit = (product: Product = baseProduct) =>
     render(
       <ProductCard
-        product={baseProduct}
+        product={product}
         stats={{ reagents: 18, instruments: 12, reactions: 161 }}
         statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
         images={[]}
       />,
     )
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('ставит кнопки вниз, сразу после описания: название → описание → «В корзину» и «Подробнее»', () => {
+    renderKit()
     const title = screen.getByRole('heading', { name: 'Химичка 3.0' })
-    const cta = screen.getByRole('link', { name: 'Заказать набор →' })
     const description = screen.getByText(baseProduct.shortDescription!)
-    const follows = (a: Node, b: Node) =>
-      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(title, cta)).toBe(true)
-    expect(follows(cta, description)).toBe(true)
+    const more = screen.getByRole('link', { name: 'Узнать подробнее' })
+    const cart = screen.getByRole('button', { name: 'В корзину' })
+    const details = screen.getByRole('link', { name: 'Подробнее' })
+    expect(follows(title, description)).toBe(true)
+    expect(follows(description, more)).toBe(true)
+    expect(follows(more, cart)).toBe(true)
+    expect(follows(cart, details)).toBe(true)
+    expect(screen.queryByRole('link', { name: /Заказать набор/ })).not.toBeInTheDocument()
   })
 
-  it('renders «Заказать набор →» as the gradient Primary/XS button', () => {
-    render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
-        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
-        images={[]}
-      />,
+  it('«В корзину» — градиентная Primary, «Подробнее» — лёгкая белая ссылка на товар', () => {
+    renderKit()
+    expect(screen.getByRole('button', { name: 'В корзину' })).toHaveClass(
+      'lj-btn',
+      'lj-btn-primary',
     )
-    const cta = screen.getByRole('link', { name: 'Заказать набор →' })
-    expect(cta).toHaveClass('lj-btn', 'lj-btn-primary')
-    expect(cta).toHaveAttribute('href', '/product/himichka-3')
+    const details = screen.getByRole('link', { name: 'Подробнее' })
+    expect(details).toHaveClass('lj-btn', 'lj-btn-white')
+    expect(details).toHaveAttribute('href', '/product/himichka-3')
+  })
+
+  it('описание — не выше четырёх строк, четвёртая растворяется; «Узнать подробнее» ведёт на товар', () => {
+    renderKit()
+    const description = screen.getByTestId('kit-description')
+    expect(description).toHaveClass('max-h-[5.8em]', 'overflow-hidden')
+    expect(description.className).toContain('mask-image')
+    expect(screen.getByRole('link', { name: 'Узнать подробнее' })).toHaveAttribute(
+      'href',
+      '/product/himichka-3',
+    )
+  })
+
+  it('синтетический товар главной в корзину не кладёт: «В корзину» ведёт на страницу товара', () => {
+    renderKit({ ...baseProduct, id: 'synthetic-himichka-3' })
+    expect(screen.queryByRole('button', { name: 'В корзину' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'В корзину' })).toHaveAttribute(
+      'href',
+      '/product/himichka-3',
+    )
+  })
+
+  it('наклоняется целиком (3D-наклон дизайн-системы) и тянется на высоту ячейки', () => {
+    const { container } = renderKit()
+    const tilt = container.querySelector('.x-tilt')
+    expect(tilt).toHaveClass('h-full')
+    expect(tilt?.parentElement).toHaveClass('x-tilt-scene', 'h-full')
+    expect(tilt?.querySelector('article')).toHaveClass('h-full', 'flex', 'flex-col')
   })
 
   it('sets the title in the display font at heading weight, the price in the text font', () => {
@@ -327,8 +360,8 @@ describe('ProductCard images behavior', () => {
     const { container } = render(
       <ProductCard product={baseProduct} stats={stats} statMaxes={statMaxes} images={images} />,
     )
-    // Фото лежит внутри 3D-наклона (Tilt) и обрезано срезанными углами.
-    const photo = container.querySelector('a[href^="/product/"] .x-tilt > div')
+    // Обычное фото (не вырезка без фона) обрезано срезанными углами.
+    const photo = container.querySelector('a[href^="/product/"] > div')
     expect(photo).toHaveClass('aspect-square', 'x-cut')
   })
 

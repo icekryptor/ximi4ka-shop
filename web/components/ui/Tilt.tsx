@@ -5,6 +5,8 @@ import type { PointerEvent, ReactNode } from 'react'
 interface Props {
   children: ReactNode
   className?: string
+  /** Классы внешней сцены с перспективой — например, h-full, чтобы наклоняемая карточка тянулась на высоту ячейки. */
+  sceneClassName?: string
 }
 
 /**
@@ -12,7 +14,7 @@ interface Props {
  * в --x-rx / --x-ry. На тач-экранах не срабатывает; при «уменьшении движения»
  * наклон отключён в CSS.
  */
-export function Tilt({ children, className = '' }: Props) {
+export function Tilt({ children, className = '', sceneClassName = '' }: Props) {
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== 'mouse') return
     const el = event.currentTarget
@@ -29,7 +31,7 @@ export function Tilt({ children, className = '' }: Props) {
   }
 
   return (
-    <div className="x-tilt-scene">
+    <div className={`x-tilt-scene ${sceneClassName}`.trim()}>
       <div
         className={`x-tilt ${className}`.trim()}
         onPointerMove={onPointerMove}
