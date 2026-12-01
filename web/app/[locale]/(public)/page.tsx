@@ -53,45 +53,42 @@ export const SITE_CATALOG = [
     hoverFormula: 'Cu + 2 AgNO₃ → Cu(NO₃)₂ + 2 Ag↓',
     chips: ['по методичке', 'ярко', '14+'],
     stats: { reagents: 18, instruments: 12, reactions: 161 },
-    staggerOffset: 0,
   },
   {
     sku: 'X-MINI',
     slug: 'mini-himichka',
     name: 'Мини-Химичка',
     shortDescription:
-      'Те же реакции, компактнее. Базовая посуда, идеален как первый набор или подарок.',
+      'Те же 17 реактивов, что в Химичке 3.0, плюс фенолфталеин — в компактной коробке. Внутри две пробирки, ложка-шпатель и пипетка Пастера, методичка электронная, общая с Химичкой 3.0.',
     priceRub: 1699,
     emphasisWord: 'Мини-',
     hoverFormula: 'Pocket lab · 18 реактивов',
     chips: ['подарок', '14+'],
     stats: { reagents: 18, instruments: 4, reactions: 161 },
-    staggerOffset: 4, // rem
   },
   {
     sku: 'X-EL',
     slug: 'elektrohimichka',
     name: 'Электрохимичка',
-    shortDescription: 'Электролиз, гальваника, батарея. Полный комплект для опытов с током.',
+    shortDescription:
+      'Опыты с током: электролиз растворов, ОВР и процессы на электродах. Внутри 13 реактивов, блок питания и батарейки, графитовые стержни, провода с зажимами, очки, перчатки и Электрометодичка.',
     priceRub: 3190,
     emphasisWord: 'Электро',
     hoverFormula: '2 H₂O → 2 H₂↑ + O₂↑',
     chips: ['ток', 'гальваника', '14+'],
     stats: { reagents: 14, instruments: 20, reactions: 74 },
-    staggerOffset: 8, // rem
   },
   {
     sku: 'X-OGE',
     slug: 'bolshoi-nabor-dlya-oge',
     name: 'Химичка ОГЭ',
     shortDescription:
-      'Подготовка к экспериментальной части ОГЭ по химии: 29 реактивов, 2 индикатора, методичка на 110+ реакций.',
+      'Для подготовки к заданию 23 ОГЭ по химии: 29 реактивов и 2 индикатора, штатив и пробирки, бумажная методичка на 110+ реакций и месяц доступа к модулю ОГЭ на учебной платформе.',
     priceRub: 3590,
     emphasisWord: 'ОГЭ',
     hoverFormula: 'CuSO₄ + Fe → FeSO₄ + Cu↓',
     chips: ['ОГЭ', 'методичка', '9 класс'],
     stats: { reagents: 29, instruments: 5, reactions: 110 },
-    staggerOffset: 4, // rem
   },
 ] as const
 
@@ -245,10 +242,9 @@ export default async function HomePage({ params }: Props) {
       {/* 1. Hero — промо-слайдер из трёх баннеров, по макету Figma (баннеры, 144:4627…) */}
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />
 
-      {/* 2. v3 Catalog — ряд из четырёх наборов одной высоты лесенкой (LAB CREAM).
-          Лесенка — сдвигом (translate), а не отступом: ячейки сетки остаются
-          одной высоты, а снизу секции оставлен запас под сдвиг. */}
-      <section className="px-6 py-32 lg:pb-64 relative">
+      {/* 2. v3 Catalog — ряд из четырёх наборов одной высоты, ровно по верхнему
+          краю: кнопки у всех карточек на одной линии. */}
+      <section className="px-6 py-32 relative">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
           <div className="flex justify-between items-end mb-24 gap-8 flex-wrap">
             <div>
@@ -260,12 +256,6 @@ export default async function HomePage({ params }: Props) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {flagships.map((entry) => {
-              const stagger =
-                entry.staggerOffset === 0
-                  ? ''
-                  : entry.staggerOffset === 4
-                    ? 'lg:translate-y-16'
-                    : 'lg:translate-y-32'
               // Synthetic Product fallback when slug doesn't resolve in DB.
               // Should be unreachable in prod (drift test catches misses at
               // CI), but we degrade gracefully here so the page still renders.
@@ -292,7 +282,7 @@ export default async function HomePage({ params }: Props) {
                 updatedAt: '',
               }
               return (
-                <div key={entry.slug} className={stagger}>
+                <div key={entry.slug} className="h-full">
                   <ProductCard
                     product={product}
                     emphasisWord={entry.emphasisWord}
