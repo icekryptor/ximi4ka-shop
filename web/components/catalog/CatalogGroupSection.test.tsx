@@ -20,11 +20,12 @@ function renderSection(props: Partial<Parameters<typeof CatalogGroupSection>[0]>
 }
 
 describe('CatalogGroupSection', () => {
-  it('renders the category title in Mazzard light italic (Figma «Каталог — 1440»)', () => {
+  it('renders the category title in the display font, semibold and upright', () => {
     renderSection()
     const heading = screen.getByRole('heading', { level: 2, name: 'Реактивы' })
     expect(heading).toHaveAttribute('id', 'cat-1')
-    expect(heading).toHaveClass('font-lj-mazzard', 'font-light', 'italic')
+    expect(heading).toHaveClass('font-lj-display', 'font-semibold')
+    expect(heading).not.toHaveClass('italic')
     expect(screen.getByRole('region', { name: 'Реактивы' })).toBeInTheDocument()
   })
 

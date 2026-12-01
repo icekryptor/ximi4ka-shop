@@ -31,6 +31,13 @@ export type {
 } from './types/notifications.js'
 
 export type { MaterialLeadRequest, MaterialLeadSource } from './types/materialLead.js'
+export type {
+  DesignRequestArea,
+  DesignRequestDto,
+  DesignRequestInput,
+  DesignRequestStatus,
+  DesignRequestUpdate,
+} from './types/designRequest.js'
 
 export type { AccountMaterial, MaterialKind, PublicOrderMaterial } from './types/materials.js'
 

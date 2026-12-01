@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MAX_PAYMENT_SURCHARGE_PERCENT } from '@ximi4ka-shop/shared/types/payment'
 import {
   ApiError,
@@ -10,6 +10,7 @@ import {
   type Testimonial,
   type TrustStripItem,
 } from '@/lib/adminApi'
+import { SaveBar, useSaveShortcut } from './SaveBar'
 
 // Hard caps mirror the zod schema in api/src/routes/admin/settings.ts so the
 // admin form can pre-emptively hide the "+" buttons when they'd be rejected.
@@ -163,8 +164,11 @@ export function SettingsForm({ initial }: Props) {
     }
   }
 
+  const formRef = useRef<HTMLFormElement>(null)
+  useSaveShortcut(formRef, submitting)
+
   return (
-    <form onSubmit={handleSubmit} aria-label="Настройки сайта" className="space-y-6">
+    <form ref={formRef} onSubmit={handleSubmit} aria-label="Настройки сайта" className="space-y-6">
       <Section title="Аналитика">
         <Field label="Яндекс.Метрика (ID счётчика)" htmlFor="metrika-id">
           <input
@@ -645,26 +649,12 @@ export function SettingsForm({ initial }: Props) {
         </div>
       </Section>
 
-      {formError || apiError ? (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">
-          {formError ?? apiError?.message}
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-5 py-2.5 rounded-full bg-brand text-white font-semibold disabled:opacity-50"
-        >
-          {submitting ? 'Сохранение...' : 'Сохранить'}
-        </button>
-        {savedAt ? (
-          <span role="status" className="text-sm text-green-700" data-testid="saved-indicator">
-            Сохранено ✓
-          </span>
-        ) : null}
-      </div>
+      <SaveBar
+        submitting={submitting}
+        label={'Сохранить'}
+        savedAt={savedAt}
+        error={formError ?? apiError?.message ?? null}
+      />
     </form>
   )
 }

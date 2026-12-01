@@ -192,6 +192,28 @@ describe('HomePage: блок «Заказ и доставка»', () => {
   })
 })
 
+describe('HomePage: блок «Готовые наборы»', () => {
+  it('карточки наборов стоят ровно по верхнему краю, без лесенки, и тянутся на высоту ряда', async () => {
+    const { render, screen } = await import('@testing-library/react')
+    vi.spyOn(api, 'getPage').mockRejectedValue(new Error('down'))
+    vi.spyOn(api, 'listPublishedProducts').mockRejectedValue(new Error('down'))
+    vi.spyOn(api, 'getPublicSettings').mockRejectedValue(new Error('down'))
+    vi.spyOn(api, 'listCategories').mockRejectedValue(new Error('down'))
+
+    render(await HomePage({ params: Promise.resolve({ locale: 'ru' }) }))
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'Готовые наборы' })
+    const section = heading.closest('section')!
+    // ProductCard здесь заглушка — проверяем ячейки сетки, в которых стоят карточки.
+    const cells = section.querySelectorAll('.grid > div')
+    expect(cells).toHaveLength(4)
+    cells.forEach((cell) => {
+      expect(cell.className).not.toMatch(/translate-y/)
+      expect(cell).toHaveClass('h-full')
+    })
+  })
+})
+
 describe('HomePage: отзывы', () => {
   // restoreAllMocks сбросил бы и vi.fn из vi.mock выше — восстанавливаем только свои spy.
   let spies: { mockRestore: () => void }[] = []

@@ -1,4 +1,5 @@
 import { Header } from '@/components/Header'
+import { PageAurora } from '@/components/ui/PageAurora'
 import { SignedInHintScript } from '@/components/SignedInHintScript'
 import { Footer } from '@/components/Footer'
 import { CartDrawer } from '@/components/CartDrawer'
@@ -23,6 +24,7 @@ export default async function PublicLayout({ children }: Readonly<{ children: Re
       <JsonLd data={websiteJsonLd()} />
       {/* Статичный скрипт: до отрисовки шапки помечает html[data-signed-in] по cookie. */}
       <SignedInHintScript />
+      <PageAurora />
       <Header
         headerPromoText={settings?.headerPromoText ?? null}
         coinsEnabled={settings?.coins != null}

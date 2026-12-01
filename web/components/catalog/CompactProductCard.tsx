@@ -18,7 +18,7 @@ interface Props {
 
 /**
  * Компактная карточка каталога для реактивов/оборудования (Figma «Карточки»,
- * Density=Compact): квадратное фото, название в 1–2 строки, цена, степпер
+ * Density=Compact): плитка на лёгком стекле, квадратное фото со срезанными углами, название в 1–2 строки, цена, степпер
  * количества и кнопка корзины. Клиентская — держит выбранное количество,
  * которое AddToCartButton добавляет разом (проп quantity).
  *
@@ -36,14 +36,14 @@ export function CompactProductCard({ product, images, imageLoading = 'lazy' }: P
 
   return (
     <article
-      className="@container group/compact lj-lift flex flex-col bg-transparent"
+      className="@container group/compact lj-lift x-glass x-glass-frost x-glass-lite flex flex-col rounded-[var(--x-radius-md)] p-1"
       data-density="compact"
     >
       <Link href={`/product/${product.slug}`} className="block">
         {images.length === 0 ? (
           <SpecimenCard sku={sku} size="pdp" className="rounded-[var(--radius-lj-bright-sm)]" />
         ) : (
-          <div className="relative aspect-square bg-white rounded-[var(--radius-lj-bright-sm)] border border-[var(--color-lj-rule)] overflow-hidden transition-[border-color,box-shadow] duration-500 group-hover/compact:border-[var(--color-lj-brand)] group-hover/compact:shadow-[var(--shadow-lj-bright)]">
+          <div className="x-cut relative aspect-square overflow-hidden bg-white [--x-cut:12px]">
             <Image
               src={images[0].url}
               alt={images[0].alt}
@@ -56,11 +56,11 @@ export function CompactProductCard({ product, images, imageLoading = 'lazy' }: P
         )}
       </Link>
 
-      <div className="pt-3 flex flex-col gap-2 flex-1 md:pt-2.5 md:gap-2.5">
+      <div className="px-2 pb-2 pt-3 flex flex-col gap-2 flex-1 md:pt-2.5 md:gap-2.5">
         <span className="md:hidden font-lj-mazzard font-bold text-sm leading-[1.18] text-[var(--color-lj-ink)] opacity-55">
           № {sku}
         </span>
-        <h3 className="font-lj-mazzard text-[0.9375rem] leading-[1.2] line-clamp-2 min-h-[2.4em]">
+        <h3 className="font-lj-display text-[0.9375rem] leading-[1.2] line-clamp-2 min-h-[2.4em] font-semibold">
           <Link href={`/product/${product.slug}`}>{product.name}</Link>
         </h3>
 

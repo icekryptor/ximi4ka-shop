@@ -91,7 +91,7 @@ function MetaRow({
       </span>
       <span
         data-testid={testId}
-        className="font-lj-display font-[700] text-lg tracking-[-0.02em] text-[var(--color-lj-bone)]"
+        className="font-lj-display text-lg tracking-[-0.02em] text-[var(--color-lj-bone)] font-semibold"
       >
         {children}
       </span>
@@ -193,9 +193,9 @@ export function OrderStatusView({
 
   if (error === 'not_found') {
     return (
-      <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+      <section className="px-6 py-16 min-h-[70vh]">
         <div className="max-w-[var(--max-lj-narrow)] mx-auto flex flex-col items-start gap-6">
-          <h1 className="font-lj-display font-[900] text-[clamp(2rem,4vw,3.5rem)] leading-[0.95] tracking-[-0.045em] m-0 text-[var(--color-lj-ink)]">
+          <h1 className="font-lj-display text-[clamp(2rem,4vw,3.5rem)] leading-[0.95] tracking-[-0.045em] m-0 text-[var(--color-lj-ink)] font-bold">
             Заказ не найден
           </h1>
           <p className="text-lg text-[var(--color-lj-ink)] opacity-70 m-0 max-w-[48ch]">
@@ -204,7 +204,7 @@ export function OrderStatusView({
           </p>
           <Link
             href="/orders/track"
-            className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+            className="inline-flex items-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
           >
             Отследить заказ →
           </Link>
@@ -214,12 +214,12 @@ export function OrderStatusView({
   }
 
   return (
-    <section className="bg-[var(--color-lj-cream)] px-6 py-16 min-h-[70vh]">
+    <section className="px-6 py-16 min-h-[70vh]">
       <div className="max-w-[var(--max-lj-narrow)] mx-auto">
         {celebrate ? (
           <header className="mb-12">
-            <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] m-0 mb-6 text-[var(--color-lj-ink)]">
-              Заказ <span className="italic text-[var(--color-lj-brand)]">принят!</span>
+            <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] m-0 mb-6 text-[var(--color-lj-ink)] font-bold">
+              Заказ <span className="text-[var(--color-lj-brand)]">принят!</span>
             </h1>
             <div className="max-w-[56ch]">
               <p className="font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.08em] opacity-70 mb-3">
@@ -243,7 +243,7 @@ export function OrderStatusView({
           </header>
         ) : (
           <header className="mb-12">
-            <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] m-0 text-[var(--color-lj-ink)]">
+            <h1 className="font-lj-display text-[clamp(2.5rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] m-0 text-[var(--color-lj-ink)] font-bold">
               Статус заказа
             </h1>
           </header>
@@ -268,7 +268,7 @@ export function OrderStatusView({
 
           <p
             data-testid="order-number"
-            className="font-lj-display font-[900] leading-none tracking-[-0.045em] text-[clamp(1.75rem,4.5vw,3.25rem)] m-0 mb-10 break-all"
+            className="font-lj-display leading-none tracking-[-0.045em] text-[clamp(1.75rem,4.5vw,3.25rem)] m-0 mb-10 break-all font-semibold"
           >
             {orderNumber}
           </p>
@@ -342,7 +342,7 @@ export function OrderStatusView({
                   href={order.shipment.trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-3 mb-8 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+                  className="inline-flex items-center gap-3 mb-8 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
                 >
                   Отследить на cdek.ru →
                 </a>
@@ -361,7 +361,7 @@ export function OrderStatusView({
                 <a
                   href={payUrl}
                   data-testid="order-pay-link"
-                  className="inline-flex items-center gap-3 mb-8 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright"
+                  className="inline-flex items-center gap-3 mb-8 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
                 >
                   Оплатить →
                 </a>

@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { AppDataSource } from '../config/dataSource.js'
-import { AddGiftAddons1790880000000 } from '../migrations/1790880000000-AddGiftAddons.js'
+import { AddGiftAddons1790900000000 } from '../migrations/1790900000000-AddGiftAddons.js'
 
 // Миграция колонок products.is_addon и orders.gift_message проверяется на
 // тестовой базе (globalSetup уже накатил её). Тест лежит не в src/migrations:
@@ -33,7 +33,7 @@ describe('миграция AddGiftAddons', () => {
   })
 
   it('down снимает обе колонки, up возвращает их без потери строк', async () => {
-    const migration = new AddGiftAddons1790880000000()
+    const migration = new AddGiftAddons1790900000000()
     const qr = AppDataSource.createQueryRunner()
     try {
       await AppDataSource.query('TRUNCATE TABLE "products" RESTART IDENTITY CASCADE')
@@ -64,7 +64,7 @@ describe('миграция AddGiftAddons', () => {
   })
 
   it('up идемпотентна: повторный накат (или ручной ALTER до деплоя) не падает', async () => {
-    const migration = new AddGiftAddons1790880000000()
+    const migration = new AddGiftAddons1790900000000()
     const qr = AppDataSource.createQueryRunner()
     try {
       await migration.up(qr)

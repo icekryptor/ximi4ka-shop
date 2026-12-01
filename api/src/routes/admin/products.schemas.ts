@@ -22,6 +22,8 @@ const ProductBaseSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'slug must be lowercase kebab-case'),
   sku: z.string().max(64).nullable().optional(),
   name: z.string().min(1).max(500),
+  // Полный заголовок H1 страницы товара; null — витрина берёт name.
+  h1: z.string().max(255).nullable().optional(),
   shortDescription: z.string().max(2000).nullable().optional(),
   longDescriptionBlocks: z.array(z.unknown()),
   priceRub: z.number().int().nonnegative(),

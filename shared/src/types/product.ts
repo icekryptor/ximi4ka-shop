@@ -14,7 +14,14 @@ export interface Product {
   id: string
   slug: string
   sku: string | null
+  /** Короткое название: карточки каталога, корзина, заказы («Химичка 3.0»). */
   name: string
+  /**
+   * Полный заголовок страницы товара с ключом («Набор химика для опытов
+   * Химичка 3.0»): H1, AMP, Турбо, JSON-LD, YML. Пусто — берётся `name`.
+   * Необязателен в типе, чтобы фикстуры витрины не обязаны были его знать.
+   */
+  h1?: string | null
   shortDescription: string | null
   longDescriptionBlocks: unknown[]
   priceRub: number

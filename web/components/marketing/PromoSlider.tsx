@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
-import { GridOverlay } from '@/components/ui/GridOverlay'
 import { slideTitle, type PromoSlide } from '@/lib/promoSlides'
 import { PromoSlideArt } from './PromoSlideArt'
 
@@ -14,7 +13,7 @@ interface Props {
   autoPlayMs?: number
 }
 
-const CTA_CLASS = 'lj-btn lj-btn-white rounded-[4px] px-7 py-4 max-sm:w-full'
+const CTA_CLASS = 'lj-btn x-btn lj-btn-white rounded-[4px] px-7 py-4 max-sm:w-full'
 
 /**
  * Промо-слайдер первого экрана: три баннера из Figma («баннеры», 1440×760).
@@ -141,17 +140,16 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   ? 'visible z-[2] opacity-100 transition-opacity duration-500'
                   : 'invisible z-[1] opacity-0 transition-[opacity,visibility] delay-500 duration-0'
               }`}
-              style={{ background: slide.background }}
+              data-theme={slide.theme}
+              style={{ background: 'var(--theme-gradient)' }}
             >
-              <GridOverlay surface="bright" />
-
               <div
                 className="relative z-[2] flex flex-col items-start gap-[30px] xl:absolute xl:left-[calc(var(--u)*80)] xl:top-1/2 xl:w-[calc(var(--u)*680)] xl:-translate-y-1/2 xl:gap-[calc(var(--u)*30)]"
                 style={
                   slide.leadWidth ? ({ '--lead-w': slide.leadWidth } as CSSProperties) : undefined
                 }
               >
-                <h2 className="font-lj-mazzard text-[clamp(1.625rem,7.6vw,4.5rem)] font-light italic leading-[1.1] tracking-[-0.045em] xl:whitespace-nowrap xl:text-[length:calc(var(--u)*72)]">
+                <h2 className="font-lj-display text-[clamp(1.625rem,7.6vw,4.5rem)] leading-[1.1] tracking-[-0.045em] xl:whitespace-nowrap xl:text-[length:calc(var(--u)*72)] font-semibold">
                   {slide.titleLines.map((line, n) => (
                     <Fragment key={line}>
                       {n > 0 && (

@@ -67,7 +67,7 @@ export function BlogPostCard({ post }: Props) {
           </time>
         </p>
 
-        <h3 className="font-lj-display font-[700] text-[clamp(1.375rem,1.9vw,1.75rem)] leading-[1.05] tracking-[-0.035em] mb-3">
+        <h3 className="font-lj-display text-[clamp(1.375rem,1.9vw,1.75rem)] leading-[1.05] tracking-[-0.035em] mb-3 font-semibold">
           <Link
             href={href}
             className="transition-colors group-hover/bcard:text-[var(--color-lj-brand-deep)]"

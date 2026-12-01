@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { StockStatus } from '@ximi4ka-shop/shared'
 import { ImageUploadField, MultiImageUploadField } from './ImageUploadField'
 import { BlockEditor } from './block-editor/BlockEditor'
@@ -8,6 +8,7 @@ import { ApiError, type AdminProduct, type AdminProductInput } from '@/lib/admin
 import { ProductCategoriesField, useAdminCategories } from './ProductCategoriesField'
 import { LanguageTabs, countFilled } from './LanguageTabs'
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n'
+import { SaveBar, useSaveShortcut } from './SaveBar'
 
 // Which fields we consider for EN completeness. We keep the list
 // small on purpose — admins translate top-of-funnel SEO copy first;
@@ -20,6 +21,9 @@ interface Props {
   onSubmit: (input: AdminProductInput) => Promise<void>
   submitting: boolean
   error?: ApiError | null
+  // Метка времени последнего успешного сохранения — родитель ставит её после
+  // ответа API, форма на пару секунд показывает «Сохранено» у кнопки.
+  savedAt?: number | null
 }
 
 const SLUG_RE = /^[a-z0-9-]+$/
@@ -31,9 +35,10 @@ interface ImageItem {
 
 // Controlled create/edit form. Groups inputs by section; keeps local state
 // only (the parent decides how to submit).
-export function ProductForm({ mode, initialValue, onSubmit, submitting, error }: Props) {
+export function ProductForm({ mode, initialValue, onSubmit, submitting, error, savedAt }: Props) {
   const [slug, setSlug] = useState(initialValue?.slug ?? '')
   const [name, setName] = useState(initialValue?.name ?? '')
+  const [h1, setH1] = useState(initialValue?.h1 ?? '')
   const [sku, setSku] = useState(initialValue?.sku ?? '')
   const [priceRub, setPriceRub] = useState<number>(initialValue?.priceRub ?? 0)
   const [compareAt, setCompareAt] = useState<number | ''>(initialValue?.compareAtPriceRub ?? '')
@@ -92,6 +97,8 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
   const slugInvalid = slug !== '' && !SLUG_RE.test(slug)
 
   const disabled = useMemo(() => submitting, [submitting])
+  const formRef = useRef<HTMLFormElement>(null)
+  useSaveShortcut(formRef, disabled)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -113,6 +120,7 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
     const input: AdminProductInput = {
       slug,
       name: name.trim(),
+      h1: h1.trim() || null,
       sku: sku.trim() || null,
       priceRub: Math.trunc(priceRub),
       compareAtPriceRub: compareAt === '' ? null : Math.trunc(Number(compareAt)),
@@ -163,6 +171,7 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       aria-label={mode === 'create' ? 'Создание товара' : 'Редактирование товара'}
       className="space-y-8"
@@ -192,15 +201,35 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
           />
         </Field>
         {activeLocale === DEFAULT_LOCALE ? (
-          <Field label="Название" htmlFor="name">
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="input"
-            />
-          </Field>
+          <>
+            <Field
+              label="Название"
+              htmlFor="name"
+              hint="Короткое: карточки каталога, корзина, заказы. Например, «Химичка 3.0»."
+            >
+              <input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="input"
+              />
+            </Field>
+            <Field
+              label="Заголовок H1 на странице товара"
+              htmlFor="h1"
+              hint="Полный, с ключом: «Набор химика для опытов Химичка 3.0». Также идёт в YML, Турбо и разметку. Пусто — берётся название."
+            >
+              <input
+                id="h1"
+                value={h1}
+                onChange={(e) => setH1(e.target.value)}
+                placeholder={name}
+                maxLength={255}
+                className="input"
+              />
+            </Field>
+          </>
         ) : (
           <Field label="Название (EN)" htmlFor="name-en">
             <input
@@ -376,26 +405,20 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
         </label>
       </Section>
 
-      {formError || error ? (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">
-          {formError ??
-            (error
-              ? error.code === 'slug_conflict'
-                ? 'Товар с таким slug уже существует.'
-                : error.message
-              : '')}
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={disabled}
-          className="px-5 py-2.5 rounded-full bg-brand text-white font-semibold disabled:opacity-50"
-        >
-          {submitting ? 'Сохранение...' : mode === 'create' ? 'Создать' : 'Сохранить'}
-        </button>
-      </div>
+      <SaveBar
+        submitting={submitting}
+        disabled={disabled}
+        label={mode === 'create' ? 'Создать' : 'Сохранить'}
+        savedAt={savedAt}
+        error={
+          formError ??
+          (error
+            ? error.code === 'slug_conflict'
+              ? 'Товар с таким slug уже существует.'
+              : error.message
+            : null)
+        }
+      />
     </form>
   )
 }
@@ -422,11 +445,13 @@ function Field({
   label,
   htmlFor,
   error,
+  hint,
   children,
 }: {
   label: string
   htmlFor: string
   error?: string
+  hint?: string
   children: React.ReactNode
 }) {
   return (
@@ -435,6 +460,7 @@ function Field({
         {label}
       </label>
       {children}
+      {hint ? <div className="mt-1 text-xs text-brand-text-secondary">{hint}</div> : null}
       {error ? <div className="mt-1 text-xs text-red-600">{error}</div> : null}
     </div>
   )

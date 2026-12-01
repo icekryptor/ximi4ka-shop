@@ -64,7 +64,7 @@ export default async function HimikoinyPage({ params }: Props) {
     <LabSection variant="cream" className="px-6 pt-12 pb-24">
       <div className="mx-auto flex max-w-[var(--max-lj-content)] flex-col gap-10">
         <header className="flex max-w-[48rem] flex-col gap-4">
-          <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] font-[900] leading-[0.95] tracking-[-0.045em]">
+          <h1 className="font-lj-display text-[clamp(2.25rem,5vw,4rem)] leading-[0.95] tracking-[-0.045em] font-bold">
             Химикоины
           </h1>
           <p className="font-lj-body text-lg opacity-80">Правила программы кэшбека.</p>
@@ -72,7 +72,10 @@ export default async function HimikoinyPage({ params }: Props) {
 
         {sections.map((s, i) => (
           <section key={s.title} aria-labelledby={`rule-${i}`} className="flex flex-col gap-3">
-            <h2 id={`rule-${i}`} className="font-lj-display text-2xl font-[700] tracking-[-0.03em]">
+            <h2
+              id={`rule-${i}`}
+              className="font-lj-display text-2xl tracking-[-0.03em] font-semibold"
+            >
               {s.title}
             </h2>
             <p className="m-0 max-w-[48rem] font-lj-body text-base leading-[1.6]">{s.text}</p>

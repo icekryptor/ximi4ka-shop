@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { ProductForm } from './ProductForm'
-import { adminListCategories, type AdminProductInput } from '@/lib/adminApi'
+import { ApiError, adminListCategories, type AdminProductInput } from '@/lib/adminApi'
 
 vi.mock('@/lib/adminApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/adminApi')>()),
@@ -115,6 +115,38 @@ describe('ProductForm', () => {
     const input = onSubmit.mock.calls[0][0]
     expect(input.images).toEqual([{ url: '/uploads/a.webp', alt: 'А' }])
     expect(input.translations?.gallery).toBeUndefined()
+  })
+
+  it('полный заголовок H1: подставляет текущий, пустой отправляет как null', async () => {
+    const onSubmit = vi.fn<(input: AdminProductInput) => Promise<void>>(async () => undefined)
+    const initialValue = {
+      ...EDIT_PRODUCT,
+      name: 'Химичка ОГЭ',
+      h1: 'Набор химика для опытов Химичка ОГЭ',
+    } as unknown as Parameters<typeof ProductForm>[0]['initialValue']
+    render(
+      <ProductForm
+        mode="edit"
+        initialValue={initialValue}
+        onSubmit={onSubmit}
+        submitting={false}
+      />,
+    )
+    const field = screen.getByLabelText('Заголовок H1 на странице товара')
+    expect(field).toHaveValue('Набор химика для опытов Химичка ОГЭ')
+    expect(field).toHaveAttribute('placeholder', 'Химичка ОГЭ')
+    fireEvent.change(field, { target: { value: '  Набор химика для опытов ОГЭ  ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Химичка ОГЭ',
+      h1: 'Набор химика для опытов ОГЭ',
+    })
+
+    fireEvent.change(field, { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    expect(onSubmit.mock.calls[1][0].h1).toBeNull()
   })
 
   it('отправляет флаг «Купить в 1 клик через Яндекс»', async () => {
@@ -238,6 +270,75 @@ describe('ProductForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
       expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('categoryIds')
+    })
+  })
+
+  // Форма товара длинная: чтобы сохранить, приходилось скроллить до самого низа.
+  describe('плавающая кнопка сохранения', () => {
+    const editValue = EDIT_PRODUCT as unknown as Parameters<typeof ProductForm>[0]['initialValue']
+
+    it('кнопка закреплена в углу экрана, а не в конце формы', () => {
+      render(
+        <ProductForm
+          mode="edit"
+          initialValue={editValue}
+          onSubmit={async () => undefined}
+          submitting={false}
+        />,
+      )
+      const bar = screen.getByRole('button', { name: 'Сохранить' }).closest('[data-save-bar]')
+      expect(bar).not.toBeNull()
+      expect(bar).toHaveClass('fixed')
+    })
+
+    it('ошибка сохранения видна рядом с плавающей кнопкой', () => {
+      render(
+        <ProductForm
+          mode="edit"
+          initialValue={editValue}
+          onSubmit={async () => undefined}
+          submitting={false}
+          error={new ApiError(409, 'slug_conflict', 'conflict')}
+        />,
+      )
+      const bar = screen.getByRole('button', { name: 'Сохранить' }).closest('[data-save-bar]')
+      expect(within(bar as HTMLElement).getByRole('alert')).toHaveTextContent(
+        'Товар с таким slug уже существует.',
+      )
+    })
+
+    it.each([
+      ['Ctrl+S', { ctrlKey: true }],
+      ['Cmd+S', { metaKey: true }],
+    ])('%s сохраняет форму', async (_name, mods) => {
+      const onSubmit = vi.fn<(input: AdminProductInput) => Promise<void>>(async () => undefined)
+      render(
+        <ProductForm mode="edit" initialValue={editValue} onSubmit={onSubmit} submitting={false} />,
+      )
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', ...mods })
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    })
+
+    it('S без модификатора форму не отправляет', () => {
+      const onSubmit = vi.fn<(input: AdminProductInput) => Promise<void>>(async () => undefined)
+      render(
+        <ProductForm mode="edit" initialValue={editValue} onSubmit={onSubmit} submitting={false} />,
+      )
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS' })
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('после успешного сохранения показывает «Сохранено»', () => {
+      render(
+        <ProductForm
+          mode="edit"
+          initialValue={editValue}
+          onSubmit={async () => undefined}
+          submitting={false}
+          savedAt={Date.now()}
+        />,
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('Сохранено')
     })
   })
 })

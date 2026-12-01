@@ -85,8 +85,8 @@ export default async function BlogListPage({ params, searchParams }: Props) {
       {/* B. Блог (LAB CREAM) — v3 LJ hero */}
       <LabSection variant="cream" className="px-6 pt-12 pb-16">
         <div className="max-w-[var(--max-lj-content)] mx-auto">
-          <h1 className="font-lj-display font-[900] text-[clamp(2.5rem,6vw,5rem)] leading-[0.92] tracking-[-0.045em] mb-6">
-            <em className="italic text-[var(--color-lj-brand)] font-[900]">Блог</em> о химии
+          <h1 className="font-lj-display text-[clamp(2.5rem,6vw,5rem)] leading-[0.92] tracking-[-0.045em] mb-6 font-bold">
+            <em className="text-[var(--color-lj-brand)]">Блог</em> о химии
           </h1>
           <p className="text-xl leading-[1.45] opacity-78 max-w-[48ch]">
             Записи из лаборатории: как устроены реакции, что происходит в наборах и как безопасно

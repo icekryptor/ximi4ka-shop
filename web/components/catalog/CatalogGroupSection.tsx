@@ -53,7 +53,7 @@ export function CatalogGroupSection({ headingId, title, href, layout, list, chil
       <div className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap mb-8 border-b border-[var(--color-lj-rule)] pb-4">
         <h2
           id={headingId}
-          className="font-lj-mazzard font-light italic text-[clamp(2rem,3vw,2.7rem)] leading-[0.95]"
+          className="font-lj-display text-[clamp(2rem,3vw,2.7rem)] leading-[0.95] font-semibold"
         >
           {title}
         </h2>

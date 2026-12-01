@@ -16,7 +16,7 @@ export function EaeuOrderGuide() {
     >
       <h2
         id={`${EAEU_GUIDE_ID}-title`}
-        className="font-lj-display text-2xl font-[700] tracking-[-0.03em]"
+        className="font-lj-display text-2xl tracking-[-0.03em] font-semibold"
       >
         {EAEU_GUIDE_TITLE}
       </h2>
@@ -31,7 +31,7 @@ export function EaeuOrderGuide() {
               {i + 1}
             </span>
             <div className="flex flex-col gap-1 font-lj-body">
-              <h3 className="m-0 text-base font-[700]">{step.title}</h3>
+              <h3 className="m-0 text-base font-semibold">{step.title}</h3>
               <p className="m-0 text-base leading-[1.6] opacity-85">{step.text}</p>
             </div>
           </li>

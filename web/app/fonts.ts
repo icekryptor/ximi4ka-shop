@@ -1,296 +1,109 @@
 import localFont from 'next/font/local'
 
-// Self-hosted copies of the fonts the site used to pull through
-// next/font/google. That loader downloads from Google during `next build`, and
-// from our network (the Moscow VPS included) the request fails often enough to
-// break deploys. The .woff2 files in public/fonts/<family>/ are the exact
-// files Google Fonts served — variable fonts cut into Google's unicode-range
-// subsets (OFL, licence next to each family) — so glyphs stay byte-identical.
+// Шрифты дизайн-системы 2026: Onest — текст и интерфейс, Geologica — заголовки,
+// Roboto Mono — формулы и цифры. Все три свободные (OFL, лицензия лежит рядом
+// с файлами), файлы .woff2 в public/fonts/<family>/ — вариативные, нарезанные на
+// подмножества unicode-range так же, как их отдаёт Google Fonts (взяты из Fontsource).
+// Через next/font/google не подключаем: загрузка с Google во время `next build`
+// с нашей сети (включая московский VPS) срывалась и ломала выкатку.
 //
-// One localFont() call per subset, because next/font/local applies
-// `declarations` to every file of a call and unicode-range has to differ per
-// file. Every call of a family:
-//   - names the face exactly like Google did ('Inter', not a generated name),
-//     so all subset files form one family;
-//   - lists that name again in `fallback`: Turbopack (Next 16.2) still puts the
-//     generated name ("interLatin") first in the `variable` value even when
-//     `declarations` sets font-family. No face is called "interLatin", so the
-//     browser skips it and lands on 'Inter';
-//   - declares one @font-face per weight on the same variable file, like
-//     Google's CSS — a weight that is not listed snaps to the nearest one
-//     instead of being rendered from the wght axis;
-//   - sets the family's `variable`, so every call is referenced and its CSS
-//     lands in the bundle (the class list goes on <html>); whichever class
-//     wins, the value resolves to the same family;
-//   - skips the generated metric fallback: the '<Family> Fallback' faces live
-//     in globals.css with the numbers next/font/google computed.
-// No font is preloaded (app/fonts-preload.test.ts keeps it that way). Caddy's
-// HTTP/2 (Go) shares the connection between streams round-robin and ignores
-// browser priorities, so every preloaded font steals bandwidth from the
-// render-blocking CSS. Preloading all families (196 KB) once starved the hero
-// image (PSI mobile LCP 8.9 s); preloading only IBM Plex Sans latin + cyrillic
-// (65 KB) still delayed FCP and LCP by 0.33–0.42 s on a slow-4G bench
-// (tools/perf-lab, RTT 250 ms, 1.6 Mbit/s) on home, catalog and product pages,
-// with the same CLS. Fonts load as soon as a page uses them, font-display: swap
-// + the metric fallbacks in globals.css hide the swap. The other subsets
-// download only when a page contains such characters (₽ is latin-ext, for
-// instance).
+// На каждое подмножество — свой вызов localFont(): next/font/local применяет
+// `declarations` ко всем файлам вызова, а unicode-range у файлов разный. Каждый вызов:
+//   - называет лицо настоящим именем ('Onest'), чтобы файлы сложились в одно семейство;
+//   - повторяет имя в `fallback`: Turbopack (Next 16.2) ставит в значение `variable`
+//     сгенерированное имя ("onestLatin") первым, такого лица нет, и браузер
+//     переходит к 'Onest';
+//   - у Onest и Geologica объявляет всю ось wght (100–900): промежуточные жирности
+//     (600, 800 из шкалы заголовков) рисуются точно, а не подменяются соседними;
+//   - задаёт `variable` семейства, чтобы CSS каждого вызова попал в сборку
+//     (список классов уходит на <html>);
+//   - не генерирует метрическую замену: лица '<Family> Fallback' описаны в globals.css.
 //
-// ₽ (U+20BD) sits in Google's latin-ext subset, and prices put it on the home
-// page: that alone pulled Inter latin-ext (84 KB) and IBM Plex Sans latin-ext
-// (26 KB). The glyph is cut into <family>-ruble.woff2 files of ~1 KB (pyftsubset
-// --unicodes=U+20BD on the very same latin-ext file, so the outline is
-// unchanged) and U+20BD is removed from every latin-ext range. Roboto Mono
-// has no ₽ at all, so it only loses the range. Re-cut the files if the
-// latin-ext sources are ever replaced.
+// Ни один шрифт не предзагружается (за этим следит app/fonts-preload.test.ts).
+// HTTP/2 у Caddy (Go) делит канал между потоками по кругу и не смотрит на приоритеты
+// браузера, поэтому предзагруженный шрифт отбирает полосу у блокирующего CSS:
+// на стенде «медленный 4G» (tools/perf-lab) это стоило 0,33–0,42 с FCP и LCP.
+//
+// ₽ (U+20BD) в подборках Google входит в latin-ext, а цены есть на главной: ради
+// одного знака браузер качал бы весь latin-ext. Знак вырезан в файлы
+// <family>-ruble.woff2 (~1 КБ, pyftsubset --unicodes=U+20BD из того же latin-ext),
+// а из диапазонов latin-ext U+20BD убран. В Roboto Mono знака ₽ нет вовсе.
+// При замене исходных latin-ext файлы ₽ нужно вырезать заново.
 
-// IBM Plex Sans — body copy (globals.css: --font-sans → --font-plex).
-const plexSansCyrillicExt = localFont({
+// Onest — основной текст и интерфейс (globals.css: --font-sans → --font-x-text).
+const onestCyrillicExt = localFont({
   src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic-ext.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic-ext.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic-ext.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic-ext.woff2',
-      weight: '700',
-      style: 'normal',
-    },
+    { path: '../public/fonts/onest/onest-cyrillic-ext.woff2', weight: '100 900', style: 'normal' },
   ],
   declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
+    { prop: 'font-family', value: 'Onest' },
     {
       prop: 'unicode-range',
       value: 'U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
     },
   ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
+  variable: '--font-x-text',
+  fallback: ["'Onest'", "'Onest Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const plexSansCyrillic = localFont({
-  src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-cyrillic.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
+const onestCyrillic = localFont({
+  src: [{ path: '../public/fonts/onest/onest-cyrillic.woff2', weight: '100 900', style: 'normal' }],
   declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
-    { prop: 'unicode-range', value: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116' },
-  ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const plexSansGreek = localFont({
-  src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-greek.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-greek.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-greek.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-greek.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
+    { prop: 'font-family', value: 'Onest' },
     {
       prop: 'unicode-range',
-      value: 'U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF',
+      value: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116',
     },
   ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
+  variable: '--font-x-text',
+  fallback: ["'Onest'", "'Onest Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const plexSansVietnamese = localFont({
+const onestLatinExt = localFont({
   src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-vietnamese.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-vietnamese.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-vietnamese.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-vietnamese.woff2',
-      weight: '700',
-      style: 'normal',
-    },
+    { path: '../public/fonts/onest/onest-latin-ext.woff2', weight: '100 900', style: 'normal' },
   ],
   declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
-    {
-      prop: 'unicode-range',
-      value:
-        'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB',
-    },
-  ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const plexSansLatinExt = localFont({
-  src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin-ext.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin-ext.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin-ext.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin-ext.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
+    { prop: 'font-family', value: 'Onest' },
     {
       prop: 'unicode-range',
       value:
         'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BC, U+20BE-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
     },
   ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
+  variable: '--font-x-text',
+  fallback: ["'Onest'", "'Onest Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const plexSansRuble = localFont({
-  src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-ruble.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-ruble.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-ruble.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-ruble.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
+const onestRuble = localFont({
+  src: [{ path: '../public/fonts/onest/onest-ruble.woff2', weight: '100 900', style: 'normal' }],
   declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
-    { prop: 'unicode-range', value: 'U+20BD' },
+    { prop: 'font-family', value: 'Onest' },
+    {
+      prop: 'unicode-range',
+      value: 'U+20BD',
+    },
   ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
+  variable: '--font-x-text',
+  fallback: ["'Onest'", "'Onest Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const plexSansLatin = localFont({
-  src: [
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/ibm-plex-sans/ibm-plex-sans-latin.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
+const onestLatin = localFont({
+  src: [{ path: '../public/fonts/onest/onest-latin.woff2', weight: '100 900', style: 'normal' }],
   declarations: [
-    { prop: 'font-family', value: 'IBM Plex Sans' },
-    { prop: 'font-stretch', value: '100%' },
+    { prop: 'font-family', value: 'Onest' },
     {
       prop: 'unicode-range',
       value:
         'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
     },
   ],
-  variable: '--font-plex',
-  fallback: ["'IBM Plex Sans'", "'IBM Plex Sans Fallback'"],
+  variable: '--font-x-text',
+  fallback: ["'Onest'", "'Onest Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
@@ -453,305 +266,119 @@ const robotoMonoLatin = localFont({
   preload: false,
 })
 
-// Unbounded — lj display headings (--font-lj-display).
-const unboundedCyrillicExt = localFont({
+// Geologica — заголовки (globals.css: --font-lj-display → --font-x-display).
+const geologicaCyrillicExt = localFont({
   src: [
     {
-      path: '../public/fonts/unbounded/unbounded-cyrillic-ext.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/unbounded/unbounded-cyrillic-ext.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/unbounded/unbounded-cyrillic-ext.woff2',
-      weight: '900',
+      path: '../public/fonts/geologica/geologica-cyrillic-ext.woff2',
+      weight: '100 900',
       style: 'normal',
     },
   ],
   declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
+    { prop: 'font-family', value: 'Geologica' },
     {
       prop: 'unicode-range',
       value: 'U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
     },
   ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
+  variable: '--font-x-display',
+  fallback: ["'Geologica'", "'Geologica Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const unboundedCyrillic = localFont({
-  src: [
-    { path: '../public/fonts/unbounded/unbounded-cyrillic.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-cyrillic.woff2', weight: '700', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-cyrillic.woff2', weight: '900', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
-    { prop: 'unicode-range', value: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116' },
-  ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const unboundedVietnamese = localFont({
+const geologicaCyrillic = localFont({
   src: [
     {
-      path: '../public/fonts/unbounded/unbounded-vietnamese.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/unbounded/unbounded-vietnamese.woff2',
-      weight: '700',
-      style: 'normal',
-    },
-    {
-      path: '../public/fonts/unbounded/unbounded-vietnamese.woff2',
-      weight: '900',
+      path: '../public/fonts/geologica/geologica-cyrillic.woff2',
+      weight: '100 900',
       style: 'normal',
     },
   ],
   declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
+    { prop: 'font-family', value: 'Geologica' },
     {
       prop: 'unicode-range',
-      value:
-        'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB',
+      value: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116',
     },
   ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
+  variable: '--font-x-display',
+  fallback: ["'Geologica'", "'Geologica Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const unboundedLatinExt = localFont({
+const geologicaLatinExt = localFont({
   src: [
-    { path: '../public/fonts/unbounded/unbounded-latin-ext.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-latin-ext.woff2', weight: '700', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-latin-ext.woff2', weight: '900', style: 'normal' },
+    {
+      path: '../public/fonts/geologica/geologica-latin-ext.woff2',
+      weight: '100 900',
+      style: 'normal',
+    },
   ],
   declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
+    { prop: 'font-family', value: 'Geologica' },
     {
       prop: 'unicode-range',
       value:
         'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BC, U+20BE-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
     },
   ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
+  variable: '--font-x-display',
+  fallback: ["'Geologica'", "'Geologica Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const unboundedRuble = localFont({
+const geologicaRuble = localFont({
   src: [
-    { path: '../public/fonts/unbounded/unbounded-ruble.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-ruble.woff2', weight: '700', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-ruble.woff2', weight: '900', style: 'normal' },
+    { path: '../public/fonts/geologica/geologica-ruble.woff2', weight: '100 900', style: 'normal' },
   ],
   declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
-    { prop: 'unicode-range', value: 'U+20BD' },
+    { prop: 'font-family', value: 'Geologica' },
+    {
+      prop: 'unicode-range',
+      value: 'U+20BD',
+    },
   ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
+  variable: '--font-x-display',
+  fallback: ["'Geologica'", "'Geologica Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
-const unboundedLatin = localFont({
+const geologicaLatin = localFont({
   src: [
-    { path: '../public/fonts/unbounded/unbounded-latin.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-latin.woff2', weight: '700', style: 'normal' },
-    { path: '../public/fonts/unbounded/unbounded-latin.woff2', weight: '900', style: 'normal' },
+    { path: '../public/fonts/geologica/geologica-latin.woff2', weight: '100 900', style: 'normal' },
   ],
   declarations: [
-    { prop: 'font-family', value: 'Unbounded' },
+    { prop: 'font-family', value: 'Geologica' },
     {
       prop: 'unicode-range',
       value:
         'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
     },
   ],
-  variable: '--font-lj-display',
-  fallback: ["'Unbounded'", "'Unbounded Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-
-// Inter — lj body copy (--font-lj-body).
-const interCyrillicExt = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-cyrillic-ext.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-cyrillic-ext.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-cyrillic-ext.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    {
-      prop: 'unicode-range',
-      value: 'U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
-    },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interCyrillic = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-cyrillic.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-cyrillic.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-cyrillic.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    { prop: 'unicode-range', value: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116' },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interGreekExt = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-greek-ext.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-greek-ext.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-greek-ext.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    { prop: 'unicode-range', value: 'U+1F00-1FFF' },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interGreek = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-greek.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-greek.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-greek.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    {
-      prop: 'unicode-range',
-      value: 'U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF',
-    },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interVietnamese = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-vietnamese.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-vietnamese.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-vietnamese.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    {
-      prop: 'unicode-range',
-      value:
-        'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB',
-    },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interLatinExt = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-latin-ext.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-latin-ext.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-latin-ext.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    {
-      prop: 'unicode-range',
-      value:
-        'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BC, U+20BE-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
-    },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interRuble = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-ruble.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-ruble.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-ruble.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    { prop: 'unicode-range', value: 'U+20BD' },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
-  adjustFontFallback: false,
-  preload: false,
-})
-const interLatin = localFont({
-  src: [
-    { path: '../public/fonts/inter/inter-latin.woff2', weight: '400', style: 'normal' },
-    { path: '../public/fonts/inter/inter-latin.woff2', weight: '500', style: 'normal' },
-    { path: '../public/fonts/inter/inter-latin.woff2', weight: '700', style: 'normal' },
-  ],
-  declarations: [
-    { prop: 'font-family', value: 'Inter' },
-    {
-      prop: 'unicode-range',
-      value:
-        'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
-    },
-  ],
-  variable: '--font-lj-body',
-  fallback: ["'Inter'", "'Inter Fallback'"],
+  variable: '--font-x-display',
+  fallback: ["'Geologica'", "'Geologica Fallback'"],
   adjustFontFallback: false,
   preload: false,
 })
 
 export const fontVariables = [
-  plexSansCyrillicExt,
-  plexSansCyrillic,
-  plexSansGreek,
-  plexSansVietnamese,
-  plexSansLatinExt,
-  plexSansRuble,
-  plexSansLatin,
+  onestCyrillicExt,
+  onestCyrillic,
+  onestLatinExt,
+  onestRuble,
+  onestLatin,
   robotoMonoCyrillicExt,
   robotoMonoCyrillic,
   robotoMonoGreek,
   robotoMonoVietnamese,
   robotoMonoLatinExt,
   robotoMonoLatin,
-  unboundedCyrillicExt,
-  unboundedCyrillic,
-  unboundedVietnamese,
-  unboundedLatinExt,
-  unboundedRuble,
-  unboundedLatin,
-  interCyrillicExt,
-  interCyrillic,
-  interGreekExt,
-  interGreek,
-  interVietnamese,
-  interLatinExt,
-  interRuble,
-  interLatin,
+  geologicaCyrillicExt,
+  geologicaCyrillic,
+  geologicaLatinExt,
+  geologicaRuble,
+  geologicaLatin,
 ]
   .map((font) => font.variable)
   .join(' ')

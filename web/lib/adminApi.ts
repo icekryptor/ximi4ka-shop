@@ -3,6 +3,9 @@ import type {
   AdminCustomersPage,
   BlogPost,
   CdekShipmentDto,
+  DesignRequestDto,
+  DesignRequestInput,
+  DesignRequestUpdate,
   OrderDto,
   OrderNotificationDto,
   OrderStatus,
@@ -51,6 +54,8 @@ export interface AdminProductInput {
   slug: string
   sku?: string | null
   name: string
+  /** Полный заголовок H1 страницы товара; null — витрина берёт name. */
+  h1?: string | null
   shortDescription?: string | null
   longDescriptionBlocks?: unknown[]
   priceRub: number
@@ -713,6 +718,29 @@ export async function adminAdjustCoins(
   const body = await authedRequest<{ data: { balance: number } }>(
     `/api/admin/customers/${encodeURIComponent(id)}/coins`,
     { method: 'POST', body: JSON.stringify(input) },
+  )
+  return body.data
+}
+
+// --- design requests ---
+
+export async function adminCreateDesignRequest(
+  input: DesignRequestInput,
+): Promise<DesignRequestDto> {
+  const body = await authedRequest<{ data: DesignRequestDto }>(`/api/admin/design-requests`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return body.data
+}
+
+export async function adminUpdateDesignRequest(
+  id: string,
+  patch: DesignRequestUpdate,
+): Promise<DesignRequestDto> {
+  const body = await authedRequest<{ data: DesignRequestDto }>(
+    `/api/admin/design-requests/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(patch) },
   )
   return body.data
 }

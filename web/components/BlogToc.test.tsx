@@ -28,6 +28,15 @@ describe('BlogToc', () => {
     expect(entries.map((li) => li.getAttribute('data-level'))).toEqual(['2', '3', '2'])
   })
 
+  it('компактное: разделы h2 пронумерованы, h3 без номера, на sm+ две колонки', () => {
+    const { container } = render(<BlogToc items={items} />)
+    const entries = screen.getAllByRole('listitem')
+    expect(
+      entries.map((li) => li.querySelector('[aria-hidden="true"]')?.textContent ?? null),
+    ).toEqual(['01', null, '02'])
+    expect(container.querySelector('ol')!.className).toContain('sm:columns-2')
+  })
+
   it('меньше трёх заголовков — оглавления нет', () => {
     const { container } = render(<BlogToc items={items.slice(0, 2)} />)
     expect(container).toBeEmptyDOMElement()

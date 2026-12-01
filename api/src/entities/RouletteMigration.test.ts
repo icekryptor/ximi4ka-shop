@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { AppDataSource } from '../config/dataSource.js'
-import { AddRoulette1790890000000 } from '../migrations/1790890000000-AddRoulette.js'
+import { AddRoulette1790910000000 } from '../migrations/1790910000000-AddRoulette.js'
 
 // Миграция рулетки проверяется на тестовой базе (globalSetup уже накатил её).
 // Тест лежит не в src/migrations: оттуда TypeORM подхватывает все *.ts как миграции.
@@ -48,7 +48,7 @@ describe('миграция AddRoulette', () => {
   })
 
   it('up идемпотентна, down затем up возвращает схему', async () => {
-    const migration = new AddRoulette1790890000000()
+    const migration = new AddRoulette1790910000000()
     const qr = AppDataSource.createQueryRunner()
     try {
       await migration.up(qr)
@@ -75,7 +75,7 @@ describe('миграция AddRoulette', () => {
   })
 
   it('бэкфилл: подарок без gift_source после up получает threshold, платная строка остаётся NULL', async () => {
-    const migration = new AddRoulette1790890000000()
+    const migration = new AddRoulette1790910000000()
     const qr = AppDataSource.createQueryRunner()
     try {
       await AppDataSource.query('TRUNCATE TABLE "orders", "products" RESTART IDENTITY CASCADE')

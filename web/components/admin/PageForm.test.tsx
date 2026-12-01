@@ -89,4 +89,37 @@ describe('PageForm', () => {
     )
     expect(screen.getByText(/Страница с таким slug уже существует/i)).toBeInTheDocument()
   })
+
+  describe('плавающая кнопка сохранения', () => {
+    function fillRequired() {
+      fireEvent.change(screen.getByLabelText('Slug'), { target: { value: 'ok-page' } })
+      fireEvent.change(screen.getByLabelText('Заголовок'), { target: { value: 'Ок' } })
+    }
+
+    it('кнопка закреплена в углу экрана', () => {
+      render(<PageForm mode="create" onSubmit={async () => undefined} submitting={false} />)
+      const bar = screen.getByRole('button', { name: 'Создать' }).closest('[data-save-bar]')
+      expect(bar).toHaveClass('fixed')
+    })
+
+    it('Cmd+S сохраняет страницу', async () => {
+      const onSubmit = vi.fn<(input: AdminPageInput) => Promise<void>>(async () => undefined)
+      render(<PageForm mode="create" onSubmit={onSubmit} submitting={false} />)
+      fillRequired()
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', metaKey: true })
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    })
+
+    it('после сохранения показывает «Сохранено»', () => {
+      render(
+        <PageForm
+          mode="create"
+          onSubmit={async () => undefined}
+          submitting={false}
+          savedAt={Date.now()}
+        />,
+      )
+      expect(screen.getByRole('status')).toHaveTextContent('Сохранено')
+    })
+  })
 })

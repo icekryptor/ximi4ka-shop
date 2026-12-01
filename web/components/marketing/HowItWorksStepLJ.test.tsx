@@ -32,11 +32,10 @@ describe('<HowItWorksStepLJ>', () => {
     expect(screen.getByText('ВЫБРАТЬ')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('sets the step title in Mazzard Regular 18', () => {
+  it('sets the step title in the display font, semibold 18', () => {
     render(<HowItWorksStepLJ index={1} verb="ВЫБРАТЬ" title="Выберите набор" body="B" />)
     const title = screen.getByRole('heading', { name: 'Выберите набор' })
-    expect(title).toHaveClass('font-lj-mazzard', 'text-[1.125rem]')
-    expect(title).not.toHaveClass('font-[700]')
+    expect(title).toHaveClass('font-lj-display', 'text-[1.125rem]', 'font-semibold')
   })
 
   it('does not render the decorative "шаг" / "N.0" / "процесс" labels', () => {

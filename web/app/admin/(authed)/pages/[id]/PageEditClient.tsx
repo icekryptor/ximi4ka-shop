@@ -23,6 +23,7 @@ export function PageEditClient({ initial }: Props) {
   const [page, setPage] = useState<Page>(initial)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const [publishBusy, setPublishBusy] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
@@ -32,6 +33,7 @@ export function PageEditClient({ initial }: Props) {
     try {
       const updated = await adminUpdatePage(page.id, input)
       setPage(updated)
+      setSavedAt(Date.now())
       router.refresh()
     } catch (err) {
       if (err instanceof ApiError) setError(err)
@@ -96,8 +98,11 @@ export function PageEditClient({ initial }: Props) {
         onSubmit={handleSubmit}
         submitting={submitting}
         error={error}
+        savedAt={savedAt}
       />
       <RevisionsPanel entityType="page" entityId={page.id} onRestored={() => router.refresh()} />
+      {/* Запас под плавающую кнопку «Сохранить» из формы. */}
+      <div aria-hidden className="h-16" />
     </>
   )
 }

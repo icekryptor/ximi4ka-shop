@@ -117,6 +117,37 @@ describe('ProductPage', () => {
       expect(meta.title).toBe('Kit — Химичка')
     })
 
+    it('без metaTitle title строится из полного h1, а не из короткого имени', async () => {
+      vi.mocked(getPublishedProduct).mockResolvedValue({
+        id: 'p1',
+        slug: 'kit',
+        sku: null,
+        name: 'Химичка 3.0',
+        h1: 'Набор химика для опытов Химичка 3.0',
+        shortDescription: null,
+        longDescriptionBlocks: [],
+        priceRub: 100,
+        compareAtPriceRub: null,
+        stockStatus: 'in_stock',
+        isPublished: true,
+        sortOrder: 0,
+        metaTitle: null,
+        metaDescription: null,
+        ogImage: null,
+        canonicalUrl: null,
+        noindex: false,
+        translations: {},
+        images: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+      const meta = await generateMetadata({
+        params: Promise.resolve({ locale: 'ru', slug: 'kit' }),
+      })
+      // Бренд уже в заголовке — суффикс « — Химичка» buildMetadata не дублирует.
+      expect(meta.title).toBe('Набор химика для опытов Химичка 3.0')
+    })
+
     it('режет длинный shortDescription до 160 символов без HTML', async () => {
       vi.mocked(getPublishedProduct).mockResolvedValue({
         id: 'p1',
@@ -438,6 +469,22 @@ describe('ProductPage', () => {
       const { container } = render(await ProductPage(props))
       expect(container.querySelector('yandex-pay-badge')).toBeNull()
       expect(screen.queryByTestId('split-widget')).toBeNull()
+    })
+
+    it('H1 — полный заголовок из h1, короткое имя в нём выделено; крошки — короткое имя', async () => {
+      vi.mocked(getPublicSettings).mockResolvedValue({ yandexPay: null } as Settings)
+      vi.mocked(getPublishedProduct).mockResolvedValue({
+        ...product,
+        name: 'Химичка 3.0',
+        h1: 'Набор химика для опытов Химичка 3.0',
+      })
+      const { container } = render(await ProductPage(props))
+      const h1 = container.querySelector('h1')!
+      expect(h1).toHaveTextContent('Набор химика для опытов Химичка 3.0')
+      expect(h1.querySelector('span')).toHaveTextContent(/^Химичка 3\.0$/)
+      const nav = within(container).getByRole('navigation', { name: 'breadcrumbs' })
+      expect(nav).toHaveTextContent('Химичка 3.0')
+      expect(nav).not.toHaveTextContent('Набор химика')
     })
 
     it('api настроек лежит — карточка рендерится без бейджа', async () => {
