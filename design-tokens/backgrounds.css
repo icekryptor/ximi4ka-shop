@@ -10,8 +10,10 @@
 
    Как устроено. Два слоя (::before и ::after) в полтора раза больше блока; в каждом
    несколько мягких радиальных или конических градиентов в OKLCH. Размытия filter нет:
-   мягкость дают сами градиенты, поэтому слой растрируется один раз, а дальше его
-   двигает композитор (transform). Слои прозрачны по краям — поворот не открывает шов.
+   мягкость дают сами градиенты. Пятно гаснет не линейно, а плавно — семь ступеней по
+   кривой (1 − r²)², поэтому читаемой границы у него нет. Слой растрируется один раз,
+   дальше его двигает композитор (transform). Слои прозрачны по краям — поворот не
+   открывает шов.
 
    Положение пятен задаётся в координатах слоя: видимая часть блока — от 17% до 83%
    по обеим осям, центр — 50%.
@@ -94,12 +96,62 @@
    Герой главной, первые экраны разделов. */
 .x-fluid-ribbon {
   --fluid-1:
-    radial-gradient(ellipse 46% 11% at 42% 36% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 38% 9% at 66% 60% in oklch, var(--fluid-c), transparent 100%),
-    radial-gradient(ellipse 30% 22% at 24% 70% in oklch, var(--fluid-d), transparent 100%);
+    radial-gradient(
+      ellipse 48% 14% at 42% 36% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 40% 12% at 66% 60% in oklch,
+      var(--fluid-c),
+      color-mix(in oklch, var(--fluid-c) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-c) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-c) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-c) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-c) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-c) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 30% 29% at 24% 70% in oklch,
+      var(--fluid-d),
+      color-mix(in oklch, var(--fluid-d) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-d) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-d) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-d) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-d) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-d) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 40% 8% at 58% 44% in oklch, var(--fluid-b), transparent 100%),
-    radial-gradient(ellipse 34% 10% at 30% 54% in oklch, var(--fluid-a), transparent 100%);
+    radial-gradient(
+      ellipse 48% 10% at 58% 44% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 36% 13% at 30% 54% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o2: 0.6;
 }
 
@@ -117,16 +169,50 @@
    Блоки «как это работает», шаги опыта, подписка. */
 .x-fluid-titration {
   --fluid-1:
-    radial-gradient(ellipse 9% 30% at 50% 22% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 30% 26% at 50% 52% in oklch, var(--fluid-a), transparent 100%);
-  --fluid-2:
     radial-gradient(
-      ellipse 44% 34% at 50% 56% in oklch,
-      transparent 34%,
-      var(--fluid-c) 58%,
+      ellipse 12% 30% at 50% 22% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
       transparent 100%
     ),
-    radial-gradient(ellipse 10% 8% at 61% 43% in oklch, var(--fluid-b), transparent 100%);
+    radial-gradient(
+      ellipse 39% 34% at 50% 52% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    );
+  --fluid-2:
+    radial-gradient(
+      ellipse 50% 40% at 50% 56% in oklch,
+      transparent 22%,
+      color-mix(in oklch, var(--fluid-c) 14%, transparent) 32%,
+      color-mix(in oklch, var(--fluid-c) 55%, transparent) 44%,
+      var(--fluid-c) 56%,
+      color-mix(in oklch, var(--fluid-c) 55%, transparent) 71%,
+      color-mix(in oklch, var(--fluid-c) 14%, transparent) 87%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 13% 10% at 61% 43% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.85;
   --fluid-o2: 0.65;
 }
@@ -143,12 +229,62 @@
    Общие разделы без продукта: блог, «о нас», 404. */
 .x-fluid-indicator {
   --fluid-1:
-    radial-gradient(ellipse 22% 34% at 22% 42% in oklch, var(--x-magenta), transparent 100%),
-    radial-gradient(ellipse 22% 36% at 50% 60% in oklch, var(--x-blue), transparent 100%),
-    radial-gradient(ellipse 22% 34% at 78% 42% in oklch, var(--x-lime), transparent 100%);
+    radial-gradient(
+      ellipse 28% 44% at 22% 42% in oklch,
+      var(--x-magenta),
+      color-mix(in oklch, var(--x-magenta) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-magenta) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-magenta) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-magenta) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-magenta) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-magenta) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 29% 46% at 50% 60% in oklch,
+      var(--x-blue),
+      color-mix(in oklch, var(--x-blue) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-blue) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-blue) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-blue) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-blue) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-blue) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 28% 44% at 78% 42% in oklch,
+      var(--x-lime),
+      color-mix(in oklch, var(--x-lime) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-lime) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-lime) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-lime) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-lime) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-lime) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 20% 32% at 36% 54% in oklch, var(--x-violet), transparent 100%),
-    radial-gradient(ellipse 20% 32% at 64% 46% in oklch, var(--x-cyan), transparent 100%);
+    radial-gradient(
+      ellipse 26% 42% at 36% 54% in oklch,
+      var(--x-violet),
+      color-mix(in oklch, var(--x-violet) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-violet) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-violet) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-violet) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-violet) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-violet) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 26% 42% at 64% 46% in oklch,
+      var(--x-cyan),
+      color-mix(in oklch, var(--x-cyan) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-cyan) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-cyan) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-cyan) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-cyan) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-cyan) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.6;
   --fluid-o2: 0.6;
 }
@@ -164,13 +300,73 @@
 .x-fluid-plasma {
   --fluid-base: var(--x-night);
   --fluid-1:
-    radial-gradient(ellipse 30% 36% at 40% 46% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 26% 30% at 64% 58% in oklch, var(--x-magenta), transparent 100%),
-    radial-gradient(ellipse 34% 24% at 54% 76% in oklch, var(--x-blue), transparent 100%);
+    radial-gradient(
+      ellipse 39% 47% at 40% 46% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 34% 39% at 64% 58% in oklch,
+      var(--x-magenta),
+      color-mix(in oklch, var(--x-magenta) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-magenta) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-magenta) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-magenta) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-magenta) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-magenta) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 44% 30% at 54% 76% in oklch,
+      var(--x-blue),
+      color-mix(in oklch, var(--x-blue) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-blue) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-blue) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-blue) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-blue) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-blue) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 12% 14% at 52% 50% in oklch, var(--fluid-b), transparent 100%),
-    radial-gradient(ellipse 24% 20% at 30% 64% in oklch, var(--x-magenta), transparent 100%),
-    radial-gradient(ellipse 22% 26% at 72% 36% in oklch, var(--fluid-a), transparent 100%);
+    radial-gradient(
+      ellipse 16% 18% at 52% 50% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 31% 26% at 30% 64% in oklch,
+      var(--x-magenta),
+      color-mix(in oklch, var(--x-magenta) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-magenta) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-magenta) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-magenta) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-magenta) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-magenta) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 29% 34% at 72% 36% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.85;
   --fluid-o2: 0.6;
   --fluid-speed: calc(var(--x-dur-flow) * 0.8);
@@ -181,13 +377,73 @@
    Блоки с заголовком наверху: подвал, призыв в конце страницы. */
 .x-fluid-precipitate {
   --fluid-1:
-    radial-gradient(ellipse 56% 26% at 50% 86% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 30% 20% at 28% 74% in oklch, var(--fluid-c), transparent 100%);
+    radial-gradient(
+      ellipse 56% 26% at 50% 86% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 34% 26% at 28% 74% in oklch,
+      var(--fluid-c),
+      color-mix(in oklch, var(--fluid-c) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-c) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-c) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-c) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-c) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-c) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 26% 16% at 70% 76% in oklch, var(--fluid-b), transparent 100%),
-    radial-gradient(ellipse 7% 6% at 40% 60% in oklch, var(--fluid-c), transparent 100%),
-    radial-gradient(ellipse 5% 4% at 62% 54% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 4% 4% at 30% 48% in oklch, var(--fluid-b), transparent 100%);
+    radial-gradient(
+      ellipse 34% 21% at 70% 76% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 15% 12% at 40% 60% in oklch,
+      var(--fluid-c),
+      color-mix(in oklch, var(--fluid-c) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-c) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-c) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-c) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-c) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-c) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 12% 10% at 62% 54% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 10% 9% at 30% 48% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.85;
   --fluid-o2: 0.7;
 }
@@ -206,22 +462,32 @@
   --fluid-1: radial-gradient(
     circle at 50% 128% in oklch,
     var(--fluid-a) 0%,
-    var(--fluid-a) 40%,
-    var(--fluid-c) 52%,
-    transparent 64%
+    var(--fluid-a) 34%,
+    color-mix(in oklch, var(--fluid-c) 78%, transparent) 46%,
+    color-mix(in oklch, var(--fluid-c) 42%, transparent) 56%,
+    color-mix(in oklch, var(--fluid-c) 14%, transparent) 66%,
+    transparent 76%
   );
   --fluid-2:
     radial-gradient(
       circle at 26% 124% in oklch,
-      transparent 44%,
+      transparent 38%,
+      color-mix(in oklch, var(--fluid-b) 14%, transparent) 42%,
+      color-mix(in oklch, var(--fluid-b) 55%, transparent) 48%,
       var(--fluid-b) 53%,
-      transparent 62%
+      color-mix(in oklch, var(--fluid-b) 55%, transparent) 58%,
+      color-mix(in oklch, var(--fluid-b) 14%, transparent) 64%,
+      transparent 68%
     ),
     radial-gradient(
       circle at 78% 132% in oklch,
-      transparent 50%,
+      transparent 44%,
+      color-mix(in oklch, var(--fluid-d) 14%, transparent) 48%,
+      color-mix(in oklch, var(--fluid-d) 55%, transparent) 53%,
       var(--fluid-d) 58%,
-      transparent 68%
+      color-mix(in oklch, var(--fluid-d) 55%, transparent) 64%,
+      color-mix(in oklch, var(--fluid-d) 14%, transparent) 69%,
+      transparent 74%
     );
   --fluid-o1: 0.8;
   --fluid-o2: 0.75;
@@ -237,13 +503,73 @@
    Распродажи, срочные предложения, счётчики. */
 .x-fluid-flame {
   --fluid-1:
-    radial-gradient(ellipse 14% 44% at 34% 84% in oklch, var(--x-magenta), transparent 100%),
-    radial-gradient(ellipse 16% 52% at 52% 86% in oklch, var(--x-coral), transparent 100%),
-    radial-gradient(ellipse 13% 40% at 70% 84% in oklch, var(--x-violet), transparent 100%);
+    radial-gradient(
+      ellipse 18% 44% at 34% 84% in oklch,
+      var(--x-magenta),
+      color-mix(in oklch, var(--x-magenta) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-magenta) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-magenta) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-magenta) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-magenta) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-magenta) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 21% 52% at 52% 86% in oklch,
+      var(--x-coral),
+      color-mix(in oklch, var(--x-coral) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-coral) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-coral) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-coral) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-coral) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-coral) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 17% 40% at 70% 84% in oklch,
+      var(--x-violet),
+      color-mix(in oklch, var(--x-violet) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-violet) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-violet) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-violet) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-violet) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-violet) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 9% 30% at 44% 84% in oklch, var(--x-amber), transparent 100%),
-    radial-gradient(ellipse 8% 26% at 61% 84% in oklch, var(--x-amber), transparent 100%),
-    radial-gradient(ellipse 44% 12% at 50% 86% in oklch, var(--x-coral), transparent 100%);
+    radial-gradient(
+      ellipse 12% 30% at 44% 84% in oklch,
+      var(--x-amber),
+      color-mix(in oklch, var(--x-amber) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-amber) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-amber) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-amber) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-amber) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-amber) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 10% 26% at 61% 84% in oklch,
+      var(--x-amber),
+      color-mix(in oklch, var(--x-amber) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-amber) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-amber) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-amber) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-amber) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-amber) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 56% 16% at 50% 86% in oklch,
+      var(--x-coral),
+      color-mix(in oklch, var(--x-coral) 96%, transparent) 15%,
+      color-mix(in oklch, var(--x-coral) 83%, transparent) 30%,
+      color-mix(in oklch, var(--x-coral) 64%, transparent) 45%,
+      color-mix(in oklch, var(--x-coral) 41%, transparent) 60%,
+      color-mix(in oklch, var(--x-coral) 19%, transparent) 75%,
+      color-mix(in oklch, var(--x-coral) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.8;
   --fluid-o2: 0.75;
   --fluid-speed: calc(var(--x-dur-flow) * 0.6);
@@ -297,11 +623,51 @@
    Фон страниц с длинным текстом: статья, чекаут, кабинет. */
 .x-fluid-solution {
   --fluid-1:
-    radial-gradient(ellipse 44% 40% at 28% 34% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 40% 36% at 74% 70% in oklch, var(--fluid-c), transparent 100%);
+    radial-gradient(
+      ellipse 44% 40% at 28% 34% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 40% 36% at 74% 70% in oklch,
+      var(--fluid-c),
+      color-mix(in oklch, var(--fluid-c) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-c) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-c) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-c) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-c) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-c) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-2:
-    radial-gradient(ellipse 36% 30% at 72% 28% in oklch, var(--fluid-b), transparent 100%),
-    radial-gradient(ellipse 34% 30% at 26% 74% in oklch, var(--fluid-d), transparent 100%);
+    radial-gradient(
+      ellipse 36% 34% at 72% 28% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 34% 32% at 26% 74% in oklch,
+      var(--fluid-d),
+      color-mix(in oklch, var(--fluid-d) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-d) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-d) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-d) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-d) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-d) 5%, transparent) 88%,
+      transparent 100%
+    );
   --fluid-o1: 0.26;
   --fluid-o2: 0.3;
   --fluid-speed: calc(var(--x-dur-flow) * 1.5);
@@ -311,14 +677,56 @@
    Сравнения, комбо-наборы, блоки «до и после». */
 .x-fluid-electrolysis {
   --fluid-1:
-    radial-gradient(ellipse 30% 46% at 20% 50% in oklch, var(--fluid-a), transparent 100%),
-    radial-gradient(ellipse 14% 24% at 40% 42% in oklch, var(--fluid-c), transparent 100%);
-  --fluid-2:
-    radial-gradient(ellipse 30% 46% at 80% 50% in oklch, var(--fluid-b), transparent 100%),
-    radial-gradient(ellipse 14% 24% at 60% 58% in oklch, var(--fluid-d), transparent 100%),
     radial-gradient(
-      ellipse 2% 30% at 50% 50% in oklch,
-      color-mix(in oklch, var(--x-white) 55%, transparent),
+      ellipse 30% 56% at 20% 50% in oklch,
+      var(--fluid-a),
+      color-mix(in oklch, var(--fluid-a) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-a) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-a) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-a) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-a) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-a) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 18% 31% at 40% 42% in oklch,
+      var(--fluid-c),
+      color-mix(in oklch, var(--fluid-c) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-c) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-c) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-c) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-c) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-c) 5%, transparent) 88%,
+      transparent 100%
+    );
+  --fluid-2:
+    radial-gradient(
+      ellipse 30% 56% at 80% 50% in oklch,
+      var(--fluid-b),
+      color-mix(in oklch, var(--fluid-b) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-b) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-b) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-b) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-b) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-b) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 18% 31% at 60% 58% in oklch,
+      var(--fluid-d),
+      color-mix(in oklch, var(--fluid-d) 96%, transparent) 15%,
+      color-mix(in oklch, var(--fluid-d) 83%, transparent) 30%,
+      color-mix(in oklch, var(--fluid-d) 64%, transparent) 45%,
+      color-mix(in oklch, var(--fluid-d) 41%, transparent) 60%,
+      color-mix(in oklch, var(--fluid-d) 19%, transparent) 75%,
+      color-mix(in oklch, var(--fluid-d) 5%, transparent) 88%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 4% 34% at 50% 50% in oklch,
+      color-mix(in oklch, var(--x-white) 50%, transparent),
+      color-mix(in oklch, var(--x-white) 30%, transparent) 35%,
+      color-mix(in oklch, var(--x-white) 10%, transparent) 70%,
       transparent 100%
     );
   --fluid-o1: 0.85;
