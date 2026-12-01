@@ -14,6 +14,7 @@ import { createMaterialLeadsRouter } from './routes/public/materialLeads.js'
 import { createEventsRouter } from './routes/public/events.js'
 import { mediaRouter } from './routes/admin/media.js'
 import { adminRedirectsRouter } from './routes/admin/redirects.js'
+import { adminDesignRequestsRouter } from './routes/admin/designRequests.js'
 import { publicRedirectsRouter } from './routes/public/redirects.js'
 import { adminRevisionsRouter } from './routes/admin/revisions.js'
 import { adminSettingsRouter } from './routes/admin/settings.js'
@@ -189,6 +190,7 @@ export function createApp(): Express {
   app.use('/api/public/cdek/widget', cdekWidgetRouter)
   app.use('/api/public/cdek', cdekLocationsRouter)
   app.use('/api/admin/redirects', adminRedirectsRouter)
+  app.use('/api/admin/design-requests', adminDesignRequestsRouter)
   app.use('/api/admin/revisions', adminRevisionsRouter)
   app.use('/api/public/settings', publicSettingsRouter)
   app.use('/api/admin/settings', adminSettingsRouter)

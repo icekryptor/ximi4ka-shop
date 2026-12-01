@@ -6,11 +6,13 @@
   "exports": {
     "./tokens.css": "./tokens.css",
     "./effects.css": "./effects.css",
+    "./backgrounds.css": "./backgrounds.css",
     "./tailwind3-preset": "./tailwind3-preset.cjs"
   },
   "files": [
     "tokens.css",
     "effects.css",
+    "backgrounds.css",
     "tailwind3-preset.cjs"
   ],
   "scripts": {
