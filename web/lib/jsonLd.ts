@@ -1,6 +1,7 @@
 import type { Product } from '@ximi4ka-shop/shared'
 import { siteUrl } from './metadata'
 import { SOCIAL_URLS } from './contacts'
+import { productHeading } from './productHeading'
 
 // Бренд в разметке — «Химичка» (рекомендации SEO-аудита). Юрлицо и ИНН
 // не указываем, пока владелец не подтвердит, какое из ИП выводить.
@@ -227,7 +228,7 @@ export function productJsonLd(product: Product, extras: ProductLdExtras = {}): P
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: product.name,
+    name: productHeading(product),
     description: product.shortDescription ?? undefined,
     sku: product.sku ?? undefined,
     image: images && images.length > 0 ? images : undefined,

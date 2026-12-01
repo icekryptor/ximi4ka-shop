@@ -160,6 +160,15 @@ describe('JSON-LD helpers', () => {
   })
 
   describe('productJsonLd', () => {
+    it('name — полный заголовок из h1, без h1 — короткое имя', () => {
+      expect(
+        productJsonLd(
+          makeProduct({ name: 'Химичка 3.0', h1: 'Набор химика для опытов Химичка 3.0' }),
+        ).name,
+      ).toBe('Набор химика для опытов Химичка 3.0')
+      expect(productJsonLd(makeProduct({ name: 'Химичка 3.0', h1: null })).name).toBe('Химичка 3.0')
+    })
+
     it('maps in_stock → InStock', () => {
       const out = productJsonLd(makeProduct({ stockStatus: 'in_stock' }))
       expect(out['@context']).toBe('https://schema.org')

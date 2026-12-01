@@ -54,6 +54,11 @@ export class Product {
   @Column({ type: 'integer', name: 'sort_order', default: 0 })
   sortOrder!: number
 
+  // Полный заголовок страницы товара с ключом; пусто — витрина берёт name.
+  // Короткий name — для карточек каталога, корзины и заказов.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  h1!: string | null
+
   @Column({ type: 'varchar', length: 255, name: 'meta_title', nullable: true })
   metaTitle!: string | null
 

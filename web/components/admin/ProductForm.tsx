@@ -34,6 +34,7 @@ interface ImageItem {
 export function ProductForm({ mode, initialValue, onSubmit, submitting, error }: Props) {
   const [slug, setSlug] = useState(initialValue?.slug ?? '')
   const [name, setName] = useState(initialValue?.name ?? '')
+  const [h1, setH1] = useState(initialValue?.h1 ?? '')
   const [sku, setSku] = useState(initialValue?.sku ?? '')
   const [priceRub, setPriceRub] = useState<number>(initialValue?.priceRub ?? 0)
   const [compareAt, setCompareAt] = useState<number | ''>(initialValue?.compareAtPriceRub ?? '')
@@ -113,6 +114,7 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
     const input: AdminProductInput = {
       slug,
       name: name.trim(),
+      h1: h1.trim() || null,
       sku: sku.trim() || null,
       priceRub: Math.trunc(priceRub),
       compareAtPriceRub: compareAt === '' ? null : Math.trunc(Number(compareAt)),
@@ -192,15 +194,35 @@ export function ProductForm({ mode, initialValue, onSubmit, submitting, error }:
           />
         </Field>
         {activeLocale === DEFAULT_LOCALE ? (
-          <Field label="Название" htmlFor="name">
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="input"
-            />
-          </Field>
+          <>
+            <Field
+              label="Название"
+              htmlFor="name"
+              hint="Короткое: карточки каталога, корзина, заказы. Например, «Химичка 3.0»."
+            >
+              <input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="input"
+              />
+            </Field>
+            <Field
+              label="Заголовок H1 на странице товара"
+              htmlFor="h1"
+              hint="Полный, с ключом: «Набор химика для опытов Химичка 3.0». Также идёт в YML, Турбо и разметку. Пусто — берётся название."
+            >
+              <input
+                id="h1"
+                value={h1}
+                onChange={(e) => setH1(e.target.value)}
+                placeholder={name}
+                maxLength={255}
+                className="input"
+              />
+            </Field>
+          </>
         ) : (
           <Field label="Название (EN)" htmlFor="name-en">
             <input
@@ -422,11 +444,13 @@ function Field({
   label,
   htmlFor,
   error,
+  hint,
   children,
 }: {
   label: string
   htmlFor: string
   error?: string
+  hint?: string
   children: React.ReactNode
 }) {
   return (
@@ -435,6 +459,7 @@ function Field({
         {label}
       </label>
       {children}
+      {hint ? <div className="mt-1 text-xs text-brand-text-secondary">{hint}</div> : null}
       {error ? <div className="mt-1 text-xs text-red-600">{error}</div> : null}
     </div>
   )

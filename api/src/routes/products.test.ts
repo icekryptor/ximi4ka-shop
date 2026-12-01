@@ -304,6 +304,44 @@ describe('Product routes', () => {
         .send({ ycpEnabled: 'yes' })
       expect(bad.status).toBe(400)
     })
+
+    it('полный заголовок h1: по умолчанию пуст, PATCH задаёт, прочие PATCH не трогают, витрина отдаёт', async () => {
+      const created = await request(app)
+        .post('/api/admin/products')
+        .set(authHeaders(auth))
+        .send({ slug: 'himichka-30', name: 'Химичка 3.0', priceRub: 100 })
+      expect(created.body.data.h1).toBeNull()
+      const id = created.body.data.id
+      const set = await request(app)
+        .patch(`/api/admin/products/${id}`)
+        .set(authHeaders(auth))
+        .send({ h1: 'Набор химика для опытов Химичка 3.0' })
+      expect(set.status).toBe(200)
+      expect(set.body.data).toMatchObject({
+        name: 'Химичка 3.0',
+        h1: 'Набор химика для опытов Химичка 3.0',
+      })
+      await request(app)
+        .patch(`/api/admin/products/${id}`)
+        .set(authHeaders(auth))
+        .send({ priceRub: 200 })
+      await request(app).post(`/api/admin/products/${id}/publish`).set(authHeaders(auth))
+      const pub = await request(app).get('/api/public/products/himichka-30')
+      expect(pub.body.data).toMatchObject({
+        name: 'Химичка 3.0',
+        h1: 'Набор химика для опытов Химичка 3.0',
+      })
+      const cleared = await request(app)
+        .patch(`/api/admin/products/${id}`)
+        .set(authHeaders(auth))
+        .send({ h1: null })
+      expect(cleared.body.data.h1).toBeNull()
+      const tooLong = await request(app)
+        .patch(`/api/admin/products/${id}`)
+        .set(authHeaders(auth))
+        .send({ h1: 'я'.repeat(256) })
+      expect(tooLong.status).toBe(400)
+    })
   })
 
   describe('product images (admin gallery)', () => {

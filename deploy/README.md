@@ -851,6 +851,38 @@ curl -s 'https://new.ximi4ka.ru/api/public/blog?limit=1' | grep -o '"authorName"
 правок схемы; сами колонки при необходимости снимаются `ALTER TABLE blog_posts
 DROP COLUMN author_…` от `supabase_admin`.
 
+## Товар: полный заголовок H1 (миграция `AddProductH11790890000000`)
+
+Короткое `name` идёт в карточки каталога, корзину и заказы («Химичка 3.0»), новая
+колонка `products.h1` — полный заголовок с ключом на странице товара, в AMP, Турбо,
+JSON-LD и YML («Набор химика для опытов Химичка 3.0»). Пустой `h1` — везде `name`,
+поэтому до заполнения поля ничего на сайте не меняется.
+
+Новый код api читает колонку сразу, а `deploy.sh` гоняет миграции уже после
+переключения контейнеров: без колонки страницы товаров упадут. Поэтому колонку
+добавить **до** мёржа (мгновенно, без блокировки на запись):
+
+```bash
+# 1. владелец products (ожидаем ximishop_user; иначе — ALTER TABLE products OWNER TO ximishop_user)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('products','migrations');"
+# 2. колонка заранее, от superuser (идемпотентно)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE products ADD COLUMN IF NOT EXISTS h1 varchar(255);'
+```
+
+После деплоя: в логе деплоя `миграция применена: AddProductH11790890000000`, и
+
+```bash
+curl -s 'https://ximi4ka.ru/api/public/products/himichka-30' | grep -o '"h1":[^,]*'
+```
+
+отдаёт `"h1":null` (до заполнения). Заполнение — в админке товара: сначала поле
+«Заголовок H1 на странице товара», потом укоротить «Название». В обратном порядке
+страница товара на время останется без ключа в H1.
+
+Откат: старый код колонку игнорирует, откат кода безопасен без отката схемы.
+
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 
 Спека — `docs/superpowers/specs/2026-09-29-ximi4ka-id-sso-design.md`. Магазин
