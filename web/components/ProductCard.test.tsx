@@ -83,18 +83,43 @@ describe('<ProductCard> v3', () => {
   const follows = (a: Node, b: Node) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it('ставит кнопки вниз, сразу после описания: название → описание → «В корзину» и «Подробнее»', () => {
+  it('раскладка: название → описание → цена и доставка → «В корзину» и «Подробнее»', () => {
     renderKit()
     const title = screen.getByRole('heading', { name: 'Химичка 3.0' })
     const description = screen.getByText(baseProduct.shortDescription!)
     const more = screen.getByRole('link', { name: 'Узнать подробнее' })
+    const price = screen.getByText(/3.{0,3}399/)
+    const delivery = screen.getByTestId('delivery-eta')
     const cart = screen.getByRole('button', { name: 'В корзину' })
     const details = screen.getByRole('link', { name: 'Подробнее' })
     expect(follows(title, description)).toBe(true)
     expect(follows(description, more)).toBe(true)
-    expect(follows(more, cart)).toBe(true)
+    expect(follows(more, price)).toBe(true)
+    expect(follows(price, delivery)).toBe(true)
+    expect(follows(delivery, cart)).toBe(true)
     expect(follows(cart, details)).toBe(true)
     expect(screen.queryByRole('link', { name: /Заказать набор/ })).not.toBeInTheDocument()
+  })
+
+  it('фото без фона стоит по центру и выступает за верхний край, стекло заходит на него снизу', () => {
+    const { container } = render(
+      <ProductCard
+        product={{ ...baseProduct, slug: 'elektrohimichka' }}
+        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
+        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
+        images={[]}
+      />,
+    )
+    const article = container.querySelector('article')!
+    // Фон-аврора — отдельным слоем: у самой карточки нет overflow: hidden,
+    // иначе набор не выйдет за край.
+    expect(article).not.toHaveClass('x-aurora')
+    const aurora = Array.from(article.children).find((el) => el.classList.contains('x-aurora'))
+    expect(aurora).toHaveClass('absolute', 'inset-0')
+    const photoLink = container.querySelector('a[href="/product/elektrohimichka"]')!
+    expect(photoLink.className).not.toMatch(/translate-x/)
+    expect(photoLink.className).toMatch(/-mt-/)
+    expect(container.querySelector('.x-glass')!.className).toMatch(/-mt-/)
   })
 
   it('«В корзину» — градиентная Primary, «Подробнее» — лёгкая белая ссылка на товар', () => {
@@ -106,6 +131,12 @@ describe('<ProductCard> v3', () => {
     const details = screen.getByRole('link', { name: 'Подробнее' })
     expect(details).toHaveClass('lj-btn', 'lj-btn-white')
     expect(details).toHaveAttribute('href', '/product/himichka-3')
+  })
+
+  it('кнопки делят ширину 65/35: «В корзину» шире «Подробнее»', () => {
+    renderKit()
+    const row = screen.getByRole('link', { name: 'Подробнее' }).parentElement!
+    expect(row).toHaveClass('grid', 'grid-cols-[13fr_7fr]')
   })
 
   it('описание — не выше четырёх строк, четвёртая растворяется; «Узнать подробнее» ведёт на товар', () => {
@@ -152,32 +183,8 @@ describe('<ProductCard> v3', () => {
     expect(screen.getByText(/3.{0,3}399/)).toHaveClass('font-lj-mazzard')
   })
 
-  it('renders 3 StatBars', () => {
+  it('статы и тэги набора пока скрыты', () => {
     const { container } = render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 18, instruments: 12, reactions: 161 }}
-        statMaxes={{ reagents: 18, instruments: 20, reactions: 161 }}
-        images={[]}
-      />,
-    )
-    expect(container.querySelectorAll('[data-statbar]').length).toBe(3)
-  })
-
-  it('hides the stats block entirely when all stats are zero (no broken bars)', () => {
-    const { container } = render(
-      <ProductCard
-        product={baseProduct}
-        stats={{ reagents: 0, instruments: 0, reactions: 0 }}
-        statMaxes={{ reagents: 1, instruments: 1, reactions: 1 }}
-        images={[]}
-      />,
-    )
-    expect(container.querySelectorAll('[data-statbar]').length).toBe(0)
-  })
-
-  it('renders chips lowercase', () => {
-    render(
       <ProductCard
         product={baseProduct}
         stats={{ reagents: 18, instruments: 12, reactions: 161 }}
@@ -186,7 +193,8 @@ describe('<ProductCard> v3', () => {
         images={[]}
       />,
     )
-    expect(screen.getByText('безопасно')).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-statbar]').length).toBe(0)
+    expect(screen.queryByText('безопасно')).not.toBeInTheDocument()
   })
 
   it('formats price with thin spaces', () => {
