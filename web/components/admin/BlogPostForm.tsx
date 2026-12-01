@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { BlogPost } from '@ximi4ka-shop/shared'
 import { ImageUploadField } from './ImageUploadField'
 import { BlockEditor } from './block-editor/BlockEditor'
@@ -8,6 +8,7 @@ import { ApiError, type AdminBlogPostInput } from '@/lib/adminApi'
 import { LanguageTabs, countFilled } from './LanguageTabs'
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n'
 import { slugify } from '@/lib/slugify'
+import { SaveBar, useSaveShortcut } from './SaveBar'
 
 const EN_TRACKED_FIELDS = ['title', 'excerpt', 'metaTitle', 'metaDescription'] as const
 
@@ -17,6 +18,8 @@ interface Props {
   onSubmit: (input: AdminBlogPostInput) => Promise<void>
   submitting: boolean
   error?: ApiError | null
+  // Метка времени последнего успешного сохранения — «Сохранено» у кнопки.
+  savedAt?: number | null
 }
 
 const SLUG_RE = /^[a-z0-9-]+$/
@@ -27,7 +30,7 @@ const AUTHOR_URL_RE = /^https?:\/\/\S+$/i
 // editorial extras (excerpt, rubric, cover image). Parent owns the submit
 // side-effects. In create mode the slug live-transliterates from the title
 // until the admin edits the slug field manually.
-export function BlogPostForm({ mode, initialValue, onSubmit, submitting, error }: Props) {
+export function BlogPostForm({ mode, initialValue, onSubmit, submitting, error, savedAt }: Props) {
   const [slug, setSlug] = useState(initialValue?.slug ?? '')
   const [title, setTitle] = useState(initialValue?.title ?? '')
   // Live transliteration only makes sense while the post has no identity of
@@ -74,8 +77,6 @@ export function BlogPostForm({ mode, initialValue, onSubmit, submitting, error }
   const [formError, setFormError] = useState<string | null>(null)
 
   const slugInvalid = slug !== '' && !SLUG_RE.test(slug)
-
-  const disabled = useMemo(() => submitting, [submitting])
 
   function handleTitleChange(next: string) {
     setTitle(next)
@@ -155,8 +156,12 @@ export function BlogPostForm({ mode, initialValue, onSubmit, submitting, error }
   const slugConflictError = error?.code === 'slug_conflict'
   const enFilled = countFilled([enTitle, enExcerpt, enMetaTitle, enMetaDescription])
 
+  const formRef = useRef<HTMLFormElement>(null)
+  useSaveShortcut(formRef, submitting)
+
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       aria-label={mode === 'create' ? 'Создание статьи' : 'Редактирование статьи'}
       className="space-y-8"
@@ -391,21 +396,12 @@ export function BlogPostForm({ mode, initialValue, onSubmit, submitting, error }
         </label>
       </Section>
 
-      {formError || (error && !slugConflictError) ? (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">
-          {formError ?? error?.message}
-        </div>
-      ) : null}
-
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={disabled}
-          className="px-5 py-2.5 rounded-full bg-brand text-white font-semibold disabled:opacity-50"
-        >
-          {submitting ? 'Сохранение...' : mode === 'create' ? 'Создать' : 'Сохранить'}
-        </button>
-      </div>
+      <SaveBar
+        submitting={submitting}
+        label={mode === 'create' ? 'Создать' : 'Сохранить'}
+        savedAt={savedAt}
+        error={formError ?? (error && !slugConflictError ? error.message : null)}
+      />
     </form>
   )
 }
