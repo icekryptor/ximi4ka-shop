@@ -69,9 +69,6 @@ export const ROULETTE_PRIZE_TTL_DAYS = 7
 /** Не больше стольких новых спинов с одного IP (IPv6 — по /64) за скользящие сутки. */
 export const ROULETTE_IP_DAILY_LIMIT = 3
 
-/** Если покупатель не крутит сам, спин выполняется автоматически через это время. */
-export const ROULETTE_AUTOSPIN_AFTER_MS = 15 * 60_000
-
 export interface RouletteReelCard {
   slug: string
   name: string

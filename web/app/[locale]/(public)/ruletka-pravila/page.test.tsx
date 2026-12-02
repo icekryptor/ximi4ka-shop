@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import {
-  ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_GREY_MAX_PRICE_RUB,
+  ROULETTE_IP_DAILY_LIMIT,
+  ROULETTE_PRIZE_TTL_DAYS,
   ROULETTE_POOL_RULES,
   ROULETTE_TIER_LABELS,
   ROULETTE_TIER_WEIGHTS,
@@ -50,10 +51,54 @@ describe('RouletteRulesPage', () => {
     expect(meta.alternates).toBeUndefined()
   })
 
-  it('автоспин: минуты из константы', async () => {
+  it('нет автоспина и «оплаченного заказа»: участвует любой посетитель, спин без покупки', async () => {
     render(await RulesPage(ru))
-    const minutes = Math.round(ROULETTE_AUTOSPIN_AFTER_MS / 60_000)
-    expect(document.body.textContent).toContain(`в течение ${minutes} минут после оплаты`)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(
+      /автоматическ|минут после оплаты|оплаченный на сайте заказ|заказы, оплаченные после/i,
+    )
+    expect(text).toMatch(/любой посетитель сайта/i)
+    expect(text).toMatch(/без покупки/i)
+  })
+
+  it('приз: вход в кабинет, заказ от порога, 7 дней со спина; гость и «Купить в 1 клик» — без приза', async () => {
+    render(await RulesPage(ru))
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/войти или зарегистрироваться в личном кабинете/i)
+    expect(text).toContain(`заказ на сумму от ${GIFT_THRESHOLD_RUB} ₽`)
+    expect(text).toMatch(
+      /без подарков и дополнительных товаров, после оптовых скидок и до промокода/,
+    )
+    expect(text).toContain(`в течение ${ROULETTE_PRIZE_TTL_DAYS} дней со дня спина`)
+    expect(text).toMatch(/гостевой заказ/i)
+    expect(text).toContain('«Купить в 1 клик»')
+    expect(text).toMatch(/без приза/)
+  })
+
+  it('ограничения: один спин на браузер, три в сутки с IP, один приз на аккаунт, один на телефон', async () => {
+    render(await RulesPage(ru))
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/один спин на браузер/i)
+    expect(ROULETTE_IP_DAILY_LIMIT).toBe(3)
+    expect(text).toContain(`Не больше ${ROULETTE_IP_DAILY_LIMIT} спинов в сутки с одного IP-адреса`)
+    expect(text).toMatch(/один приз на аккаунт/i)
+    expect(text).toMatch(/один приз на номер телефона/i)
+  })
+
+  it('товар закончился — «напишите нам»; возврат приза только при неоплаченном заказе', async () => {
+    render(await RulesPage(ru))
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/закончился[^.]*напишите нам/i)
+    expect(text).toContain(
+      `Если неоплаченный заказ отменён или оплата не прошла, приз можно использовать снова в пределах ${ROULETTE_PRIZE_TTL_DAYS} дней`,
+    )
+    expect(text).toMatch(/отмена оплаченного заказа приз не возвращает/i)
+  })
+
+  it('вёрстка без lj-классов и font-[900]', async () => {
+    const { container } = render(await RulesPage(ru))
+    const html = container.innerHTML
+    expect(html).not.toMatch(/lj-|font-\[900\]/)
   })
 
   it('веса в сумме дают общий вес, на странице «Итого 100 %»', async () => {
@@ -69,16 +114,16 @@ describe('RouletteRulesPage', () => {
     render(await RulesPage(ru))
     const text = document.body.textContent ?? ''
     expect(text).toMatch(/более низкой редкости, а если и там пусто, из ближайшей более высокой/)
-    expect(text).toMatch(/ни в одной редкости, спин не проводится и заказ уходит без приза/)
+    expect(text).toMatch(/ни в одной редкости, спин временно недоступен/)
   })
 
-  it('сроки, отмена и запуск', async () => {
+  it('сроки: дата уточняется; выключение — новых спинов нет, выпавшие призы живут свои 7 дней', async () => {
     render(await RulesPage(ru))
     const text = document.body.textContent ?? ''
     expect(text).toContain('(дата уточняется)')
-    expect(text).toContain('выключив её: спины по уже оплаченным заказам сохраняются')
-    expect(text).toContain('оплаченные после её запуска')
-    expect(text).not.toContain('отменён до спина')
+    expect(text).toMatch(/досрочно/)
+    expect(text).toMatch(/новые спины прекращаются/)
+    expect(text).toContain(`в течение ${ROULETTE_PRIZE_TTL_DAYS} дней со дня спина`)
   })
 
   it('шансы и описания пулов — из общих констант', async () => {
@@ -92,16 +137,14 @@ describe('RouletteRulesPage', () => {
     expect(text).toContain(`${ROULETTE_GREY_MAX_PRICE_RUB} ₽`)
   })
 
-  it('условия: порог, YCP, один спин, без денег, доставка, возраст', async () => {
+  it('условия: порог, без денег, доставка, чек, возраст, дата', async () => {
     render(await RulesPage(ru))
     const text = document.body.textContent ?? ''
-    expect(text).toContain(`${GIFT_THRESHOLD_RUB} ₽`)
     expect(text).toContain(`от ${GIFT_THRESHOLD_RUB} ₽`)
-    expect(text).toContain('Купить в 1 клик')
-    expect(text).toMatch(/один спин/i)
     expect(text).toMatch(/денежной замены нет/i)
     expect(text).toMatch(/за счёт магазина/i)
     expect(text).toMatch(/в той же посылке/i)
+    expect(text).toMatch(/не входит[^.]*кассовый чек/i)
     expect(text).toContain('31 января 2027 года')
     expect(text).toContain(AGE_FORMULA)
   })

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findKidsPositioning } from '../content/kidsPositioning.js'
 import {
-  ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_IP_DAILY_LIMIT,
@@ -51,9 +50,8 @@ describe('контракт рулетки', () => {
     ])
   })
 
-  it('порог серого пула и автоспин', () => {
+  it('порог серого пула', () => {
     expect(ROULETTE_GREY_MAX_PRICE_RUB).toBe(119)
-    expect(ROULETTE_AUTOSPIN_AFTER_MS).toBe(15 * 60_000)
   })
 
   it('версия 2: приз живёт 7 дней, с одного IP не больше 3 спинов в сутки', () => {
