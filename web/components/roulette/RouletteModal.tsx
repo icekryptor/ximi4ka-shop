@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { ROULETTE_TIER_LABELS, type RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
@@ -12,7 +12,6 @@ import { openCartDrawer } from '@/lib/cart'
 import { SUPPORT_URL } from '@/lib/contacts'
 import { GIFT_THRESHOLD_RUB } from '@/lib/giftThreshold'
 import { RULES_PATH, formatPrizeDeadline } from '@/lib/roulette'
-import { hasSignedInCookie } from '@/lib/signedInHint'
 import { useRouletteMe } from '@/lib/useRouletteMe'
 import { RouletteReel, WinCard } from './RouletteReel'
 
@@ -20,6 +19,15 @@ const FOCUSABLE = 'a[href], button:not([disabled]):not([tabindex="-1"])'
 const FAIL_TEXT = 'Не получилось — попробуйте ещё раз'
 /** Ответы спина, текст которых сервер пишет для покупателя. */
 const SERVER_TEXT_STATUSES = new Set([404, 409, 429, 503])
+
+/** Текст ошибки спина: свой текст сервера (тело с кодом) или наш общий. */
+function spinErrorText(err: unknown): string {
+  // code 'unknown' — тело не JSON (прокси, HTML-страница ошибки): message там технический.
+  if (err instanceof ApiError && SERVER_TEXT_STATUSES.has(err.status) && err.code !== 'unknown') {
+    return err.message
+  }
+  return FAIL_TEXT
+}
 const THRESHOLD = `${GIFT_THRESHOLD_RUB} ₽`
 
 type Local =
@@ -43,8 +51,11 @@ function isExpired(spin: RouletteSpinView): boolean {
   return new Date(spin.expiresAt).getTime() <= Date.now()
 }
 
-/** Текст под карточкой выигрыша и в aria-live — по состоянию приза. */
-function prizeTexts(spin: RouletteSpinView, signedIn: boolean) {
+/**
+ * Текст под карточкой выигрыша и в aria-live — по состоянию приза. «Закреплён» решает
+ * только attachedToAccount (R9), не CSRF-cookie: она бывает устаревшей.
+ */
+function prizeTexts(spin: RouletteSpinView) {
   const date = formatPrizeDeadline(spin.expiresAt)
   const won = `Выпало: ${spin.prize.name} · ${ROULETTE_TIER_LABELS[spin.prize.tier]}.`
   if (spin.claimed) {
@@ -63,10 +74,7 @@ function prizeTexts(spin: RouletteSpinView, signedIn: boolean) {
     const text = `Приз закреплён за вами до ${date}. Оформите заказ от ${THRESHOLD} — и он поедет с посылкой.`
     return { kind: 'attached', text, live: `${won} ${text}` } as const
   }
-  const offer = `Приз ваш, если до ${date} оформите заказ от ${THRESHOLD}.`
-  // Вошёл, но спин ещё не на аккаунте: useRouletteMe уже привязывает его сам.
-  if (signedIn) return { kind: 'attaching', text: offer, live: `${won} ${offer}` } as const
-  const text = `${offer} Войдите или зарегистрируйтесь, чтобы закрепить приз.`
+  const text = `Приз ваш, если до ${date} оформите заказ от ${THRESHOLD}. Войдите или зарегистрируйтесь, чтобы закрепить приз.`
   return { kind: 'login', text, live: `${won} ${text}` } as const
 }
 
@@ -78,11 +86,10 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
+  const search = useSearchParams()?.toString() ?? ''
   const reduce = useReducedMotion()
-  const { me, setSpin } = useRouletteMe()
+  const { me, setSpin, refresh } = useRouletteMe()
   const [local, setLocal] = useState<Local>({ phase: 'idle' })
-  // Окно только клиентское (next/dynamic без SSR): cookie читаем сразу, без мигания текста.
-  const [signedIn] = useState(hasSignedInCookie)
   // Один POST на окно: двойной клик и повторный клик до ответа запроса не шлют.
   const busy = useRef(false)
   const mounted = useRef(true)
@@ -134,9 +141,9 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
         setLocal({ phase: 'spinning', view })
       }
     } catch (err) {
-      const message =
-        err instanceof ApiError && SERVER_TEXT_STATUSES.has(err.status) ? err.message : FAIL_TEXT
-      if (mounted.current) setLocal({ phase: 'error', message })
+      if (mounted.current) setLocal({ phase: 'error', message: spinErrorText(err) })
+      // В этом браузере уже крутили: подтягиваем его спин — окно покажет выигрыш.
+      if (err instanceof ApiError && err.status === 409) void refresh()
     } finally {
       busy.current = false
     }
@@ -167,8 +174,21 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
   const spinning = local.phase === 'spinning'
   const shown: RouletteSpinView | null = spinning ? local.view : (me?.spin ?? null)
   const revealed = !spinning && shown !== null
-  const texts = revealed ? prizeTexts(shown, signedIn) : null
-  const loginHref = `/account/login?next=${encodeURIComponent(pathname || '/')}`
+  const texts = revealed ? prizeTexts(shown) : null
+  const here = `${pathname || '/'}${search ? `?${search}` : ''}`
+  const loginHref = `/account/login?next=${encodeURIComponent(here)}`
+
+  // «Крутить» блокируется на время спина и исчезает, когда его сменяет карточка выигрыша:
+  // фокус падал на body, и Escape, ловушка Tab и aria-modal переставали работать.
+  // После каждой смены состояния возвращаем фокус в окно, если он из него ушёл.
+  useEffect(() => {
+    const panel = panelRef.current
+    const active = document.activeElement
+    if (!panel) return
+    if (!active || !panel.contains(active) || (active as HTMLButtonElement).disabled) {
+      panel.focus()
+    }
+  }, [local.phase, revealed])
 
   return createPortal(
     <div

@@ -22,7 +22,11 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 const account = vi.hoisted(() => ({ attachRoulette: vi.fn() }))
 vi.mock('@/lib/accountApi', () => account)
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/catalog' }))
+const nav = vi.hoisted(() => ({ search: '' }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/catalog',
+  useSearchParams: () => new URLSearchParams(nav.search),
+}))
 
 // Только useReducedMotion; LazyMotion остаётся настоящим для MotionRoot.
 const motion = vi.hoisted(() => ({ reduce: false }))
@@ -80,6 +84,7 @@ function signIn() {
 }
 
 beforeEach(() => {
+  nav.search = ''
   motion.reduce = false
   resetRouletteMeCache()
   api.getRouletteMe.mockReset()
@@ -258,14 +263,47 @@ describe('<RouletteModal>', () => {
     window.removeEventListener(OPEN_CART_EVENT, opened)
   })
 
-  it('вошёл, но спин ещё не на аккаунте — без «Войти и забрать»', async () => {
+  it('CSRF-cookie есть, но спин не на аккаунте — всё равно «Войти и забрать» (R9)', async () => {
     signIn()
     await renderModal(spin({ attachedToAccount: false }))
 
     expect(await screen.findByTestId('roulette-win')).toHaveTextContent(
-      'Приз ваш, если до 9 декабря оформите заказ от 3000 ₽',
+      'Приз ваш, если до 9 декабря оформите заказ от 3000 ₽. Войдите или зарегистрируйтесь, чтобы закрепить приз',
     )
-    expect(screen.queryByRole('link', { name: 'Войти и забрать' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Войти и забрать' })).toBeInTheDocument()
+    expect(screen.queryByText(/закреплён/)).not.toBeInTheDocument()
+  })
+
+  it('«Войти и забрать» возвращает на ту же страницу с параметрами', async () => {
+    nav.search = 'page=2&sort=price'
+    await renderModal(spin())
+
+    expect(await screen.findByRole('link', { name: 'Войти и забрать' })).toHaveAttribute(
+      'href',
+      `/account/login?next=${encodeURIComponent('/catalog?page=2&sort=price')}`,
+    )
+  })
+
+  it('после спина фокус остаётся в окне: Escape с активного элемента закрывает окно', async () => {
+    const { onClose } = await renderModal()
+    vi.useFakeTimers()
+    api.spinRoulette.mockResolvedValue(spin())
+
+    const button = screen.getByRole('button', { name: 'Крутить' })
+    button.focus()
+    fireEvent.click(button)
+    await flushFake()
+    // кнопка заблокирована на время прокрутки — фокус уже на окне
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    expect(document.activeElement).not.toBe(button)
+
+    await flushFake(6_500)
+    expect(screen.getByTestId('roulette-win')).toBeInTheDocument()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('приз уже в заказе — «Приз уже в вашем заказе», без входа и корзины', async () => {
@@ -326,6 +364,30 @@ describe('<RouletteModal>', () => {
     expect(await screen.findByTestId('roulette-win')).toHaveTextContent('Три кислоты')
     expect(screen.queryByText(FAIL)).not.toBeInTheDocument()
     expect(api.spinRoulette).toHaveBeenCalledTimes(3)
+  })
+
+  it('тело ошибки не JSON (code unknown) — наш текст, не технический', async () => {
+    await renderModal()
+    api.spinRoulette.mockRejectedValueOnce(
+      new ApiError(503, 'unknown', 'Request failed with status 503'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
+    expect(await screen.findByText(FAIL)).toBeInTheDocument()
+    expect(screen.queryByText(/Request failed/)).not.toBeInTheDocument()
+  })
+
+  it('409 roulette_browser_used — подтягиваем спин браузера: выигрыш вместо кнопки', async () => {
+    await renderModal()
+    api.spinRoulette.mockRejectedValueOnce(
+      new ApiError(409, 'roulette_browser_used', 'В этом браузере рулетку уже крутили'),
+    )
+    api.getRouletteMe.mockResolvedValue(me(spin()))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
+    expect(await screen.findByTestId('roulette-win')).toHaveTextContent('Три кислоты')
+    expect(api.getRouletteMe).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Крутить' })).not.toBeInTheDocument()
   })
 
   it.each([

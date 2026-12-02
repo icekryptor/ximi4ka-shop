@@ -34,6 +34,20 @@ function markShown(): void {
   }
 }
 
+/** Пока страница занята, автопоказ откладывается на столько и проверяется снова. */
+const AUTO_OPEN_RETRY_MS = 1000
+
+/**
+ * Страница занята: открыто другое окно или корзина (они блокируют прокрутку body) или
+ * покупатель печатает в поле — окно рулетки не должно перебивать.
+ */
+function pageBusy(): boolean {
+  if (document.body.style.overflow === 'hidden') return true
+  const active = document.activeElement as HTMLElement | null
+  if (!active) return false
+  return active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)
+}
+
 /**
  * Значок 🎁 в углу витрины и окно рулетки. Выключатель выключен или страница из скрытых
  * (чекаут, заказ, кабинет, админка, правила) — ничего не рисует и в api не ходит.
@@ -57,13 +71,19 @@ function Launcher({ lifted }: { lifted: boolean }) {
   const autoOpen = auto === 'due' && live
   const open = manualOpen || autoOpen
 
-  // Первый заход: через 6 с окно откроется само.
+  // Первый заход: через 6 с окно откроется само — когда страница не занята.
   useEffect(() => {
     if (wasShown()) return
-    const id = setTimeout(
-      () => setAuto(opened.current ? 'done' : 'due'),
-      ROULETTE_AUTO_OPEN_DELAY_MS,
-    )
+    let id: ReturnType<typeof setTimeout>
+    const tick = () => {
+      if (opened.current) return setAuto('done')
+      if (pageBusy()) {
+        id = setTimeout(tick, AUTO_OPEN_RETRY_MS)
+        return
+      }
+      setAuto('due')
+    }
+    id = setTimeout(tick, ROULETTE_AUTO_OPEN_DELAY_MS)
     return () => clearTimeout(id)
   }, [])
 

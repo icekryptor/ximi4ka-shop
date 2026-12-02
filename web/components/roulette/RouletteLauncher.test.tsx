@@ -16,7 +16,10 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }))
 
 const nav = vi.hoisted(() => ({ pathname: '/catalog' }))
-vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(),
+}))
 
 const ENABLED: RouletteMe = { rouletteEnabled: true, spin: null }
 const CHIP = { name: 'Новогодняя рулетка' }
@@ -34,6 +37,7 @@ beforeEach(() => {
   api.spinRoulette.mockReset()
   nav.pathname = '/catalog'
   window.localStorage.clear()
+  document.body.style.overflow = ''
 })
 
 afterEach(() => {
@@ -146,6 +150,40 @@ describe('<RouletteLauncher>', () => {
 
     await flush(ROULETTE_AUTO_OPEN_DELAY_MS * 2)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('через 6 с открыта корзина или другое окно — автопоказ ждёт, пока страница освободится', async () => {
+    vi.useFakeTimers()
+    render(<RouletteLauncher enabled />)
+    await flush()
+    document.body.style.overflow = 'hidden'
+
+    await flush(ROULETTE_AUTO_OPEN_DELAY_MS + 3000)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(ROULETTE_SHOWN_STORAGE_KEY)).toBeNull()
+
+    document.body.style.overflow = ''
+    await flush(1000)
+    vi.useRealTimers()
+    expect(await screen.findByRole('dialog', { name: 'Новогодняя рулетка' })).toBeInTheDocument()
+  })
+
+  it('покупатель печатает в поле — автопоказ ждёт, пока фокус не уйдёт', async () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    vi.useFakeTimers()
+    render(<RouletteLauncher enabled />)
+    await flush()
+    input.focus()
+
+    await flush(ROULETTE_AUTO_OPEN_DELAY_MS + 3000)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    input.blur()
+    await flush(1000)
+    vi.useRealTimers()
+    expect(await screen.findByRole('dialog', { name: 'Новогодняя рулетка' })).toBeInTheDocument()
+    input.remove()
   })
 
   it('значок — стеклянная капсула в углу на слое sticky', async () => {
