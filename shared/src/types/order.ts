@@ -3,7 +3,7 @@ import type { OrderNotificationDto } from './notifications.js'
 import type { CdekShipmentDto } from './cdek.js'
 import type { CisCountry, CisDeliveryDestination } from './cis.js'
 import type { PublicOrderMaterial } from './materials.js'
-import type { GiftSource, RouletteTier } from './roulette.js'
+import type { GiftSource, RouletteCheckoutOutcome, RouletteTier } from './roulette.js'
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'failed' | 'cancelled'
 
@@ -245,6 +245,8 @@ export interface CheckoutResponse {
   paymentUrl: string | null
   /** Секрет заказа для ссылки на его страницу: `/order/<номер>?t=<токен>`. */
   publicToken: string
+  /** Приз рулетки: только если у вошедшего покупателя был неиспользованный спин. */
+  roulette?: RouletteCheckoutOutcome
 }
 
 /** Трек СДЭК на странице заказа; pending — заказ ещё регистрируется в СДЭК. */

@@ -385,6 +385,14 @@ export function managerAlertText(
       .filter(Boolean)
       .join('\n')
   }
+  if (eventKey === 'roulette:double_prize') {
+    return [
+      `<b>Внимание: заказ ${escapeHtml(order.orderNumber)} — второй приз рулетки</b>`,
+      'Заказ оплачен после неудачной оплаты или отмены. Приз рулетки, который он тогда вернул, уже ушёл в другой заказ или истёк, а строка приза в этом заказе осталась. Решите, класть ли приз в посылку, и предупредите покупателя, если нет.',
+      `Покупатель: ${escapeHtml(order.customerName)}, ${escapeHtml(order.customerPhone)}`,
+      `Сумма: ${rub(order.totalRub)}`,
+    ].join('\n')
+  }
   const reason =
     eventKey === 'ycp:on_delivery'
       ? 'Яндекс прислал заказ с оплатой при получении. Такие заказы не поддерживаются: заказ не оплачен и в СДЭК не отправлен. Свяжитесь с покупателем.'

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import type { CheckoutResponse, DeliveryQuote, OrderAttribution } from '@ximi4ka-shop/shared'
+import type { RouletteCheckoutOutcome } from '@ximi4ka-shop/shared/types/roulette'
 import {
   CIS_TAX_ID,
   cisShippingRub,
@@ -31,6 +32,12 @@ import { MAX_EMAIL_LENGTH } from '../lib/payments/receipt.js'
 import { createYandexOrder } from '../lib/payments/yandexPay/client.js'
 import { isYandexPayAvailable } from '../lib/payments/yandexPay/config.js'
 import { loadGift } from '../lib/gift.js'
+import {
+  findRoulettePrizeForCheckout,
+  markRoulettePrizeClaimed,
+  reserveRoulettePrize,
+} from '../lib/roulette/claim.js'
+import { lockRouletteCustomer } from '../lib/roulette/visitorSpins.js'
 import { loadCart } from '../lib/shipping/cart.js'
 import { packCart, type PackLine } from '../lib/shipping/pack.js'
 import {
@@ -68,12 +75,16 @@ function withGiftUnit(packLines: PackLine[], gift: Product): PackLine[] {
   ]
 }
 
-function checkoutResponse(order: Order): { data: CheckoutResponse } {
+function checkoutResponse(
+  order: Order,
+  roulette?: RouletteCheckoutOutcome,
+): { data: CheckoutResponse } {
   return {
     data: {
       orderNumber: order.orderNumber,
       paymentUrl: order.paymentUrl ?? null,
       publicToken: order.publicToken,
+      ...(roulette ? { roulette } : {}),
     },
   }
 }
@@ -224,17 +235,35 @@ checkoutRouter.post('/', async (req, res, next) => {
     const giftMessage =
       hasGiftCard && parsed.giftMessage ? normalizeGiftMessage(parsed.giftMessage) || null : null
 
+    // Личный кабинет (спека кабинета §6): заказ идёт в аккаунт вошедшего
+    // покупателя или владельца подтверждённого email из заказа. Аккаунтов
+    // чекаут не создаёт. CSRF не нужен — SameSite=lax не отправит cookie
+    // сессии в кросс-сайтовом POST. Сессия нужна раньше мест: от неё зависит приз.
+    const session = await findCustomerSession(req)
+
     // Подарок едет в посылке, поэтому в местах для СДЭК он есть; на сумму заказа
     // и порог бесплатной доставки он не влияет (строка за 0 ₽). Цену доставки
     // покупателю считаем по местам без подарка: ту же цену он видел в чекауте
     // до выбора «Оформить» (превью не знает про подарок).
     const gift = await loadGift(parsed.giftProductId, subtotalRub - discountRub)
-    // Добавки так же: едут в посылке, но цену доставки не меняют.
+    // Приз рулетки — только вошедшему (не по совпадению почты), порог — тот же, что у
+    // подарка. Окончательно его закрепляет транзакция заказа (reserveRoulettePrize).
+    const prize = session
+      ? await findRoulettePrizeForCheckout(
+          session.customer.id,
+          subtotalRub - discountRub,
+          parsed.customer.phone,
+        )
+      : null
+    // Добавки так же: едут в посылке, но цену доставки не меняют. Места считаем в двух
+    // вариантах: приз может не достаться заказу (его забрал параллельный чекаут).
     const quotePackages = packCart(cart.packLines)
-    const packages = packCart([
-      ...(gift ? withGiftUnit(cart.packLines, gift) : cart.packLines),
-      ...cart.addonPackLines,
-    ])
+    const giftPackLines = gift ? withGiftUnit(cart.packLines, gift) : cart.packLines
+    const packages = packCart([...giftPackLines, ...cart.addonPackLines])
+    const packagesWithPrize =
+      prize?.kind === 'apply'
+        ? packCart([...withGiftUnit(giftPackLines, prize.product), ...cart.addonPackLines])
+        : packages
 
     // Цену доставки считает только сервер: сумма, которую показал виджет, —
     // подсказка для интерфейса, клиенту не доверяем. Россия — по калькулятору
@@ -290,11 +319,6 @@ checkoutRouter.post('/', async (req, res, next) => {
         }
       : null
 
-    // Личный кабинет (спека кабинета §6): заказ идёт в аккаунт вошедшего
-    // покупателя или владельца подтверждённого email из заказа. Аккаунтов
-    // чекаут не создаёт. CSRF не нужен — SameSite=lax не отправит cookie
-    // сессии в кросс-сайтовом POST.
-    const session = await findCustomerSession(req)
     let customerId = session?.customer.id ?? null
     // placedSignedIn — только для живой сессии: заказ, привязанный ниже по
     // введённому email, мог достаться чужому аккаунту, если гость просто
@@ -310,8 +334,17 @@ checkoutRouter.post('/', async (req, res, next) => {
     const provider = getPaymentProvider()
 
     let order: Order
+    let roulette: RouletteCheckoutOutcome | undefined =
+      prize?.kind === 'skip' ? prize.outcome : undefined
     try {
       order = await AppDataSource.transaction(async (em) => {
+        // Приз: замок аккаунта — первым, до заказа и строк покупателя (слияние аккаунтов
+        // берёт его так же первым); затем замок телефона и строка спина.
+        if (prize?.kind === 'apply' && customerId) {
+          await lockRouletteCustomer(em, customerId)
+          roulette = await reserveRoulettePrize(em, prize.spinId, parsed.customer.phone)
+        }
+        const prizeProduct = prize?.kind === 'apply' && roulette === 'applied' ? prize : null
         const orderNumber = await nextOrderNumber(em)
         const created = await em.getRepository(Order).save(
           em.getRepository(Order).create({
@@ -335,7 +368,7 @@ checkoutRouter.post('/', async (req, res, next) => {
                       ? { taxId: normalizeTaxId(delivery.taxId) }
                       : {}),
                     quote: null,
-                    packages,
+                    packages: prizeProduct ? packagesWithPrize : packages,
                   }
                 : {
                     address: delivery.address,
@@ -346,7 +379,7 @@ checkoutRouter.post('/', async (req, res, next) => {
                     postalCode:
                       delivery.method === 'cdek_courier' ? (delivery.postalCode ?? null) : null,
                     quote: carrierQuote,
-                    packages,
+                    packages: prizeProduct ? packagesWithPrize : packages,
                   },
             deliveryMethod: delivery.method,
             // В «Товары» заказа добавки входят: это сумма его строк до скидок.
@@ -420,6 +453,30 @@ checkoutRouter.post('/', async (req, res, next) => {
             ),
           )
         }
+        // Приз рулетки — после подарка, тоже за 0 ₽; чек 54-ФЗ бесплатные строки отбрасывает.
+        if (prizeProduct) {
+          const p = prizeProduct.product
+          created.items.push(
+            await itemRepo.save(
+              itemRepo.create({
+                orderId: created.id,
+                productId: p.id,
+                productSnapshot: {
+                  name: p.name,
+                  sku: p.sku,
+                  priceRub: p.priceRub,
+                  rouletteTier: prizeProduct.tier,
+                },
+                quantity: 1,
+                unitPriceRub: 0,
+                lineTotalRub: 0,
+                isGift: true,
+                giftSource: 'roulette',
+              }),
+            ),
+          )
+          await markRoulettePrizeClaimed(em, prizeProduct.spinId, created.id)
+        }
         await enqueueOrderEvent(em, created.id, 'created')
         if (session) {
           const c = session.customer
@@ -467,7 +524,7 @@ checkoutRouter.post('/', async (req, res, next) => {
       })
     }
 
-    res.status(201).json(checkoutResponse(order))
+    res.status(201).json(checkoutResponse(order, roulette))
   } catch (err) {
     next(err)
   }

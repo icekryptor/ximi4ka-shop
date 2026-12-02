@@ -44,6 +44,19 @@ describe('сигналы менеджеру по заказам из Яндек�
   })
 })
 
+describe('второй приз рулетки (R3)', () => {
+  it('сигнал только в Telegram: строка приза осталась, решает менеджер', () => {
+    expect(channelsForEvent('roulette:double_prize')).toEqual(['telegram'])
+    expect(isManagerAlert('roulette:double_prize')).toBe(true)
+    const text = managerAlertText(order, 'roulette:double_prize')
+    expect(text).toContain('XM-2026-00042')
+    expect(text).toContain('второй приз рулетки')
+    expect(text).toContain('строка приза в этом заказе осталась')
+    expect(text).toContain('Иван &lt;script&gt;')
+    expect(text).not.toContain('Яндекс')
+  })
+})
+
 describe('сбой СДЭК и письмо с треком', () => {
   it('сбой СДЭК без текста ошибки — сигнал без пустой строки «СДЭК:»', () => {
     const text = managerAlertText(order, 'cdek:failed')

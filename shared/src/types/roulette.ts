@@ -103,5 +103,17 @@ export interface RouletteMe {
   spin: RouletteSpinView | null
 }
 
+/**
+ * Что чекаут сделал с призом вошедшего покупателя (поле `roulette` ответа). claimed —
+ * приз в эту же минуту забрал другой заказ того же покупателя (две вкладки, двойной клик).
+ */
+export type RouletteCheckoutOutcome =
+  | 'applied'
+  | 'below_threshold'
+  | 'out_of_stock'
+  | 'phone_used'
+  | 'expired'
+  | 'claimed'
+
 /** Откуда строка-подарок: порог суммы заказа или рулетка. */
 export type GiftSource = 'threshold' | 'roulette'

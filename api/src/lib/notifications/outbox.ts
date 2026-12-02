@@ -7,6 +7,7 @@ import { enqueueCdekShipment } from '../cdek/queue.js'
 import { enqueueMetrikaConversion } from '../metrika/queue.js'
 import { accrueCashbackForOrder, revokeCashbackForOrder } from '../coins/cashback.js'
 import { grantMaterialsForOrder } from '../materials/grants.js'
+import { reclaimRoulettePrize, releaseRoulettePrize } from '../roulette/claim.js'
 
 // Куда сообщаем о каждом событии заказа.
 export const CHANNELS: NotificationChannel[] = ['sheets', 'telegram']
@@ -25,10 +26,12 @@ export const TELEGRAM_EVENT: OrderEventKey = 'status:paid'
 // оплата при получении и отмена оплаченного (или отправленного) заказа.
 // Сюда же — заказ, который не удалось создать в СДЭК: покупателю обещан трек
 // «от менеджера», а без сигнала о сбое менеджер о нём не знал (XM-2026-00153).
+// И заказ, оплаченный после отказа или отмены, чей приз рулетки уже не вернуть (R3).
 export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
   'ycp:on_delivery',
   'ycp:cancel_after_ship',
   'cdek:failed',
+  'roulette:double_prize',
 ]
 
 // Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
@@ -98,6 +101,17 @@ export async function writeOrderStatusEvent(
   if (stampDelivered) await accrueCashbackForOrder(em, order)
   if (order.status === 'cancelled' && previousStatus === 'delivered') {
     await revokeCashbackForOrder(em, order)
+  }
+  // Приз рулетки: неоплаченный заказ, который не оплатился или отменён, его возвращает
+  // (V1, R2 — только из pending: оплаченный приз мог уехать в посылке). Поздняя оплата
+  // такого заказа забирает приз снова, а если не вышло — сигнал менеджеру (R3).
+  if (previousStatus === 'pending' && (order.status === 'failed' || order.status === 'cancelled')) {
+    await releaseRoulettePrize(em, order.id)
+  }
+  if (becamePaid && (previousStatus === 'failed' || previousStatus === 'cancelled')) {
+    if ((await reclaimRoulettePrize(em, order)) === 'double_prize') {
+      await enqueueOrderEvent(em, order.id, 'roulette:double_prize')
+    }
   }
   // Оплаченный заказ — в очередь создания в СДЭК, той же транзакцией.
   if (becamePaid) {
