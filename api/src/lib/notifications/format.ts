@@ -7,7 +7,6 @@ import type {
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
 import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
 import {
-  ROULETTE_STUCK_FALLBACK_MS,
   ROULETTE_TIER_LABELS,
   type GiftSource,
   type RouletteTier,
@@ -385,15 +384,6 @@ export function managerAlertText(
     ]
       .filter(Boolean)
       .join('\n')
-  }
-  if (eventKey === 'roulette:stuck') {
-    const minutes = Math.round(ROULETTE_STUCK_FALLBACK_MS / 60_000)
-    return [
-      `<b>Внимание: рулетка заказа ${escapeHtml(order.orderNumber)} не крутится</b>`,
-      `Заказ оплачен, но автоспин падает с ошибкой. Пока спина нет, заказ не создан в СДЭК и карточка заказа не отправлена. Если спин не пройдёт за ${minutes} минут после оплаты, заказ уйдёт без приза автоматически. Проверьте логи api (roulette: auto-spin failed).`,
-      `Покупатель: ${escapeHtml(order.customerName)}, ${escapeHtml(order.customerPhone)}`,
-      `Сумма: ${rub(order.totalRub)}`,
-    ].join('\n')
   }
   const reason =
     eventKey === 'ycp:on_delivery'

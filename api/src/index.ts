@@ -11,7 +11,6 @@ import { startSearchStatsWorker } from './lib/searchStats/worker.js'
 import { startLoginBotPolling } from './lib/telegram/loginPoller.js'
 import { startMailHealthProbe } from './lib/mail/mailer.js'
 import { flagDefaultPasswordUsers } from './lib/auth/passwordMaintenance.js'
-import { startRouletteAutoSpinJob } from './lib/roulette/autoSpin.js'
 import { startWebVitalsRetentionJob } from './lib/analytics/retention.js'
 
 const logger = pino()
@@ -60,11 +59,6 @@ async function bootstrap() {
   if (startSearchStatsWorker()) {
     logger.info('search stats sync worker started')
   }
-
-  // Новогодняя рулетка: спины, которые покупатель не нажал за 15 минут, крутятся сами.
-  // Свой таймер, без условий: от ключей оплаты не зависит.
-  startRouletteAutoSpinJob()
-  logger.info('roulette auto-spin job started')
 
   // Полевые Web Vitals (web_vital) старше 90 дней удаляются раз в сутки.
   startWebVitalsRetentionJob()

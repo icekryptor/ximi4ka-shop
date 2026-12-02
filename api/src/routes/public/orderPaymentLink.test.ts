@@ -64,4 +64,20 @@ describe('статус заказа: ссылка «Оплатить» для Я
     const noSecret = await status(o.orderNumber)
     expect(noSecret.body.data.paymentUrl ?? null).toBeNull()
   })
+
+  it('статус заказа с секретом не отдаёт поле spin', async () => {
+    const order = await seedOrder()
+    const res = await status(order.orderNumber, order.publicToken)
+    expect(res.status).toBe(200)
+    expect(res.body.data).not.toHaveProperty('spin')
+  })
+
+  it('POST /:number/spin больше нет — 404', async () => {
+    const order = await seedOrder({ status: 'paid' })
+    const res = await request(app).post(
+      `/api/public/orders/${order.orderNumber}/spin?t=${order.publicToken}`,
+    )
+    expect(res.status).toBe(404)
+    expect(res.body.error?.code).not.toBe('spin_not_found')
+  })
 })

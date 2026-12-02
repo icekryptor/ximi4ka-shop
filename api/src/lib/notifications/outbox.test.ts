@@ -4,6 +4,8 @@ import { AppDataSource } from '../../config/dataSource.js'
 import { Order } from '../../entities/Order.js'
 import { OrderNotification } from '../../entities/OrderNotification.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
+import { OrderItem } from '../../entities/OrderItem.js'
+import { seedProduct } from '../materials/testUtils.js'
 import { enqueueOrderEvent, saveOrderWithStatusEvent, statusEventKey } from './outbox.js'
 
 async function seedOrder(overrides: Partial<Order> = {}): Promise<Order> {
@@ -213,5 +215,35 @@ describe('outbox', () => {
     expect(await shipments(pickup.id)).toHaveLength(0)
     expect(await shipments(cancelled.id)).toHaveLength(0)
     expect(await shipments(cis.id)).toHaveLength(0)
+  })
+
+  it('оплата заказа от 3000 ₽ при включённой рулетке сразу ставит status:paid и задачу СДЭК', async () => {
+    vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')
+    await AppDataSource.query(
+      `UPDATE site_settings SET roulette_enabled = true WHERE id = 'default'`,
+    )
+    try {
+      const product = await seedProduct(`outbox-roulette-${Date.now()}`, 3000)
+      const order = await seedOrder({ subtotalRub: 3000, totalRub: 3000 })
+      await AppDataSource.getRepository(OrderItem).save({
+        orderId: order.id,
+        productId: product.id,
+        productSnapshot: { name: product.name, sku: null, priceRub: 3000 },
+        quantity: 1,
+        unitPriceRub: 3000,
+        lineTotalRub: 3000,
+      })
+      order.status = 'paid'
+      await saveOrderWithStatusEvent(order, 'pending')
+      expect((await rows(order.id)).map((r) => [r.channel, r.eventKey])).toEqual([
+        ['sheets', 'status:paid'],
+        ['telegram', 'status:paid'],
+      ])
+      expect(await shipments(order.id)).toHaveLength(1)
+    } finally {
+      await AppDataSource.query(
+        `UPDATE site_settings SET roulette_enabled = false WHERE id = 'default'`,
+      )
+    }
   })
 })

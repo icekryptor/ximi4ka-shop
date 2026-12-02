@@ -6,7 +6,6 @@ import { Order } from '../entities/Order.js'
 import { OrderItem } from '../entities/OrderItem.js'
 import { OrderNotification } from '../entities/OrderNotification.js'
 import { CdekShipment } from '../entities/CdekShipment.js'
-import { OrderSpin } from '../entities/OrderSpin.js'
 import { createApp } from '../app.js'
 import { setCdekWorkerStatusForTests } from '../lib/cdek/worker.js'
 import { authHeaders, loginAsAdmin, type AdminAuth } from './testUtils.js'
@@ -233,37 +232,6 @@ describe('Admin orders', () => {
     expect(res.status).toBe(409)
     expect(res.body.error.code).toBe('order_not_paid')
   })
-
-  it('«Отправлен», пока спин рулетки pending — 409 spin_pending, статус и спин не меняются', async () => {
-    const order = await seedOrder({ status: 'paid', paidAt: new Date() })
-    await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status: 'pending' })
-    const res = await request(app)
-      .patch(`/api/admin/orders/${order.id}/status`)
-      .set(authHeaders(auth))
-      .send({ status: 'shipped' })
-    expect(res.status).toBe(409)
-    expect(res.body.error.code).toBe('spin_pending')
-    expect(
-      (await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })).status,
-    ).toBe('paid')
-    expect(
-      await AppDataSource.getRepository(OrderSpin).findOneByOrFail({ orderId: order.id }),
-    ).toMatchObject({ status: 'pending' })
-  })
-
-  it.each(['spun', 'skipped'] as const)(
-    '«Отправлен» после спина (%s) — можно',
-    async (spinStatus) => {
-      const order = await seedOrder({ status: 'paid', paidAt: new Date() })
-      await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status: spinStatus })
-      const res = await request(app)
-        .patch(`/api/admin/orders/${order.id}/status`)
-        .set(authHeaders(auth))
-        .send({ status: 'shipped' })
-      expect(res.status).toBe(200)
-      expect(res.body.data.status).toBe('shipped')
-    },
-  )
 
   it('409 на изменение отправленного заказа', async () => {
     const shipped = await seedOrder({ status: 'shipped', paidAt: new Date() })
@@ -554,32 +522,6 @@ describe('Admin orders', () => {
     expect(res.body.data).toMatchObject({ state: 'queued', attempts: 0 })
     expect(await cdekRepo().countBy({ orderId: order.id })).toBe(1)
   })
-
-  it('спин рулетки ещё не прокручен — 409 spin_pending, в очередь не ставится', async () => {
-    vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')
-    const order = await seedOrder({ status: 'paid' })
-    await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status: 'pending' })
-
-    const res = await retryCdek(order.id)
-
-    expect(res.status).toBe(409)
-    expect(res.body.error.code).toBe('spin_pending')
-    expect(await cdekRepo().countBy({ orderId: order.id })).toBe(0)
-  })
-
-  it.each(['spun', 'skipped'] as const)(
-    'спин рулетки %s — заказ ставится в очередь СДЭК',
-    async (status) => {
-      vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')
-      const order = await seedOrder({ status: 'paid' })
-      await AppDataSource.getRepository(OrderSpin).save({ orderId: order.id, status })
-
-      const res = await retryCdek(order.id)
-
-      expect(res.status).toBe(200)
-      expect(await cdekRepo().countBy({ orderId: order.id })).toBe(1)
-    },
-  )
 
   it('ошибка СДЭК — запись возвращается в очередь со свежим окном, submittedAt сброшен', async () => {
     vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')

@@ -7,7 +7,6 @@ import { enqueueCdekShipment } from '../cdek/queue.js'
 import { enqueueMetrikaConversion } from '../metrika/queue.js'
 import { accrueCashbackForOrder, revokeCashbackForOrder } from '../coins/cashback.js'
 import { grantMaterialsForOrder } from '../materials/grants.js'
-import { createPendingSpinIfEligible } from '../roulette/spins.js'
 
 // Куда сообщаем о каждом событии заказа.
 export const CHANNELS: NotificationChannel[] = ['sheets', 'telegram']
@@ -26,13 +25,10 @@ export const TELEGRAM_EVENT: OrderEventKey = 'status:paid'
 // оплата при получении и отмена оплаченного (или отправленного) заказа.
 // Сюда же — заказ, который не удалось создать в СДЭК: покупателю обещан трек
 // «от менеджера», а без сигнала о сбое менеджер о нём не знал (XM-2026-00153).
-// И рулетка, которая не крутится: оплаченный заказ без СДЭК и карточки иначе
-// висел бы молча.
 export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
   'ycp:on_delivery',
   'ycp:cancel_after_ship',
   'cdek:failed',
-  'roulette:stuck',
 ]
 
 // Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
@@ -95,14 +91,9 @@ export async function writeOrderStatusEvent(
     // Привязку платежа никто не снимает — null из памяти не пишем.
     ...(order.paymentIntentId ? { paymentIntentId: order.paymentIntentId } : {}),
   })
-  // Новогодняя рулетка: при первой оплате подходящий заказ получает спин, а
-  // создание в СДЭК и карточка заказа (status:paid — чат и таблица) ждут спина:
-  // приз должен попасть в посылку и в карточку. Их ставит releaseHeldOrder
-  // после спина. Метрику и материалы не придерживаем.
   const becamePaid = order.status === 'paid' && previousStatus !== 'paid'
-  const heldForSpin = becamePaid && (await createPendingSpinIfEligible(em, order))
   const key = order.status === previousStatus ? null : statusEventKey(order.status)
-  if (key && !(heldForSpin && key === 'status:paid')) await enqueueOrderEvent(em, order.id, key)
+  if (key) await enqueueOrderEvent(em, order.id, key)
   // Кэшбек: начисляем при первом получении, отзываем при отмене полученного заказа.
   if (stampDelivered) await accrueCashbackForOrder(em, order)
   if (order.status === 'cancelled' && previousStatus === 'delivered') {
@@ -110,7 +101,7 @@ export async function writeOrderStatusEvent(
   }
   // Оплаченный заказ — в очередь создания в СДЭК, той же транзакцией.
   if (becamePaid) {
-    if (!heldForSpin) await enqueueCdekShipment(em, order)
+    await enqueueCdekShipment(em, order)
     await enqueueMetrikaConversion(em, order)
     await grantMaterialsForOrder(em, order)
   }
