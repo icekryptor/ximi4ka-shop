@@ -97,17 +97,55 @@ describe('привязка способов входа', () => {
 
   const spins = () => AppDataSource.getRepository(RouletteSpin)
 
-  // Спин рулетки браузера (сырой токен — значение cookie roulette_vid), сразу на аккаунте или анонимный.
-  async function seedSpin(customerId: string | null): Promise<{ id: string; raw: string }> {
+  // Спин рулетки браузера (сырой токен — значение cookie roulette_vid), сразу на аккаунте
+  // или анонимный; expired — срок вышел минуту назад, claimedOrderId — приз уже в заказе.
+  async function seedSpin(
+    customerId: string | null,
+    opts: { expired?: boolean; claimedOrderId?: string } = {},
+  ): Promise<{ id: string; raw: string }> {
     const raw = newVisitorToken()
+    const reel = Array.from({ length: 50 }, (_, i) => ({
+      slug: `p-${i}`,
+      name: `Приз ${i}`,
+      imageUrl: null,
+      tier: 'common',
+    }))
     const [row] = (await AppDataSource.query(
       `INSERT INTO roulette_spins
-         (visitor_token_hash, customer_id, ip_hash, tier, reel, win_index, expires_at)
-       VALUES ($1, $2, 'ip', 'common', '[]'::jsonb, 44, now() + interval '7 days')
+         (visitor_token_hash, customer_id, ip_hash, tier, reel, win_index, expires_at,
+          claimed_order_id, claimed_at)
+       VALUES ($1, $2, 'ip', 'common', $3::jsonb, 44,
+               now() + CASE WHEN $4 THEN interval '-1 minute' ELSE interval '7 days' END,
+               $5, CASE WHEN $5::uuid IS NULL THEN NULL ELSE now() END)
        RETURNING id`,
-      [hashVisitorToken(raw), customerId],
+      [
+        hashVisitorToken(raw),
+        customerId,
+        JSON.stringify(reel),
+        opts.expired ?? false,
+        opts.claimedOrderId ?? null,
+      ],
     )) as { id: string }[]
     return { id: row.id, raw }
+  }
+
+  async function setRoulette(enabled: boolean): Promise<void> {
+    await AppDataSource.query(
+      `UPDATE site_settings SET roulette_enabled = $1 WHERE id = 'default'`,
+      [enabled],
+    )
+  }
+
+  // Два аккаунта: other@b.ru (будет удалён) и me@b.ru (вошёл, остаётся).
+  async function twoAccounts(): Promise<{ auth: CustomerAuth; me: Customer; other: Customer }> {
+    const repo = AppDataSource.getRepository(Customer)
+    await loginAsCustomer(app, 'other@b.ru', mailer)
+    const auth = await loginAsCustomer(app, 'me@b.ru', mailer)
+    return {
+      auth,
+      me: await repo.findOneByOrFail({ email: 'me@b.ru' }),
+      other: await repo.findOneByOrFail({ email: 'other@b.ru' }),
+    }
   }
 
   // me@b.ru (вошёл, auth) привязывает other@b.ru — аккаунт other сливается в me.
@@ -334,34 +372,94 @@ describe('привязка способов входа', () => {
     expect(after.visitorTokenHash).toBe(before.visitorTokenHash)
   })
 
-  it('слияние: спины у обоих — у оставшегося свой, спин удаляемого без customer_id, истёк и отвязан от браузера; слияние не падает', async () => {
-    const repo = AppDataSource.getRepository(Customer)
-    await loginAsCustomer(app, 'other@b.ru', mailer)
-    const other = await repo.findOneByOrFail({ email: 'other@b.ru' })
+  it('слияние: живые спины у обоих — у оставшегося свой; спин удаляемого истёк, без customer_id, но остаётся у своего браузера', async () => {
+    const { auth, me, other } = await twoAccounts()
     const dropSpin = await seedSpin(other.id)
-    const auth = await loginAsCustomer(app, 'me@b.ru', mailer)
-    const me = await repo.findOneByOrFail({ email: 'me@b.ru' })
     const keepSpin = await seedSpin(me.id)
     const keepBefore = await spins().findOneByOrFail({ id: keepSpin.id })
 
     await mergeOtherInto(auth)
 
-    expect(await repo.findOneBy({ id: other.id })).toBeNull()
+    expect(await AppDataSource.getRepository(Customer).findOneBy({ id: other.id })).toBeNull()
     expect(await spins().findBy({ customerId: me.id })).toEqual([keepBefore])
     const dropped = await spins().findOneByOrFail({ id: dropSpin.id })
     expect(dropped.customerId).toBeNull()
     expect(dropped.expiresAt.getTime()).toBeLessThanOrEqual(Date.now())
-    expect(dropped.visitorTokenHash).toMatch(/^[0-9a-f]{64}$/)
-    expect(dropped.visitorTokenHash).not.toBe(hashVisitorToken(dropSpin.raw))
+    expect(dropped.visitorTokenHash).toBe(hashVisitorToken(dropSpin.raw))
 
-    // Браузер удалённого аккаунта больше не находит этот спин: ни аноним, ни новый вход.
-    const anon = await request(app)
-      .get('/api/public/roulette/me')
-      .set('Cookie', `roulette_vid=${dropSpin.raw}`)
-    expect(anon.body.data.spin).toBeNull()
-    await loginAsCustomer(app, 'third@b.ru', mailer, { cookie: `roulette_vid=${dropSpin.raw}` })
-    const third = await repo.findOneByOrFail({ email: 'third@b.ru' })
+    // Браузер удалённого аккаунта видит свой спин истёкшим, крутить заново не может.
+    const cookie = `roulette_vid=${dropSpin.raw}`
+    const anon = await request(app).get('/api/public/roulette/me').set('Cookie', cookie)
+    expect(anon.body.data.spin).not.toBeNull()
+    expect(anon.body.data.spin.attachedToAccount).toBe(false)
+    expect(new Date(anon.body.data.spin.expiresAt).getTime()).toBeLessThanOrEqual(Date.now())
+    await setRoulette(true)
+    try {
+      const again = await request(app).post('/api/public/roulette/spin').set('Cookie', cookie)
+      expect(again.status).toBe(200)
+      expect(again.body.data).toEqual(anon.body.data.spin)
+      expect(await spins().count()).toBe(2)
+    } finally {
+      await setRoulette(false)
+    }
+    // Истёкший спин не привязывается и к новому аккаунту.
+    await loginAsCustomer(app, 'third@b.ru', mailer, { cookie })
+    const third = await AppDataSource.getRepository(Customer).findOneByOrFail({
+      email: 'third@b.ru',
+    })
     expect(await spins().countBy({ customerId: third.id })).toBe(0)
+  })
+
+  it('слияние: использованный спин удаляемого важнее живого спина оставшегося — переезжает к нему, свой гаснет', async () => {
+    const { auth, me, other } = await twoAccounts()
+    const order = await seedOrder({ customerId: other.id })
+    const dropSpin = await seedSpin(other.id, { claimedOrderId: order.id })
+    const dropBefore = await spins().findOneByOrFail({ id: dropSpin.id })
+    const keepSpin = await seedSpin(me.id)
+
+    await mergeOtherInto(auth)
+
+    const survived = await spins().findOneByOrFail({ id: dropSpin.id })
+    expect(survived.customerId).toBe(me.id)
+    expect(survived.claimedOrderId).toBe(order.id)
+    expect(survived.expiresAt).toEqual(dropBefore.expiresAt)
+    const own = await spins().findOneByOrFail({ id: keepSpin.id })
+    expect(own.customerId).toBeNull()
+    expect(own.expiresAt.getTime()).toBeLessThanOrEqual(Date.now())
+    expect(own.visitorTokenHash).toBe(hashVisitorToken(keepSpin.raw))
+  })
+
+  it('слияние: истёкший спин у оставшегося, живой у удаляемого — выживает живой', async () => {
+    const { auth, me, other } = await twoAccounts()
+    const dropSpin = await seedSpin(other.id)
+    const dropBefore = await spins().findOneByOrFail({ id: dropSpin.id })
+    const keepSpin = await seedSpin(me.id, { expired: true })
+    const keepBefore = await spins().findOneByOrFail({ id: keepSpin.id })
+
+    await mergeOtherInto(auth)
+
+    const survived = await spins().findOneByOrFail({ id: dropSpin.id })
+    expect(survived.customerId).toBe(me.id)
+    expect(survived.expiresAt).toEqual(dropBefore.expiresAt)
+    const own = await spins().findOneByOrFail({ id: keepSpin.id })
+    expect(own.customerId).toBeNull()
+    // уже истёкший срок не сдвигается
+    expect(own.expiresAt).toEqual(keepBefore.expiresAt)
+  })
+
+  it('слияние: использованный спин оставшегося не гаснет и остаётся при нём; живой удаляемого гаснет', async () => {
+    const { auth, me, other } = await twoAccounts()
+    const order = await seedOrder({ customerId: me.id })
+    const keepSpin = await seedSpin(me.id, { claimedOrderId: order.id })
+    const keepBefore = await spins().findOneByOrFail({ id: keepSpin.id })
+    const dropSpin = await seedSpin(other.id)
+
+    await mergeOtherInto(auth)
+
+    expect(await spins().findBy({ customerId: me.id })).toEqual([keepBefore])
+    const dropped = await spins().findOneByOrFail({ id: dropSpin.id })
+    expect(dropped.customerId).toBeNull()
+    expect(dropped.expiresAt.getTime()).toBeLessThanOrEqual(Date.now())
   })
 
   it.each(['keep', 'drop'] as const)(

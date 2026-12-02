@@ -123,7 +123,7 @@ export async function mergeCustomers(
     keepId,
     dropId,
   ])
-  // Один приз на аккаунт: спин удаляемого — к keep, если у keep своего нет; иначе гаснет.
+  // Один приз на аккаунт: из двух спинов выживает один (использованный > живой > спин keep).
   await mergeRouletteSpins(em, keepId, dropId)
   // Сначала удаляем, потом заполняем keep — иначе уникальные email/telegram_id столкнутся.
   await repo.delete({ id: dropId })

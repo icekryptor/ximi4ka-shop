@@ -11,7 +11,7 @@ import { Product } from '../../entities/Product.js'
 import { RouletteSpin } from '../../entities/RouletteSpin.js'
 import { cryptoRng, pickPrize, type Rng } from './pick.js'
 import { loadRoulettePools } from './pools.js'
-import { hashVisitorToken, newVisitorToken, readVisitorTokenHash } from './visitor.js'
+import { readVisitorTokenHash } from './visitor.js'
 
 // Спин посетителя (версия 2): один на браузер (cookie), один на аккаунт, не больше
 // ROULETTE_IP_DAILY_LIMIT новых за скользящие сутки с одного IP. Приз живёт
@@ -205,36 +205,54 @@ export async function attachSpinOnLogin(req: Request, customerId: string): Promi
   try {
     const tokenHash = readVisitorTokenHash(req)
     if (!tokenHash) return
-    await AppDataSource.transaction((em) => attachVisitorSpin(em, tokenHash, customerId))
+    await AppDataSource.transaction(async (em) => {
+      // Вход не ждёт замок аккаунта дольше 3 с: не дождались — ошибка, лог, вход идёт дальше.
+      await em.query(`SET LOCAL lock_timeout = '3s'`)
+      await attachVisitorSpin(em, tokenHash, customerId)
+    })
   } catch (err) {
     console.error('roulette: attach on login failed', err)
   }
 }
 
 /**
- * Слияние аккаунтов: спин удаляемого переезжает к оставшемуся, если у того спина нет.
- * Иначе у оставшегося остаётся свой, а спин удаляемого гаснет (expires_at — не позже now()),
- * отвязывается от аккаунта и от браузера (хеш cookie — случайный: колонка NOT NULL
- * UNIQUE), чтобы его нельзя было привязать заново ко второму аккаунту. Замки аккаунтов
- * вызывающий берёт заранее (lockRouletteCustomer обоих, по возрастанию id).
+ * Слияние аккаунтов: у оставшегося аккаунта должен остаться ровно один годный приз.
+ * Если спин есть только у удаляемого — он переезжает к оставшемуся. Если у обоих —
+ * выживает один: использованный (claimed_order_id — приз уже в заказе) важнее
+ * неистёкшего, неистёкший важнее истёкшего, при равенстве — спин оставшегося.
+ * Проигравший теряет customer_id (уникальный индекс аккаунта) и гаснет
+ * (expires_at — не позже now()); использованный спин не гасится никогда. Хеш cookie
+ * не трогаем: браузер сохраняет свой единственный спин и крутить заново не может,
+ * а истёкший спин ни к какому аккаунту не привязывается. Замки аккаунтов вызывающий
+ * берёт заранее (lockRouletteCustomer обоих, по возрастанию id).
  */
 export async function mergeRouletteSpins(
   em: EntityManager,
   keepId: string,
   dropId: string,
 ): Promise<void> {
-  await em.query(
-    `UPDATE roulette_spins SET customer_id = $1
-      WHERE customer_id = $2
-        AND NOT EXISTS (SELECT 1 FROM roulette_spins WHERE customer_id = $1)`,
+  const rows = (await em.query(
+    `SELECT id, customer_id, claimed_order_id IS NOT NULL AS claimed, expires_at > now() AS live
+       FROM roulette_spins WHERE customer_id IN ($1, $2) FOR UPDATE`,
     [keepId, dropId],
-  )
-  await em.query(
-    `UPDATE roulette_spins
-        SET customer_id = NULL,
-            expires_at = LEAST(expires_at, now()),
-            visitor_token_hash = $2
-      WHERE customer_id = $1`,
-    [dropId, hashVisitorToken(newVisitorToken())],
-  )
+  )) as { id: string; customer_id: string; claimed: boolean; live: boolean }[]
+  const keep = rows.find((r) => r.customer_id === keepId)
+  const drop = rows.find((r) => r.customer_id === dropId)
+  if (!drop) return
+  const rank = (r: { claimed: boolean; live: boolean }) => (r.claimed ? 2 : 0) + (r.live ? 1 : 0)
+  const dropWins = !keep || rank(drop) > rank(keep)
+  const loser = dropWins ? keep : drop
+  if (loser) {
+    await em.query(
+      `UPDATE roulette_spins
+          SET customer_id = NULL,
+              expires_at = CASE WHEN claimed_order_id IS NULL
+                                THEN LEAST(expires_at, now()) ELSE expires_at END
+        WHERE id = $1`,
+      [loser.id],
+    )
+  }
+  if (dropWins) {
+    await em.query('UPDATE roulette_spins SET customer_id = $1 WHERE id = $2', [keepId, drop.id])
+  }
 }
