@@ -6,8 +6,12 @@ import { createApp } from '../app.js'
 import { Customer } from '../entities/Customer.js'
 import { CustomerSession } from '../entities/CustomerSession.js'
 import { Order } from '../entities/Order.js'
+import { RouletteSpin } from '../entities/RouletteSpin.js'
+import { mergeCustomers } from '../lib/account/customers.js'
 import { MemoryMailer, setMailerForTests } from '../lib/mail/mailer.js'
 import { issueEmailCode } from '../lib/account/emailCodes.js'
+import { hashVisitorToken, newVisitorToken } from '../lib/roulette/visitor.js'
+import { lockRouletteCustomer } from '../lib/roulette/visitorSpins.js'
 import { TelegramLoginBot, setLoginBotForTests } from '../lib/telegram/loginBot.js'
 import {
   customerHeaders,
@@ -29,6 +33,7 @@ describe('привязка способов входа', () => {
     if (AppDataSource.isInitialized) await AppDataSource.destroy()
   })
   beforeEach(async () => {
+    await AppDataSource.query('TRUNCATE roulette_spins')
     await resetAccountTables()
     mailer = new MemoryMailer()
     sent.length = 0
@@ -88,6 +93,47 @@ describe('привязка способов входа', () => {
       },
     })
     return poll
+  }
+
+  const spins = () => AppDataSource.getRepository(RouletteSpin)
+
+  // Спин рулетки браузера (сырой токен — значение cookie roulette_vid), сразу на аккаунте или анонимный.
+  async function seedSpin(customerId: string | null): Promise<{ id: string; raw: string }> {
+    const raw = newVisitorToken()
+    const [row] = (await AppDataSource.query(
+      `INSERT INTO roulette_spins
+         (visitor_token_hash, customer_id, ip_hash, tier, reel, win_index, expires_at)
+       VALUES ($1, $2, 'ip', 'common', '[]'::jsonb, 44, now() + interval '7 days')
+       RETURNING id`,
+      [hashVisitorToken(raw), customerId],
+    )) as { id: string }[]
+    return { id: row.id, raw }
+  }
+
+  // me@b.ru (вошёл, auth) привязывает other@b.ru — аккаунт other сливается в me.
+  async function mergeOtherInto(auth: CustomerAuth): Promise<void> {
+    // На other@b.ru код выдавался меньше минуты назад — выпускаем код напрямую.
+    const issued = await issueEmailCode('other@b.ru', new Date(Date.now() + 61_000))
+    if (!issued.ok) throw new Error('код не выпустился')
+    await request(app)
+      .post('/api/account/link/email/verify')
+      .set(customerHeaders(auth))
+      .send({ email: 'other@b.ru', code: issued.code })
+      .expect(200)
+  }
+
+  /** Ждёт, пока чей-то pg_advisory_xact_lock встанет в очередь за занятым замком. */
+  async function waitForAdvisoryWaiter(): Promise<void> {
+    for (let i = 0; i < 200; i++) {
+      const [{ n }] = (await AppDataSource.query(
+        `SELECT count(*)::int AS n FROM pg_locks
+          WHERE locktype = 'advisory' AND NOT granted AND database = (
+            SELECT oid FROM pg_database WHERE datname = current_database())`,
+      )) as { n: number }[]
+      if (n > 0) return
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    throw new Error('никто не ждёт замок')
   }
 
   it('смена email через код: email записан, заказы на новый адрес подтянуты', async () => {
@@ -270,4 +316,83 @@ describe('привязка способов входа', () => {
     expect(res.status).toBe(503)
     expect(res.body.error.code).toBe('telegram_login_unavailable')
   })
+
+  it('слияние: спин удаляемого переезжает к оставшемуся, если у того нет', async () => {
+    const repo = AppDataSource.getRepository(Customer)
+    await loginAsCustomer(app, 'other@b.ru', mailer)
+    const other = await repo.findOneByOrFail({ email: 'other@b.ru' })
+    const dropSpin = await seedSpin(other.id)
+    const before = await spins().findOneByOrFail({ id: dropSpin.id })
+    const auth = await loginAsCustomer(app, 'me@b.ru', mailer)
+    const me = await repo.findOneByOrFail({ email: 'me@b.ru' })
+
+    await mergeOtherInto(auth)
+
+    const after = await spins().findOneByOrFail({ id: dropSpin.id })
+    expect(after.customerId).toBe(me.id)
+    expect(after.expiresAt).toEqual(before.expiresAt)
+    expect(after.visitorTokenHash).toBe(before.visitorTokenHash)
+  })
+
+  it('слияние: спины у обоих — у оставшегося свой, спин удаляемого без customer_id, истёк и отвязан от браузера; слияние не падает', async () => {
+    const repo = AppDataSource.getRepository(Customer)
+    await loginAsCustomer(app, 'other@b.ru', mailer)
+    const other = await repo.findOneByOrFail({ email: 'other@b.ru' })
+    const dropSpin = await seedSpin(other.id)
+    const auth = await loginAsCustomer(app, 'me@b.ru', mailer)
+    const me = await repo.findOneByOrFail({ email: 'me@b.ru' })
+    const keepSpin = await seedSpin(me.id)
+    const keepBefore = await spins().findOneByOrFail({ id: keepSpin.id })
+
+    await mergeOtherInto(auth)
+
+    expect(await repo.findOneBy({ id: other.id })).toBeNull()
+    expect(await spins().findBy({ customerId: me.id })).toEqual([keepBefore])
+    const dropped = await spins().findOneByOrFail({ id: dropSpin.id })
+    expect(dropped.customerId).toBeNull()
+    expect(dropped.expiresAt.getTime()).toBeLessThanOrEqual(Date.now())
+    expect(dropped.visitorTokenHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(dropped.visitorTokenHash).not.toBe(hashVisitorToken(dropSpin.raw))
+
+    // Браузер удалённого аккаунта больше не находит этот спин: ни аноним, ни новый вход.
+    const anon = await request(app)
+      .get('/api/public/roulette/me')
+      .set('Cookie', `roulette_vid=${dropSpin.raw}`)
+    expect(anon.body.data.spin).toBeNull()
+    await loginAsCustomer(app, 'third@b.ru', mailer, { cookie: `roulette_vid=${dropSpin.raw}` })
+    const third = await repo.findOneByOrFail({ email: 'third@b.ru' })
+    expect(await spins().countBy({ customerId: third.id })).toBe(0)
+  })
+
+  it.each(['keep', 'drop'] as const)(
+    'слияние ждёт замок рулетки аккаунта (%s), пока его держит привязка спина',
+    async (side) => {
+      const repo = AppDataSource.getRepository(Customer)
+      const keep = await repo.save(repo.create({ email: 'me@b.ru' }))
+      const drop = await repo.save(repo.create({ email: 'other@b.ru' }))
+      const held = side === 'keep' ? keep.id : drop.id
+
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      let locked!: () => void
+      const lockTaken = new Promise<void>((resolve) => (locked = resolve))
+      const holder = AppDataSource.transaction(async (em) => {
+        await lockRouletteCustomer(em, held)
+        locked()
+        await gate
+      })
+      await lockTaken
+
+      let mergeSettled = false
+      const merge = AppDataSource.transaction((em) => mergeCustomers(em, keep.id, drop.id)).finally(
+        () => (mergeSettled = true),
+      )
+      await waitForAdvisoryWaiter()
+      expect(mergeSettled).toBe(false)
+      release()
+      await Promise.all([holder, merge])
+
+      expect(await repo.findOneBy({ id: drop.id })).toBeNull()
+    },
+  )
 })
