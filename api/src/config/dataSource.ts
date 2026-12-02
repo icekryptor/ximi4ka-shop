@@ -31,6 +31,7 @@ import { MaterialGrant } from '../entities/MaterialGrant.js'
 import { CoinTransaction } from '../entities/CoinTransaction.js'
 import { Media } from '../entities/Media.js'
 import { SiteSettings } from '../entities/SiteSettings.js'
+import { RouletteSpin } from '../entities/RouletteSpin.js'
 
 // Tests must NEVER touch the dev/prod database (DATABASE_URL): suites
 // TRUNCATE tables between cases, which would wipe imported data. Under
@@ -122,6 +123,7 @@ export const AppDataSource = new DataSource({
     CoinTransaction,
     Media,
     SiteSettings,
+    RouletteSpin,
   ],
   // Module-relative and extension-agnostic on purpose: a cwd-relative
   // 'src/migrations/*.ts' resolves to nothing once the api runs from dist/ in
