@@ -4,8 +4,10 @@ import {
   ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
+  ROULETTE_IP_DAILY_LIMIT,
   ROULETTE_LEGENDARY_SLUGS,
   ROULETTE_POOL_RULES,
+  ROULETTE_PRIZE_TTL_DAYS,
   ROULETTE_RARE_SLUGS,
   ROULETTE_REEL_LENGTH,
   ROULETTE_TIERS,
@@ -52,6 +54,11 @@ describe('контракт рулетки', () => {
   it('порог серого пула и автоспин', () => {
     expect(ROULETTE_GREY_MAX_PRICE_RUB).toBe(119)
     expect(ROULETTE_AUTOSPIN_AFTER_MS).toBe(15 * 60_000)
+  })
+
+  it('версия 2: приз живёт 7 дней, с одного IP не больше 3 спинов в сутки', () => {
+    expect(ROULETTE_PRIZE_TTL_DAYS).toBe(7)
+    expect(ROULETTE_IP_DAILY_LIMIT).toBe(3)
   })
 
   it('лента 40–60 карточек, выигрыш ближе к концу', () => {

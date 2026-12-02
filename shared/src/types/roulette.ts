@@ -1,5 +1,5 @@
 /**
- * Новогодняя рулетка: подарок к заказу от 2900 ₽. Контракт для api и web.
+ * Новогодняя рулетка: спин при посещении, приз — к заказу от 3000 ₽. Контракт для api и web.
  * Только типы и константы; без runtime-импортов соседних модулей (Turbopack).
  */
 
@@ -63,6 +63,12 @@ export const ROULETTE_POOL_RULES: Record<RouletteTier, string> = {
 export const ROULETTE_REEL_LENGTH = 50
 export const ROULETTE_WIN_INDEX = 44
 
+/** Приз живёт столько дней с момента спина (expires_at = created_at + 7 дней). */
+export const ROULETTE_PRIZE_TTL_DAYS = 7
+
+/** Не больше стольких новых спинов с одного IP (IPv6 — по /64) за скользящие сутки. */
+export const ROULETTE_IP_DAILY_LIMIT = 3
+
 /** Если покупатель не крутит сам, спин выполняется автоматически через это время. */
 export const ROULETTE_AUTOSPIN_AFTER_MS = 15 * 60_000
 
@@ -75,5 +81,27 @@ export interface RouletteReelCard {
   tier: RouletteTier
 }
 
-/** Откуда строка-подарок: порог 2900 ₽ или рулетка. */
+/** Спин для витрины: без цен, SKU и id товаров. */
+export interface RouletteSpinView {
+  reel: RouletteReelCard[]
+  winIndex: number
+  /** = reel[winIndex] */
+  prize: RouletteReelCard
+  /** ISO */
+  expiresAt: string
+  /** Приз уже забрал заказ. */
+  claimed: boolean
+  /** Спин привязан к аккаунту того, кто спрашивает. */
+  attachedToAccount: boolean
+  /** Товар приза опубликован и в наличии. */
+  available: boolean
+}
+
+/** Ответ GET /api/public/roulette/me. */
+export interface RouletteMe {
+  rouletteEnabled: boolean
+  spin: RouletteSpinView | null
+}
+
+/** Откуда строка-подарок: порог суммы заказа или рулетка. */
 export type GiftSource = 'threshold' | 'roulette'
