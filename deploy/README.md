@@ -1011,24 +1011,29 @@ docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_
 - в дату окончания акции **выключить рулетку в админке вручную**: дата на странице правил — только текст, код по ней
   ничего не выключает. Призы, выигранные до выключения, живут свои 7 дней и применяются к заказам;
 - неоплаченный заказ с призом, который перешёл в `failed` или `cancelled`, возвращает приз сам (в пределах его 7
-  дней). Заказ, брошенный в `pending` и так и не закрытый, приз держит: отмените его в админке — приз вернётся. Если
-  отменять нельзя, вернуть приз вручную можно только для неоплаченного заказа (никогда для `paid`, `shipped`,
-  `delivered`: приз может лежать в посылке):
+  дней). Заказ, брошенный в `pending` и так и не закрытый, приз держит: **отмените его в админке** — переход
+  `pending` → `cancelled` вернёт приз кодом. Руками `pending` не освобождать: если такой заказ потом оплатят, код
+  перепроверяет приз только для заказов из `failed`/`cancelled`, и посылка уйдёт с призом при свободном спине. SQL
+  ниже — запасной путь для заказа, который уже `failed` или `cancelled`, ни разу не оплачивался (`paid_at IS NULL`),
+  а спин всё ещё за ним числится (никогда для оплаченных: приз может лежать в посылке):
 
 ```bash
 docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
 UPDATE roulette_spins s
-   SET claimed_order_id = NULL, claimed_at = NULL
+   SET claimed_order_id = NULL, claimed_at = NULL,
+       expires_at = CASE WHEN s.customer_id IS NULL THEN LEAST(s.expires_at, now()) ELSE s.expires_at END
   FROM orders o
  WHERE s.claimed_order_id = o.id
    AND o.order_number = '<номер заказа>'
-   AND o.status IN ('pending', 'failed', 'cancelled')
+   AND o.status IN ('failed', 'cancelled')
+   AND o.paid_at IS NULL
 RETURNING s.id, o.order_number, o.status;
 SQL
 ```
 
-Пустой вывод — заказ оплачен или приз за ним не числится. Строка приза в самом заказе остаётся; если заказ потом всё
-же оплатят, код сам снова закрепит приз (если он свободен) или пришлёт менеджеру сигнал «двойной приз».
+`UPDATE 0` — заказ оплачивался, не в `failed`/`cancelled` или приз за ним не числится. Строка приза в самом заказе
+остаётся; если заказ потом всё же оплатят, код сам снова закрепит приз (если он свободен) или пришлёт менеджеру сигнал
+«двойной приз».
 
 Найти спин покупателя (по почте: приз, срок, каким заказом занят):
 
@@ -1044,7 +1049,7 @@ SELECT s.id, s.tier, p.name AS prize, s.created_at, s.expires_at, s.expires_at >
 SQL
 ```
 
-Откат. Порядок: выключить рулетку в админке (новые спины перестают выдаваться), затем откатить код (`main`). Старый
+Откат. Порядок: выключить рулетку в админке (новые спины перестают выдаваться), затем откатить мёрж-коммит (revert) или выкатить коммит до него. Старый
 код таблицу `roulette_spins` и колонку `gift_source` игнорирует, так что откат безопасен без правок схемы. Выданные и
 ещё не использованные призы старый код **не применяет** — покупателям, которые обратятся, сказать об этом вручную.
 Полное удаление (только если рулетка не вернётся) — от `supabase_admin`:
@@ -1053,7 +1058,8 @@ SQL
 docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c 'DROP TABLE IF EXISTS roulette_spins;' \
   -c 'ALTER TABLE order_items DROP COLUMN IF EXISTS gift_source;' \
-  -c 'ALTER TABLE site_settings DROP COLUMN IF EXISTS roulette_enabled;'
+  -c 'ALTER TABLE site_settings DROP COLUMN IF EXISTS roulette_enabled;' \
+  -c "DELETE FROM migrations WHERE name = 'AddRoulette1790910000000';"
 ```
 
 ## Товар: полный заголовок H1 (миграция `AddProductH11790890000000`)
