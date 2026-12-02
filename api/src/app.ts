@@ -31,6 +31,7 @@ import {
   cloudPaymentsWebhookRouter,
 } from './routes/webhooks/cloudpayments.js'
 import { publicOrdersRouter } from './routes/public/orders.js'
+import { createPublicRouletteRouter } from './routes/public/roulette.js'
 import { adminOrdersRouter } from './routes/admin/orders.js'
 import { adminCustomersRouter } from './routes/admin/customers.js'
 import { adminStatsRouter } from './routes/admin/stats.js'
@@ -172,6 +173,7 @@ export function createApp(): Express {
   app.use('/api/public/events', createEventsRouter())
   app.use('/api/webhooks/tbank', tbankWebhookRouter)
   app.use('/api/public/orders', publicOrdersRouter)
+  app.use('/api/public/roulette', createPublicRouletteRouter())
   app.use('/api/admin/orders', adminOrdersRouter)
   app.use('/api/admin/customers', adminCustomersRouter)
   app.use('/api/admin/stats', adminStatsRouter)

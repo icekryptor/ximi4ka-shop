@@ -4,6 +4,7 @@ import { createAccountCoinsRouter } from './coins.js'
 import { createAccountLinkRouter } from './link.js'
 import { createAccountMaterialsRouter } from './materials.js'
 import { createAccountProfileRouter } from './profile.js'
+import { createAccountRouletteRouter } from './roulette.js'
 import { createAccountSsoRouter } from './sso.js'
 
 export function createAccountRouter(): Router {
@@ -13,6 +14,7 @@ export function createAccountRouter(): Router {
   // а /sso/token ходит без cookie.
   router.use('/sso', createAccountSsoRouter())
   router.use(createAccountLinkRouter())
+  router.use(createAccountRouletteRouter())
   router.use(createAccountProfileRouter())
   router.use(createAccountMaterialsRouter())
   router.use(createAccountCoinsRouter())
