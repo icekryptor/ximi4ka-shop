@@ -11,13 +11,34 @@ import { GIFT_THRESHOLD_RUB } from '../gift.js'
 // забирает заказ при создании (claimed_order_id); неоплаченный заказ, который не
 // оплатился или отменён, приз возвращает (решение владельца V1, R1–R4).
 
-/** Номер для правила «1 приз на телефон»: только цифры, у 11 цифр ведущая 8 → 7. */
+/**
+ * Номер для правила «1 приз на телефон» (M1): добавочный («доб», «ext», «#» и всё после)
+ * отбрасывается, остаются цифры; ведущие 00 (международный выход) снимаются; у 11 цифр
+ * ведущая 8 → 7; 10 цифр с 9 в начале (номер без кода страны) получают 7. Правило в SQL —
+ * phoneKeySql, держать их одинаковыми.
+ */
 export function phoneKey(phone: string): string {
-  return phone.replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1')
+  return phone
+    .replace(/(доб|ext|#).*$/i, '')
+    .replace(/\D/g, '')
+    .replace(/^00/, '')
+    .replace(/^8(\d{10})$/, '7$1')
+    .replace(/^(9\d{9})$/, '7$1')
 }
 
-/** То же правило в SQL — для номеров, записанных в заказах как угодно. */
-const PHONE_KEY_SQL = `regexp_replace(regexp_replace(o.customer_phone, '\\D', '', 'g'), '^8(\\d{10})$', '7\\1')`
+/**
+ * То же правило в SQL — для номеров, записанных в заказах как угодно. Регистр «доб»/«ext»
+ * перечислен классами: флаг 'i' у кириллицы зависит от локали базы.
+ */
+export function phoneKeySql(expr: string): string {
+  const main = `regexp_replace(${expr}, '([дД][оО][бБ]|[eE][xX][tT]|#).*$', '')`
+  const digits = `regexp_replace(${main}, '\\D', '', 'g')`
+  const noExit = `regexp_replace(${digits}, '^00', '')`
+  const ru = `regexp_replace(${noExit}, '^8(\\d{10})$', '7\\1')`
+  return `regexp_replace(${ru}, '^(9\\d{9})$', '7\\1')`
+}
+
+const PHONE_KEY_SQL = phoneKeySql('o.customer_phone')
 
 export type RoulettePrizeCandidate =
   | { kind: 'apply'; spinId: string; tier: RouletteTier; product: Product }

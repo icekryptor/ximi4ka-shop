@@ -18,10 +18,13 @@ import { clearCdekLocationCache } from '../lib/cdek/locations.js'
 import { setMailerForTests } from '../lib/mail/mailer.js'
 import { saveOrderWithStatusEvent } from '../lib/notifications/outbox.js'
 import { applyPaymentStatus } from '../lib/payments/orderStatus.js'
-import { phoneKey } from '../lib/roulette/claim.js'
+import { phoneKey, phoneKeySql } from '../lib/roulette/claim.js'
+import { setCdekWorkerStatusForTests } from '../lib/cdek/worker.js'
 import { lockRouletteCustomer } from '../lib/roulette/visitorSpins.js'
 import {
   customerHeaders,
+  authHeaders,
+  loginAsAdmin,
   loginAsCustomer,
   resetAccountTables,
   seedOrder,
@@ -38,6 +41,22 @@ const tbankFetchMock = vi.hoisted(() => vi.fn())
 vi.mock('../lib/payments/tbankTransport.js', () => ({ tbankFetch: tbankFetchMock }))
 
 const PHONE = '+79991234567'
+
+/** Один номер в разной записи (M1): 10 цифр, 8 и 007 вместо +7, добавочный, BY. */
+const PHONE_SPELLINGS: Array<[string, string]> = [
+  ['9123456789', '79123456789'],
+  ['+7 912 345 67 89', '79123456789'],
+  ['8 (912) 345-67-89', '79123456789'],
+  ['007 912 345 67 89', '79123456789'],
+  ['+7 912 345-67-89 доб. 1', '79123456789'],
+  ['+7 912 345-67-89 ДОБ 12', '79123456789'],
+  ['+7 912 345 67 89 ext. 5', '79123456789'],
+  ['+7 912 345 67 89 #5', '79123456789'],
+  ['+375 29 123-45-67', '375291234567'],
+  ['00375 29 123 45 67', '375291234567'],
+  ['+375 (29) 123-45-67 доб. 4', '375291234567'],
+  ['8 029 123', '8029123'],
+]
 
 async function seedProduct(overrides: Partial<Product> = {}): Promise<Product> {
   const repo = AppDataSource.getRepository(Product)
@@ -197,6 +216,10 @@ describe('phoneKey', () => {
   it('восьмёрку меняет только у 11 цифр; чужие номера — просто цифры', () => {
     expect(phoneKey('+375 (29) 123-45-67')).toBe('375291234567')
     expect(phoneKey('8 029 123')).toBe('8029123')
+  })
+
+  it.each(PHONE_SPELLINGS)('«%s» → %s', (raw, key) => {
+    expect(phoneKey(raw)).toBe(key)
   })
 })
 
@@ -488,6 +511,30 @@ describe('POST /api/checkout: приз рулетки', () => {
     expect((await spinById(spin.id)).claimedOrderId).toBeNull()
   })
 
+  it('номер в заказе записан 10 цифрами с добавочным — тот же телефон: phone_used', async () => {
+    const other = await AppDataSource.getRepository(Customer).save({ email: 'other@test.local' })
+    const otherOrder = await seedOrder({
+      customerId: other.id,
+      customerPhone: '999 123-45-67 доб. 7',
+    })
+    await seedSpin(other.id, prize, { claimedOrderId: otherOrder.id })
+    const spin = await seedSpin(customerId, prize)
+
+    const res = await checkout(auth, [[kit, 1]], { phone: '+7 (999) 123-45-67' })
+
+    expect(res.body.data.roulette).toBe('phone_used')
+    expect((await spinById(spin.id)).claimedOrderId).toBeNull()
+  })
+
+  it('ключ телефона в SQL совпадает с phoneKey для всех записей номера', async () => {
+    for (const [raw] of PHONE_SPELLINGS) {
+      const [{ k }] = (await AppDataSource.query(`SELECT ${phoneKeySql('$1::text')} AS k`, [
+        raw,
+      ])) as { k: string }[]
+      expect(k, raw).toBe(phoneKey(raw))
+    }
+  })
+
   it('другой номер — приз применяется, хотя у соседа приз уже есть', async () => {
     const other = await AppDataSource.getRepository(Customer).save({ email: 'other@test.local' })
     const otherOrder = await seedOrder({ customerId: other.id, customerPhone: '89990000000' })
@@ -705,6 +752,49 @@ describe('POST /api/checkout: приз рулетки', () => {
         expect(await alerts(order.id)).toEqual([])
       },
     )
+
+    const shipmentsOf = (orderId: string) =>
+      AppDataSource.query(`SELECT state FROM cdek_shipments WHERE order_id = $1`, [
+        orderId,
+      ]) as Promise<{ state: string }[]>
+
+    it('второй приз (M3): заказ не уходит в СДЭК сам, карточка status:paid уходит; «Создать в СДЭК» в админке ставит его в очередь', async () => {
+      vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')
+      const { order } = await releasedOrder()
+      expect((await checkout(auth)).body.data.roulette).toBe('applied')
+
+      await moveOrder(order.id, 'paid')
+
+      expect((await alerts(order.id)).map((a) => a.channel)).toEqual(['telegram'])
+      expect(await shipmentsOf(order.id)).toEqual([])
+      const paidCard = await AppDataSource.getRepository(OrderNotification).findBy({
+        orderId: order.id,
+        eventKey: 'status:paid',
+      })
+      expect(paidCard.map((n) => n.channel).sort()).toEqual(['sheets', 'telegram'])
+
+      setCdekWorkerStatusForTests({ running: true, problem: null })
+      try {
+        const admin = await loginAsAdmin(app)
+        const res = await request(app)
+          .post(`/api/admin/orders/${order.id}/cdek/retry`)
+          .set(authHeaders(admin))
+        expect(res.status).toBe(200)
+        expect(await shipmentsOf(order.id)).toEqual([{ state: 'queued' }])
+      } finally {
+        setCdekWorkerStatusForTests({ running: false, problem: null })
+      }
+    })
+
+    it('приз забран снова без второго приза — заказ уходит в СДЭК как обычно', async () => {
+      vi.stubEnv('CDEK_ORDERS_ENABLED', 'true')
+      const { order } = await releasedOrder()
+
+      await moveOrder(order.id, 'paid')
+
+      expect(await alerts(order.id)).toEqual([])
+      expect(await shipmentsOf(order.id)).toEqual([{ state: 'queued' }])
+    })
 
     it('приз уже ушёл в другой заказ — сигнал менеджеру roulette:double_prize, строка приза остаётся', async () => {
       const { order, spin } = await releasedOrder()

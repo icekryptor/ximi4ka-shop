@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 import type { RouletteMe, RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
 import { findCustomerSession } from '../../lib/account/session.js'
 import {
@@ -10,7 +10,7 @@ import {
 } from '../../lib/roulette/visitor.js'
 import { findViewerSpin, spinForVisitor, toSpinView } from '../../lib/roulette/visitorSpins.js'
 import { getSettings } from '../../lib/settings.js'
-import { ApiError, notFound } from '../errors.js'
+import { ApiError, forbidden, notFound } from '../errors.js'
 import { rateLimit } from '../middleware/rateLimit.js'
 
 // Новогодняя рулетка для витрины (спека §3). Браузер вызывает эти ручки напрямую
@@ -18,14 +18,46 @@ import { rateLimit } from '../middleware/rateLimit.js'
 // от него зависят лимит «3 спина в сутки» и rateLimit. Вызывать их из серверных
 // компонентов Next нельзя — IP стал бы адресом контейнера web, cookie не пришла бы.
 // Ответы персональные (cookie, сессия) — всегда no-store.
-export function createPublicRouletteRouter(): Router {
+/**
+ * Спин — только с витрины (L1): чужой сайт не может «крутить» за посетителя его cookie.
+ * Браузер, приславший Sec-Fetch-Site, должен назвать запрос своим (same-origin или
+ * same-site: в dev web и api на разных портах); заголовок X-Roulette: 1 витрина шлёт
+ * сама (web/lib/api.ts) — простая форма с чужого сайта его поставить не может, а fetch
+ * с ним уходит только после CORS-preflight, который пропускает лишь WEB_ORIGIN.
+ */
+export const ROULETTE_SPIN_HEADER = 'X-Roulette'
+
+const spinFromStorefront: RequestHandler = (req, _res, next) => {
+  const site = req.get('Sec-Fetch-Site')
+  if (
+    (site !== undefined && site !== 'same-origin' && site !== 'same-site') ||
+    req.get(ROULETTE_SPIN_HEADER) !== '1'
+  ) {
+    next(forbidden('roulette_forbidden', 'Запрос отклонён'))
+    return
+  }
+  next()
+}
+
+export interface PublicRouletteRouterOptions {
+  /** POST /spin с одного IP за минуту. */
+  spinRateLimit?: number
+  /** GET /me с одного IP за минуту. */
+  meRateLimit?: number
+}
+
+export function createPublicRouletteRouter({
+  spinRateLimit = 20,
+  meRateLimit = 120,
+}: PublicRouletteRouterOptions = {}): Router {
   const router = Router()
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store')
     next()
   })
 
-  router.post('/spin', rateLimit({ limit: 20, windowMs: 60_000 }), async (req, res, next) => {
+  const spinLimiter = rateLimit({ limit: spinRateLimit, windowMs: 60_000 })
+  router.post('/spin', spinLimiter, spinFromStorefront, async (req, res, next) => {
     try {
       // Выключатель закрывает только новые спины (и повтор тоже): выпавший приз
       // по-прежнему видно в /me и он применяется в чекауте.
@@ -54,7 +86,9 @@ export function createPublicRouletteRouter(): Router {
         case 'empty_pools':
           throw new ApiError(503, 'roulette_unavailable', 'Призы закончились — загляните позже')
         case 'ok': {
-          if (raw) setVisitorCookie(res, raw)
+          // Cookie — только если спин принадлежит именно этому новому токену. Вошедший
+          // без cookie получает спин аккаунта из другого браузера: токен ему не нужен.
+          if (raw && result.spin.visitorTokenHash === tokenHash) setVisitorCookie(res, raw)
           const data: RouletteSpinView = await toSpinView(result.spin, session?.customer.id ?? null)
           res.json({ data })
         }
@@ -65,7 +99,7 @@ export function createPublicRouletteRouter(): Router {
   })
 
   // Работает и при выключенной рулетке; cookie не ставит.
-  router.get('/me', rateLimit({ limit: 120, windowMs: 60_000 }), async (req, res, next) => {
+  router.get('/me', rateLimit({ limit: meRateLimit, windowMs: 60_000 }), async (req, res, next) => {
     try {
       const [settings, session] = await Promise.all([getSettings(), findCustomerSession(req)])
       const customerId = session?.customer.id ?? null

@@ -54,6 +54,9 @@ describe('второй приз рулетки (R3)', () => {
     expect(text).toContain('строка приза рулетки')
     expect(text).toContain('ушёл в другой заказ или истёк')
     expect(text).toContain('на этот номер телефона приз уже есть в другом заказе')
+    // M3: заказ придержан от СДЭК до кнопки в админке
+    expect(text).toContain('Заказ придержан: в СДЭК он сам не уйдёт')
+    expect(text).toContain('«Создать в СДЭК» в админке')
     expect(text).toContain('Иван &lt;script&gt;')
     expect(text).not.toContain('Яндекс')
   })

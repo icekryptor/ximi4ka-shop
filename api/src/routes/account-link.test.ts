@@ -395,7 +395,10 @@ describe('привязка способов входа', () => {
     expect(new Date(anon.body.data.spin.expiresAt).getTime()).toBeLessThanOrEqual(Date.now())
     await setRoulette(true)
     try {
-      const again = await request(app).post('/api/public/roulette/spin').set('Cookie', cookie)
+      const again = await request(app)
+        .post('/api/public/roulette/spin')
+        .set('X-Roulette', '1')
+        .set('Cookie', cookie)
       expect(again.status).toBe(200)
       expect(again.body.data).toEqual(anon.body.data.spin)
       expect(await spins().count()).toBe(2)

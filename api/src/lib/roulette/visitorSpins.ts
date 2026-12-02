@@ -152,12 +152,14 @@ export async function toSpinView(
   viewerCustomerId: string | null,
 ): Promise<RouletteSpinView> {
   const reel = spin.reel.map(publicCard)
-  // softDelete скрывает удалённый товар из findOneBy — он тоже недоступен
+  // Те же условия, что у чекаута (findRoulettePrizeForCheckout): опубликован, в наличии,
+  // не добавка. softDelete скрывает удалённый товар из findOneBy — он тоже недоступен.
   const product = spin.prizeProductId
     ? await AppDataSource.getRepository(Product).findOneBy({
         id: spin.prizeProductId,
         isPublished: true,
         stockStatus: 'in_stock',
+        isAddon: false,
       })
     : null
   return {

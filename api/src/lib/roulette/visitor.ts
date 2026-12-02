@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { cookieBase } from '../account/session.js'
 
@@ -74,13 +74,29 @@ function ipKey(ip: string): string {
     .join(':')}::/64`
 }
 
+// Случайный перец процесса — только если на сервере не задан ни один секрет ниже.
+let processPepper: string | null = null
+
 /**
- * Ключ лимита «3 спина в сутки с IP»: sha256 hex от 'roulette:' + адрес. IPv4 из
- * записи ::ffff:a.b.c.d или ::ffff:0102:0304 — как обычный IPv4; IPv6 — по сети /64
- * (у провайдеров абоненту выдаётся целая /64); пусто — 'unknown'.
+ * Секрет для хеша IP (L2): ROULETTE_IP_PEPPER; не задан — ADMIN_SESSION_SECRET (уже лежит
+ * в app.env); нет и его — случайный на запуск процесса (лимит «3 в сутки» тогда
+ * обнуляется при перезапуске api). Константы в коде нет: без секрета адрес из базы
+ * перебирался бы по словарю всех IPv4.
+ */
+export function rouletteIpPepper(env: NodeJS.ProcessEnv = process.env): string {
+  const configured = env.ROULETTE_IP_PEPPER?.trim() || env.ADMIN_SESSION_SECRET?.trim()
+  if (configured) return configured
+  processPepper ??= randomBytes(32).toString('hex')
+  return processPepper
+}
+
+/**
+ * Ключ лимита «3 спина в сутки с IP»: HMAC-SHA256 с перцем (rouletteIpPepper) от
+ * 'roulette:' + адрес. IPv4 из записи ::ffff:a.b.c.d или ::ffff:0102:0304 — как обычный
+ * IPv4; IPv6 — по сети /64 (у провайдеров абоненту выдаётся целая /64); пусто — 'unknown'.
  */
 export function rouletteIpHash(ip: string | undefined): string {
   const raw = (ip ?? '').trim()
   const key = raw === '' ? 'unknown' : ipKey(raw)
-  return createHash('sha256').update(`roulette:${key}`).digest('hex')
+  return createHmac('sha256', rouletteIpPepper()).update(`roulette:${key}`).digest('hex')
 }

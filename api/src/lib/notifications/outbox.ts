@@ -73,7 +73,7 @@ export async function enqueueOrderEvent(
 
 // Пишет смену статуса заказа и, если статус изменился, ставит событие и, при
 // оплате, заказ в очередь СДЭК и выдачу материалов — внутри переданной транзакции
-// (СДЭК и status:paid придерживаются, если заказу выдан спин рулетки). Пишем только
+// (СДЭК придерживается, если поздняя оплата дала второй приз рулетки, R3/M3). Пишем только
 // колонки, которые эти вызовы меняют (status, paid_at, status_history и
 // привязку платежа), а не всю сущность: save() записал бы и устаревший
 // telegram_message_id из памяти поверх id карточки, который обработчик
@@ -110,14 +110,18 @@ export async function writeOrderStatusEvent(
   if (previousStatus === 'pending' && (order.status === 'failed' || order.status === 'cancelled')) {
     await releaseRoulettePrize(em, order.id)
   }
+  // Второй приз (M3): заказ в СДЭК сам не уходит — менеджер решает, класть ли приз, и
+  // создаёт отправку кнопкой «Создать в СДЭК» в админке. Карточка status:paid уходит как обычно.
+  let holdCdek = false
   if (becamePaid && (previousStatus === 'failed' || previousStatus === 'cancelled')) {
     if (isDoublePrize(await reclaimRoulettePrize(em, order))) {
+      holdCdek = true
       await enqueueOrderEvent(em, order.id, 'roulette:double_prize')
     }
   }
   // Оплаченный заказ — в очередь создания в СДЭК, той же транзакцией.
   if (becamePaid) {
-    await enqueueCdekShipment(em, order)
+    if (!holdCdek) await enqueueCdekShipment(em, order)
     await enqueueMetrikaConversion(em, order)
     await grantMaterialsForOrder(em, order)
   }

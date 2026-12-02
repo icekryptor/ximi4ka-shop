@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import type { Request, Response } from 'express'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ROULETTE_VISITOR_COOKIE,
   ROULETTE_VISITOR_COOKIE_MAX_AGE_MS,
@@ -8,6 +8,7 @@ import {
   newVisitorToken,
   readVisitorTokenHash,
   rouletteIpHash,
+  rouletteIpPepper,
   setVisitorCookie,
 } from './visitor.js'
 
@@ -76,12 +77,43 @@ describe('cookie посетителя рулетки', () => {
 })
 
 describe('хеш IP для лимита спинов', () => {
-  it('sha256 hex от "roulette:" + IPv4', () => {
+  const hmac = (pepper: string, data: string) =>
+    createHmac('sha256', pepper).update(data).digest('hex')
+
+  beforeEach(() => {
+    vi.stubEnv('ROULETTE_IP_PEPPER', 'pepper-test')
+    vi.stubEnv('ADMIN_SESSION_SECRET', '')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('HMAC-SHA256 с перцем ROULETTE_IP_PEPPER от "roulette:" + IPv4', () => {
     expect(rouletteIpHash('1.2.3.4')).toMatch(/^[0-9a-f]{64}$/)
-    expect(rouletteIpHash('1.2.3.4')).toBe(
-      createHash('sha256').update('roulette:1.2.3.4').digest('hex'),
-    )
+    expect(rouletteIpHash('1.2.3.4')).toBe(hmac('pepper-test', 'roulette:1.2.3.4'))
     expect(rouletteIpHash('1.2.3.4')).not.toBe(rouletteIpHash('1.2.3.5'))
+  })
+
+  it('другой перец — другой хеш: без секрета адрес не перебрать по словарю', () => {
+    const a = rouletteIpHash('1.2.3.4')
+    vi.stubEnv('ROULETTE_IP_PEPPER', 'pepper-other')
+    expect(rouletteIpHash('1.2.3.4')).not.toBe(a)
+  })
+
+  it('перец не задан — берётся ADMIN_SESSION_SECRET', () => {
+    vi.stubEnv('ROULETTE_IP_PEPPER', '  ')
+    vi.stubEnv('ADMIN_SESSION_SECRET', 'admin-secret')
+    expect(rouletteIpPepper()).toBe('admin-secret')
+    expect(rouletteIpHash('1.2.3.4')).toBe(hmac('admin-secret', 'roulette:1.2.3.4'))
+  })
+
+  it('нет ни перца, ни секрета — случайный перец процесса: стабилен, не пустой и не константа', () => {
+    vi.stubEnv('ROULETTE_IP_PEPPER', '')
+    vi.stubEnv('ADMIN_SESSION_SECRET', '')
+    const pepper = rouletteIpPepper()
+    expect(pepper).toMatch(/^[0-9a-f]{64}$/)
+    expect(rouletteIpPepper()).toBe(pepper)
+    expect(rouletteIpHash('1.2.3.4')).toBe(hmac(pepper, 'roulette:1.2.3.4'))
   })
 
   it('IPv4 в виде ::ffff: — тот же адрес', () => {
@@ -107,7 +139,7 @@ describe('хеш IP для лимита спинов', () => {
   })
 
   it('пустой адрес — ключ unknown', () => {
-    const unknown = createHash('sha256').update('roulette:unknown').digest('hex')
+    const unknown = hmac('pepper-test', 'roulette:unknown')
     expect(rouletteIpHash(undefined)).toBe(unknown)
     expect(rouletteIpHash('')).toBe(unknown)
     expect(rouletteIpHash('  ')).toBe(unknown)

@@ -19,6 +19,9 @@ import { customerAuthFrom, loginAsCustomer, resetAccountTables } from './testUti
 
 const SPIN = '/api/public/roulette/spin'
 const ME = '/api/public/roulette/me'
+
+/** POST /spin так, как его шлёт витрина: с заголовком X-Roulette: 1. */
+const postSpin = (a: Express) => request(a).post(SPIN).set('X-Roulette', '1')
 const TG_SECRET = 'hook-secret'
 
 const spins = () => AppDataSource.getRepository(RouletteSpin)
@@ -114,7 +117,7 @@ describe('привязка спина рулетки при входе', () => {
   })
 
   it('вход по почте из браузера с анонимным спином — спин привязан к аккаунту', async () => {
-    const spinRes = await request(app).post(SPIN)
+    const spinRes = await postSpin(app)
     expect(spinRes.status).toBe(200)
     const vid = browserCookie(spinRes)
 
@@ -128,7 +131,7 @@ describe('привязка спина рулетки при входе', () => {
   })
 
   it('вход без cookie рулетки — спин браузера не трогается', async () => {
-    const vid = browserCookie(await request(app).post(SPIN))
+    const vid = browserCookie(await postSpin(app))
 
     await loginAsCustomer(app, 'a@test.local', mailer)
 
@@ -136,10 +139,10 @@ describe('привязка спина рулетки при входе', () => {
   })
 
   it('у аккаунта уже есть приз — второй браузер при входе не привязывается, /me отдаёт приз аккаунта', async () => {
-    const first = await request(app).post(SPIN)
+    const first = await postSpin(app)
     const vid1 = browserCookie(first)
     await loginAsCustomer(app, 'a@test.local', mailer, { cookie: vid1 })
-    const vid2 = browserCookie(await request(app).post(SPIN))
+    const vid2 = browserCookie(await postSpin(app))
 
     const login2 = await loginAgain('a@test.local', vid2)
     expect(login2.status).toBe(200)
@@ -154,7 +157,7 @@ describe('привязка спина рулетки при входе', () => {
 
   it('вход через Telegram (подтверждённый запрос) из браузера со спином — спин привязан', async () => {
     const agent = request.agent(app)
-    const spinRes = await agent.post(SPIN)
+    const spinRes = await agent.post(SPIN).set('X-Roulette', '1')
     expect(spinRes.status).toBe(200)
     const vid = browserCookie(spinRes)
 
@@ -198,7 +201,7 @@ describe('привязка спина рулетки при входе', () => {
   })
 
   it('сбой привязки не ломает вход (attachVisitorSpin бросает) — 200 и cookie сессии', async () => {
-    const vid = browserCookie(await request(app).post(SPIN))
+    const vid = browserCookie(await postSpin(app))
     // Замок аккаунта рулетки берёт только attachVisitorSpin — на нём и падаем.
     const realQuery = EntityManager.prototype.query
     vi.spyOn(EntityManager.prototype, 'query').mockImplementation(function (

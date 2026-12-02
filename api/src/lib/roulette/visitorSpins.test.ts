@@ -325,6 +325,16 @@ describe('спин посетителя рулетки', () => {
     expect((await toSpinView(spin, customer.id)).available).toBe(false)
   })
 
+  it('toSpinView: товар приза стал добавкой (isAddon) — available=false, как в чекауте', async () => {
+    const customer = await seedCustomer('a@test.local')
+    const spin = expectOk(await spinForVisitor(visitor({ customerId: customer.id })))
+    expect((await toSpinView(spin, customer.id)).available).toBe(true)
+
+    await AppDataSource.getRepository(Product).update(reagent.id, { isAddon: true })
+
+    expect((await toSpinView(spin, customer.id)).available).toBe(false)
+  })
+
   it('toSpinView: лишние поля карточек из jsonb не уходят наружу; claimed по заказу', async () => {
     const spin = expectOk(await spinForVisitor(visitor()))
     const dirty = spin.reel.map((c) => ({ ...c, id: 'leak-id', priceRub: 100, sku: 'X' }))
