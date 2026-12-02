@@ -947,10 +947,22 @@ docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_
   -c "UPDATE order_items SET gift_source = 'threshold' WHERE is_gift = true AND gift_source IS NULL;" \
   -c 'ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS roulette_enabled boolean NOT NULL DEFAULT false;'
 # 4. ОБЯЗАТЕЛЬНО до мёржа: таблица и все четыре индекса от имени ximishop_user
-#    (владелец = ximishop_user). DROP — на случай, если order_spins уже создали
-#    по инструкции первой версии: на прод она не доезжала, таблица пустая.
+#    (владелец = ximishop_user), одной транзакцией. DROP — на случай, если
+#    order_spins уже создали по инструкции первой версии: на прод она не
+#    доезжала и должна быть пустой. Если в ней есть строки — блок падает с
+#    ошибкой ДО удаления и ничего не меняет (ROLLBACK): остановитесь и
+#    разберитесь, чьи это спины.
 docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+BEGIN;
 SET ROLE ximishop_user;
+DO $$
+BEGIN
+  IF to_regclass('public.order_spins') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public.order_spins) THEN
+      RAISE EXCEPTION 'order_spins не пуста — не удаляю; разберитесь со строками вручную';
+    END IF;
+  END IF;
+END $$;
 DROP TABLE IF EXISTS order_spins;
 CREATE TABLE IF NOT EXISTS roulette_spins (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -977,6 +989,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "UQ_roulette_spins_claimed_order" ON roulette_
 CREATE INDEX IF NOT EXISTS "IDX_roulette_spins_ip_created" ON roulette_spins (ip_hash, created_at);
 CREATE INDEX IF NOT EXISTS "IDX_roulette_spins_customer" ON roulette_spins (customer_id);
 RESET ROLE;
+COMMIT;
 SQL
 # 5. проверка владельца таблицы и индексов (ожидаем: у таблицы ximishop_user; индексов
 #    шесть — PK, UQ_roulette_spins_visitor и четыре из шага 4)
@@ -1000,6 +1013,13 @@ docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_
   `https://ximi4ka.ru`. Окно рулетки ходит в api из браузера, а `new.ximi4ka.ru` отдаёт `/api` редиректом 301 — спин
   и привязка приза не пройдут; с другим `WEB_ORIGIN` CORS не пустит запросы с куки. Если значения менялись — нужна
   пересборка витрины (`bash deploy/deploy.sh --no-pull`): `NEXT_PUBLIC_*` вшиваются на этапе сборки;
+- задать в `deploy/app.env` секрет `ROULETTE_IP_PEPPER` (`openssl rand -hex 32`) и перезапустить api: лимит «3
+  спина в сутки с IP» хранит не адрес, а HMAC-SHA256 от него с этим секретом. Без него берётся `ADMIN_SESSION_SECRET`,
+  а если нет и его — случайный секрет на запуск процесса (тогда лимит обнуляется при каждом перезапуске api). Секрет не
+  менять во время акции: счётчик спинов за сутки начнётся заново;
+- сигнал «Рулетка: второй приз» (`roulette:double_prize`) в рабочем чате значит: заказ оплачен после отказа или отмены,
+  а приз уже не вернуть. Такой заказ в СДЭК сам **не уходит** — решите про приз и нажмите «Создать в СДЭК» в карточке
+  заказа в админке;
 - вычитать страницу `/ruletka-pravila` — это юридический текст, черновик (`noindex`, не в меню и не в sitemap); дата
   окончания там пока помечена «уточняется»; вычитать и тексты окна и корзины («Подарок к заказу», «Приз уже в вашем
   заказе.», «Приз истёк», «Написать нам» и остальные);
