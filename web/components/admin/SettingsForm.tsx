@@ -457,7 +457,8 @@ export function SettingsForm({ initial }: Props) {
 
       <Section title="Новогодняя рулетка">
         <p className="text-xs text-brand-text-secondary">
-          Спин только для оплаченных заказов от 2900 ₽; выключение не отбирает выданные спины.
+          Окно рулетки для всех посетителей витрины. Выключение прячет окно и запрещает новые спины;
+          выпавшие призы можно забрать 7 дней.
         </p>
         <div className="flex items-center gap-3">
           <input

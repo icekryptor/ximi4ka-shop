@@ -3,6 +3,7 @@ import { PageAurora } from '@/components/ui/PageAurora'
 import { SignedInHintScript } from '@/components/SignedInHintScript'
 import { Footer } from '@/components/Footer'
 import { CartDrawer } from '@/components/CartDrawer'
+import { RouletteLauncher } from '@/components/roulette/RouletteLauncher'
 import { AttributionTracker } from '@/components/AttributionTracker'
 import { getPublicSettings } from '@/lib/api'
 import { JsonLd } from '@/components/seo/JsonLd'
@@ -32,6 +33,8 @@ export default async function PublicLayout({ children }: Readonly<{ children: Re
       <main className="flex-1">{children}</main>
       <Footer />
       <CartDrawer />
+      {/* Новогодняя рулетка: значок 🎁 и окно; выключатель выключен — ничего. */}
+      <RouletteLauncher enabled={settings?.rouletteEnabled === true} />
       <AttributionTracker />
     </>
   )

@@ -337,6 +337,16 @@ describe('SettingsForm', () => {
     expect(vi.mocked(adminUpdateSettings).mock.calls[0][0]).toMatchObject({ rouletteEnabled: true })
   })
 
+  it('Рулетка: подсказка про окно для всех посетителей и 7 дней на приз', () => {
+    render(<SettingsForm initial={baseSettings} />)
+    expect(
+      screen.getByText(
+        'Окно рулетки для всех посетителей витрины. Выключение прячет окно и запрещает новые спины; выпавшие призы можно забрать 7 дней.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/2900/)).not.toBeInTheDocument()
+  })
+
   describe('плавающая кнопка сохранения', () => {
     it('кнопка закреплена в углу экрана', () => {
       render(<SettingsForm initial={baseSettings} />)
