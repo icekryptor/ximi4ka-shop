@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import type { RouletteSpinView, RouletteTier } from '@ximi4ka-shop/shared/types/roulette'
 import { SUPPORT_URL } from '@/lib/contacts'
 import { GIFT_THRESHOLD_RUB } from '@/lib/giftThreshold'
-import { hasSignedInCookie } from '@/lib/signedInHint'
 import { useRouletteMe } from '@/lib/useRouletteMe'
 import { formatRub } from '@/lib/stockLabel'
 
@@ -22,20 +21,19 @@ export type PrizeRowState =
  * Что показать в корзине про приз рулетки. `totalRub` — товары после скидок, без добавок и
  * подарков (та же база, что у плашки подарка). Выключатель рулетки не смотрим: выпавший приз
  * действует свои 7 дней. «Будет в заказе» и «добавьте ещё» — только если спин привязан к
- * аккаунту (сервер применяет приз лишь вошедшему); одной читаемой cookie для этого мало.
- * `signedIn` влияет лишь на формулировку: вошёл, а спин не на аккаунте (привязка в пути или
- * браузер занят другим аккаунтом) — молчим, а не зовём входить.
+ * аккаунту (сервер применяет приз лишь вошедшему); читаемой cookie для этого мало, поэтому
+ * спин не на аккаунте всегда ведёт на вход (как окно рулетки). Битая дата срока — истёк.
  */
 export function prizeRowState(
   spin: RouletteSpinView | null,
   totalRub: number,
-  signedIn: boolean,
   nowMs: number,
 ): PrizeRowState {
   if (!spin || spin.claimed) return { kind: 'none' }
-  if (Date.parse(spin.expiresAt) <= nowMs) return { kind: 'expired' }
+  const expiresMs = Date.parse(spin.expiresAt)
+  if (Number.isNaN(expiresMs) || expiresMs <= nowMs) return { kind: 'expired' }
   if (!spin.available) return { kind: 'out_of_stock' }
-  if (!spin.attachedToAccount) return signedIn ? { kind: 'none' } : { kind: 'login' }
+  if (!spin.attachedToAccount) return { kind: 'login' }
   if (totalRub < GIFT_THRESHOLD_RUB) {
     return { kind: 'add', remainingRub: GIFT_THRESHOLD_RUB - totalRub }
   }
@@ -61,10 +59,9 @@ export function RoulettePrizeRow({ totalRub }: { totalRub: number }) {
   const { me } = useRouletteMe({ refreshOnMount: true })
   const pathname = usePathname()
   const spin = me?.spin ?? null
-  const signedIn = hasSignedInCookie()
   // «Сейчас» — на момент показа строки: drawer монтирует её при каждом открытии.
   const [nowMs] = useState(() => Date.now())
-  const state = prizeRowState(spin, totalRub, signedIn, nowMs)
+  const state = prizeRowState(spin, totalRub, nowMs)
   if (!spin || state.kind === 'none') return null
 
   const name = spin.prize.name

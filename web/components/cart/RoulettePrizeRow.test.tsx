@@ -50,39 +50,45 @@ afterEach(() => {
 
 describe('prizeRowState', () => {
   it('нет спина или приз уже забран — ничего', () => {
-    expect(prizeRowState(null, 5000, true, NOW)).toEqual({ kind: 'none' })
-    expect(prizeRowState({ ...spin, claimed: true }, 5000, true, NOW)).toEqual({ kind: 'none' })
+    expect(prizeRowState(null, 5000, NOW)).toEqual({ kind: 'none' })
+    expect(prizeRowState({ ...spin, claimed: true }, 5000, NOW)).toEqual({ kind: 'none' })
   })
 
   it('не вошёл, спин не на аккаунте — войти', () => {
-    expect(prizeRowState(anon, 5000, false, NOW)).toEqual({ kind: 'login' })
+    expect(prizeRowState(anon, 5000, NOW)).toEqual({ kind: 'login' })
   })
 
   it('спин на аккаунте решает, а не cookie: привязан — «войдите» не зовёт', () => {
-    expect(prizeRowState(spin, 5000, false, NOW)).toEqual({ kind: 'ready' })
+    expect(prizeRowState(spin, 5000, NOW)).toEqual({ kind: 'ready' })
   })
 
-  it('вошёл, но спин не на аккаунте — молчим, «будет в заказе» не обещаем', () => {
-    expect(prizeRowState(anon, 5000, true, NOW)).toEqual({ kind: 'none' })
+  it('спин не на аккаунте — войти, даже если cookie входа есть', () => {
+    expect(prizeRowState(anon, 5000, NOW)).toEqual({ kind: 'login' })
+  })
+
+  it('битая дата срока — истёк', () => {
+    expect(prizeRowState({ ...spin, expiresAt: 'not-a-date' }, 5000, NOW)).toEqual({
+      kind: 'expired',
+    })
   })
 
   it('ниже порога — сколько добавить, от порога — готов', () => {
-    expect(prizeRowState(spin, 2500, true, NOW)).toEqual({ kind: 'add', remainingRub: 500 })
-    expect(prizeRowState(spin, 2999, true, NOW)).toEqual({ kind: 'add', remainingRub: 1 })
-    expect(prizeRowState(spin, 3000, true, NOW)).toEqual({ kind: 'ready' })
+    expect(prizeRowState(spin, 2500, NOW)).toEqual({ kind: 'add', remainingRub: 500 })
+    expect(prizeRowState(spin, 2999, NOW)).toEqual({ kind: 'add', remainingRub: 1 })
+    expect(prizeRowState(spin, 3000, NOW)).toEqual({ kind: 'ready' })
   })
 
   it('истёк — истёк, раньше проверок суммы и входа', () => {
-    expect(prizeRowState({ ...anon, expiresAt: PAST }, 100, false, NOW)).toEqual({
+    expect(prizeRowState({ ...anon, expiresAt: PAST }, 100, NOW)).toEqual({
       kind: 'expired',
     })
-    expect(
-      prizeRowState({ ...spin, expiresAt: new Date(NOW).toISOString() }, 5000, true, NOW),
-    ).toEqual({ kind: 'expired' })
+    expect(prizeRowState({ ...spin, expiresAt: new Date(NOW).toISOString() }, 5000, NOW)).toEqual({
+      kind: 'expired',
+    })
   })
 
   it('товара приза нет в наличии', () => {
-    expect(prizeRowState({ ...spin, available: false }, 5000, true, NOW)).toEqual({
+    expect(prizeRowState({ ...spin, available: false }, 5000, NOW)).toEqual({
       kind: 'out_of_stock',
     })
   })
@@ -122,11 +128,15 @@ describe('RoulettePrizeRow', () => {
     expect(link).toHaveAttribute('href', '/account/login?next=%2Fcart')
   })
 
-  it('cookie входа есть, но спин не на аккаунте — не обещаем и не зовём входить', () => {
+  it('cookie входа есть, но спин не на аккаунте — ссылка «Войдите», «будет в заказе» не обещаем', () => {
     setSignedInCookie(true)
     setMe(anon)
-    const { container } = render(<RoulettePrizeRow totalRub={5000} />)
-    expect(container).toBeEmptyDOMElement()
+    render(<RoulettePrizeRow totalRub={5000} />)
+    expect(screen.getByRole('link', { name: 'Войдите, чтобы забрать приз' })).toHaveAttribute(
+      'href',
+      '/account/login?next=%2Fcart',
+    )
+    expect(screen.getByTestId('roulette-prize-row')).not.toHaveTextContent('будет в заказе')
   })
 
   it('cookie входа нет, но спин на аккаунте — «будет в заказе», не «войдите»', () => {
