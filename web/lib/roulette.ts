@@ -7,16 +7,18 @@ export const ROULETTE_SPIN_DURATION_S = 6
 export const RULES_PATH = '/ruletka-pravila'
 
 /**
- * Рамка карточки по редкости: серый, зелёный, синий, фиолетовый, золотой.
- * Цвет кладётся и в переменную `--tier` — ею карточка красит полосу и свечение.
+ * Рамка карточки по редкости — токены `--x-tier-*` (серый, зелёный, синий,
+ * фиолетовый, золотой). Цвет кладётся и в переменную `--tier` — ею карточка
+ * красит полосу, подсветку и точку редкости; текст этим цветом не пишется.
  * Классы целиком строками, чтобы Tailwind нашёл их при сборке.
  */
 export const ROULETTE_TIER_FRAME: Readonly<Record<RouletteTier, string>> = {
-  common: 'border-[#a1a1aa] [--tier:#a1a1aa]',
-  uncommon: 'border-[#4ade80] [--tier:#4ade80]',
-  rare: 'border-[#60a5fa] [--tier:#60a5fa]',
-  epic: 'border-[#b98cff] [--tier:#b98cff]',
-  legendary: 'border-[#f5c542] [--tier:#f5c542] shadow-[0_0_24px_-4px_#f5c542]',
+  common: 'border-[var(--x-tier-common)] [--tier:var(--x-tier-common)]',
+  uncommon: 'border-[var(--x-tier-uncommon)] [--tier:var(--x-tier-uncommon)]',
+  rare: 'border-[var(--x-tier-rare)] [--tier:var(--x-tier-rare)]',
+  epic: 'border-[var(--x-tier-epic)] [--tier:var(--x-tier-epic)]',
+  legendary:
+    'border-[var(--x-tier-legendary)] [--tier:var(--x-tier-legendary)] shadow-[0_0_24px_-4px_var(--x-tier-legendary)]',
 }
 
 /**

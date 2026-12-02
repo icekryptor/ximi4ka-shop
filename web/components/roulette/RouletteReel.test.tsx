@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import {
   ROULETTE_TIER_LABELS,
   type RouletteReelCard,
   type RouletteTier,
 } from '@ximi4ka-shop/shared/types/roulette'
-import { ROULETTE_SPIN_DURATION_S } from '@/lib/roulette'
+import { ROULETTE_SPIN_DURATION_S, reelTargetX } from '@/lib/roulette'
 import { RouletteReel, WinCard } from './RouletteReel'
 
 const TIERS: RouletteTier[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
@@ -25,7 +25,11 @@ reel[44] = card(44, { slug: 'himichka-30', name: 'Химичка 3.0', tier: 'le
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
+
+/** Разметка в новой системе: без lj-классов, hex-цветов, числовых скруглений и слоёв. */
+const LEGACY_MARKUP = /lj-|#[0-9a-f]{3,8}\b|rounded-\[\d|z-\[\d/i
 
 describe('<RouletteReel>', () => {
   it('лента — декоративная (aria-hidden), без выигрыша — заглушки с колбой и без картинок', () => {
@@ -46,7 +50,7 @@ describe('<RouletteReel>', () => {
     const centre = cards.filter((c) => c.dataset.centre === 'true')
     expect(centre).toHaveLength(1)
     expect(centre[0].dataset.placeholder).toBe('neutral')
-    expect(centre[0].className).not.toMatch(/f5c542/)
+    expect(centre[0].className).not.toMatch(/x-tier-/)
     for (const label of Object.values(ROULETTE_TIER_LABELS)) {
       expect(centre[0]).not.toHaveTextContent(label)
     }
@@ -95,6 +99,46 @@ describe('<RouletteReel>', () => {
     const track = screen.getByTestId('roulette-reel').querySelector<HTMLElement>('div.flex.w-max')
     expect(track?.style.transform).toMatch(/translateX\(-/)
   })
+
+  it('без animating сдвиг равен reelTargetX(winIndex) для замеренной ширины ленты', async () => {
+    // 600 px ≥ 560 → 5 карточек в кадре: (600 − 4 × 8) / 5 = 113,6 px
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+    render(<RouletteReel won={{ reel, winIndex: 44 }} animating={false} onDone={vi.fn()} />)
+
+    const track = screen.getByTestId('roulette-reel').querySelector<HTMLElement>('div.flex.w-max')
+    const x = reelTargetX(44, 113.6, 8, 600)
+    expect(x).toBeCloseTo(-5107.2)
+    // замер ширины приходит после первого кадра (там запасные 324 px), framer
+    // доводит x до новой цели на следующем кадре
+    await waitFor(() => expect(track?.style.transform).toBe(`translateX(${x}px)`))
+  })
+
+  it('в разметке ленты нет lj-классов, hex и числовых скруглений', () => {
+    const { container, rerender } = render(
+      <RouletteReel won={null} animating={false} onDone={vi.fn()} />,
+    )
+    expect(container.innerHTML).not.toMatch(LEGACY_MARKUP)
+
+    rerender(<RouletteReel won={{ reel, winIndex: 44 }} animating={false} onDone={vi.fn()} />)
+    expect(container.querySelectorAll('img')).toHaveLength(50)
+    expect(container.innerHTML).not.toMatch(LEGACY_MARKUP)
+  })
+
+  it('карточки ленты — роль card на непрозрачной ночи, без стекла; указатель лаймовый', () => {
+    render(<RouletteReel won={{ reel, winIndex: 44 }} animating={false} onDone={vi.fn()} />)
+
+    const el = screen.getByTestId('roulette-reel')
+    const cards = [...el.querySelectorAll<HTMLElement>('[data-tier]')]
+    expect(cards).toHaveLength(50)
+    for (const c of cards) {
+      expect(c.className).toContain('rounded-[var(--x-radius-card)]')
+      expect(c.className).toContain('bg-[var(--x-night-2)]')
+      expect(c.className).toContain(`var(--x-tier-${c.dataset.tier})`)
+      expect(c.className).not.toMatch(/x-glass|backdrop/)
+    }
+    expect(el.innerHTML).toContain('var(--x-lime)')
+    expect(el.innerHTML).toContain('from-[var(--x-night)]')
+  })
 })
 
 describe('<WinCard>', () => {
@@ -109,6 +153,22 @@ describe('<WinCard>', () => {
     expect(win).toHaveTextContent('Химичка 3.0')
     expect(win).toHaveTextContent('легендарный')
     expect(win).toHaveTextContent('Положим в посылку')
+  })
+
+  it('роль panel на ночном стекле, редкость — точкой цвета редкости, текст светлый', () => {
+    const { container } = render(<WinCard prize={reel[44]} />)
+
+    const win = screen.getByTestId('roulette-win')
+    expect(win.className).toMatch(/\bx-glass\b/)
+    expect(win.className).toContain('x-glass-night')
+    expect(win.className).toContain('rounded-[var(--x-radius-panel)]')
+    const dot = win.querySelector<HTMLElement>('[data-tier-dot]')
+    expect(dot?.className).toContain('bg-[var(--tier)]')
+    // цвет редкости — только рамки и точка, текст метки — --x-on-night
+    const label = screen.getByText(/Выпало · легендарный/)
+    expect(label.className).toContain('text-[var(--x-on-night)]')
+    expect(label.className).not.toContain('var(--tier)')
+    expect(container.innerHTML).not.toMatch(LEGACY_MARKUP)
   })
 
   it('комплект без картинки — коллаж из картинок состава', () => {

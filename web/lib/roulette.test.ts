@@ -59,4 +59,21 @@ describe('константы ленты', () => {
       Object.keys(ROULETTE_TIER_LABELS).sort(),
     )
   })
+
+  it('рамки редкостей — токены --x-tier-*, без hex', () => {
+    for (const t of ROULETTE_TIERS) {
+      expect(ROULETTE_TIER_FRAME[t]).toContain(`border-[var(--x-tier-${t})]`)
+      expect(ROULETTE_TIER_FRAME[t]).toContain(`[--tier:var(--x-tier-${t})]`)
+      expect(ROULETTE_TIER_FRAME[t]).not.toMatch(/#[0-9a-f]{3,8}/i)
+    }
+  })
+
+  it('свечение — только у легендарной рамки', () => {
+    for (const t of ROULETTE_TIERS) {
+      expect(ROULETTE_TIER_FRAME[t].includes('shadow-')).toBe(t === 'legendary')
+    }
+    expect(ROULETTE_TIER_FRAME.legendary).toContain(
+      'shadow-[0_0_24px_-4px_var(--x-tier-legendary)]',
+    )
+  })
 })

@@ -1,4 +1,5 @@
-// Проверка контраста текстовых пар токенов по WCAG 2.1 (AA: 4.5 для текста).
+// Проверка контраста пар токенов по WCAG 2.1 (AA: 4.5 для текста, 3 — для рамок
+// и крупного текста; порог — третий элемент пары).
 // Читает tokens.css, поэтому новые темы проверяются без правок скрипта.
 // Запуск: npm test -w design-tokens
 import { readFileSync } from 'node:fs'
@@ -58,9 +59,21 @@ const pairs = [
   ['--x-ink-2', '--x-paper-2'],
   ['--x-on-night', '--x-night'],
   ['--x-on-night', '--x-night-2'],
+  // Рамки редкостей рулетки — не текст, а граница элемента интерфейса: порог 3.
+  // Рамка лежит между секцией (--x-night) и заливкой карточки (--x-night-2).
+  ['--x-tier-common', '--x-night', 3],
+  ['--x-tier-uncommon', '--x-night', 3],
+  ['--x-tier-rare', '--x-night', 3],
+  ['--x-tier-epic', '--x-night', 3],
+  ['--x-tier-legendary', '--x-night', 3],
+  ['--x-tier-common', '--x-night-2', 3],
+  ['--x-tier-uncommon', '--x-night-2', 3],
+  ['--x-tier-rare', '--x-night-2', 3],
+  ['--x-tier-epic', '--x-night-2', 3],
+  ['--x-tier-legendary', '--x-night-2', 3],
 ]
-// Третье число — порог. Акцент на фоне схемы используется только для крупного
-// и полужирного текста и для элементов интерфейса, поэтому для него порог 3.
+// Акцент на фоне схемы используется только для крупного и полужирного текста и для
+// элементов интерфейса, поэтому для него порог 3.
 const themePairs = [
   ['--x-ink', '--theme-bg'],
   ['--x-ink-2', '--theme-bg'],
@@ -84,7 +97,7 @@ function check(label, fgName, bgName, scope, min = 4.5) {
   )
 }
 
-for (const [fg, bg] of pairs) check(':root', fg, bg, root)
+for (const [fg, bg, min] of pairs) check(':root', fg, bg, root, min)
 for (const [selector, scope] of scopes) {
   for (const [fg, bg, min] of themePairs) check(selector, fg, bg, scope, min)
 }

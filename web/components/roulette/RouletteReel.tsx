@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Image from 'next/image'
 import * as m from 'framer-motion/m'
 import { FlaskConical } from 'lucide-react'
@@ -61,7 +61,7 @@ function CardArt({
   const loading = eager ? 'eager' : 'lazy'
   if (card.imageUrl) {
     return (
-      <span className="relative block w-full h-full bg-[var(--color-lj-cream)]">
+      <span className="relative block w-full h-full bg-[var(--x-paper)]">
         <Image
           src={card.imageUrl}
           alt=""
@@ -77,7 +77,7 @@ function CardArt({
   if (collage.length > 0) {
     return (
       <span
-        className={`grid w-full h-full gap-px bg-[var(--color-lj-cream)] ${
+        className={`grid w-full h-full gap-px bg-[var(--x-paper)] ${
           collage.length === 1 ? 'grid-cols-1' : 'grid-cols-2 grid-rows-2'
         }`}
       >
@@ -103,6 +103,20 @@ function CardArt({
   )
 }
 
+/**
+ * Карточка ленты — роль card на непрозрачной ночи. Стекла нет: 50 карточек едут
+ * под transform, backdrop-filter на каждой тормозил бы прокрутку. Рамка и мягкая
+ * подсветка сверху — цветом редкости (`--tier` из ROULETTE_TIER_FRAME).
+ */
+const REEL_CARD =
+  'shrink-0 flex flex-col overflow-hidden rounded-[var(--x-radius-card)] border-2 bg-[var(--x-night-2)] bg-[radial-gradient(120%_70%_at_50%_0%,color-mix(in_oklch,var(--tier)_24%,transparent),transparent_70%)]'
+
+/** Картинка с отступом от края карточки — роль на ступень ниже: field. */
+const REEL_ART = 'aspect-square m-1.5 overflow-hidden rounded-[var(--x-radius-field)]'
+
+const REEL_CAPTION =
+  'm-0 px-2 pt-1 h-[3.4em] font-sans text-[length:var(--x-text-micro)] leading-[1.2] text-[var(--x-on-night)]'
+
 function ReelCard({
   card,
   width,
@@ -114,21 +128,20 @@ function ReelCard({
 }) {
   return (
     <div
-      className={`shrink-0 flex flex-col overflow-hidden rounded-[6px] border-2 bg-[var(--color-lj-ink-elevated)] ${ROULETTE_TIER_FRAME[card.tier]}`}
+      data-tier={card.tier}
+      className={`${REEL_CARD} ${ROULETTE_TIER_FRAME[card.tier]}`}
       style={{ width }}
     >
-      <div className="aspect-square">
+      <div className={REEL_ART}>
         <CardArt card={card} sizes="160px" eager={eager} />
       </div>
-      <p className="m-0 px-2 pt-2 h-[3.4em] text-[0.6875rem] leading-[1.2] text-[var(--color-lj-bone)] line-clamp-2 overflow-hidden">
-        {card.name}
-      </p>
-      <span className="block h-1 bg-[var(--tier)]" />
+      <p className={`${REEL_CAPTION} line-clamp-2 overflow-hidden`}>{card.name}</p>
     </div>
   )
 }
 
-const NEUTRAL_FRAME = 'border-[var(--color-lj-bone-mute)] [--tier:var(--color-lj-bone-mute)]'
+/** Заглушка под указателем — без редкости: пунктир светлым тоном ночи. */
+const NEUTRAL_FRAME = 'border-dashed border-[var(--x-on-night-2)] [--tier:var(--x-on-night-2)]'
 
 function PlaceholderCard({
   tier,
@@ -143,34 +156,46 @@ function PlaceholderCard({
     <div
       data-placeholder={tier ?? 'neutral'}
       data-centre={centre ? 'true' : undefined}
-      className={`shrink-0 flex flex-col overflow-hidden rounded-[6px] border-2 bg-[var(--color-lj-ink-elevated)] ${tier ? ROULETTE_TIER_FRAME[tier] : NEUTRAL_FRAME}`}
+      className={`${REEL_CARD} ${tier ? ROULETTE_TIER_FRAME[tier] : NEUTRAL_FRAME}`}
       style={{ width }}
     >
-      <div className="aspect-square flex items-center justify-center text-[var(--tier)]">
+      <div className={`${REEL_ART} flex items-center justify-center text-[var(--tier)]`}>
         <FlaskConical className="w-1/2 h-1/2" strokeWidth={1.5} />
       </div>
-      <p className="m-0 px-2 pt-2 h-[3.4em] font-lj-mono text-[0.625rem] uppercase tracking-[0.08em] text-[var(--tier)]">
+      <p className={`${REEL_CAPTION} uppercase tracking-[var(--x-tracking-caps)]`}>
         {tier ? ROULETTE_TIER_LABELS[tier] : '?'}
       </p>
-      <span className="block h-1 bg-[var(--tier)]" />
     </div>
   )
 }
 
+/**
+ * Карточка выигрыша — роль panel на ночном стекле. Цвет редкости — только рамка
+ * миниатюры и точка у метки; текст светлый (--x-on-night).
+ */
 export function WinCard({ prize, children }: { prize: RouletteReelCard; children?: ReactNode }) {
+  const tierVar = { '--tier': `var(--x-tier-${prize.tier})` } as CSSProperties
   return (
     <div
       data-testid="roulette-win"
-      className={`flex items-center gap-4 sm:gap-6 p-4 sm:p-5 rounded-[8px] border-2 bg-[var(--color-lj-ink-elevated)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
+      className="x-glass x-glass-night flex items-center gap-4 sm:gap-6 p-4 sm:p-5 rounded-[var(--x-radius-panel)]"
+      style={tierVar}
     >
-      <div className="shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[4px] bg-[var(--color-lj-ink)]">
+      <div
+        className={`shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[var(--x-radius-card)] border-2 bg-[var(--x-night-2)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
+      >
         <CardArt card={prize} sizes="96px" eager />
       </div>
       <div className="flex flex-col gap-1.5 min-w-0">
-        <p className="m-0 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.08em] text-[var(--tier)]">
+        <p className="m-0 flex items-center gap-2 font-sans text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-on-night)]">
+          <span
+            data-tier-dot
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full bg-[var(--tier)] shadow-[0_0_8px_var(--tier)]"
+          />
           Выпало · {ROULETTE_TIER_LABELS[prize.tier]}
         </p>
-        <p className="m-0 font-lj-display font-[800] text-[clamp(1.25rem,3vw,1.75rem)] leading-[1.05] tracking-[-0.03em] text-[var(--color-lj-bone)] break-words">
+        <p className="m-0 font-display font-semibold text-[length:var(--x-text-h3)] leading-[var(--x-leading-heading)] tracking-[var(--x-tracking-display)] text-[var(--x-on-night)] break-words">
           {prize.name}
         </p>
         {children}
@@ -276,12 +301,12 @@ export function RouletteReel({ won, animating, onDone }: RouletteReelProps) {
         className="relative py-3 overflow-hidden"
       >
         {track}
-        {/* Края ленты уходят в тень, указатель — по центру. */}
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-[var(--color-lj-ink)] to-transparent" />
-        <span className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-[var(--color-lj-ink)] to-transparent" />
-        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[var(--color-lj-bone)] opacity-80" />
-        <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-t-[12px] border-t-[var(--color-lj-bone)]" />
-        <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-b-[12px] border-b-[var(--color-lj-bone)]" />
+        {/* Края ленты уходят в ночь секции, указатель — лаймом по центру. */}
+        <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-[var(--x-night)] to-transparent" />
+        <span className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-[var(--x-night)] to-transparent" />
+        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[var(--x-lime)]" />
+        <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-t-[12px] border-t-[var(--x-lime)]" />
+        <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-b-[12px] border-b-[var(--x-lime)]" />
       </div>
     </MotionRoot>
   )
