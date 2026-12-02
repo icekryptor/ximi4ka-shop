@@ -33,12 +33,30 @@ vi.mock('@/lib/api', async (importActual) => ({
 }))
 
 beforeEach(() => {
+  rouletteMock.me = null
   window.localStorage.clear()
   resetPublicYandexPayCacheForTests()
   resetGiftAddonsCacheForTests()
   addonsMock.list = []
   settingsMock.yandexPay = null
 })
+
+const rouletteMock = vi.hoisted(() => ({
+  me: null as import('@ximi4ka-shop/shared/types/roulette').RouletteMe | null,
+}))
+vi.mock('@/lib/useRouletteMe', () => ({
+  useRouletteMe: () => ({ me: rouletteMock.me, setSpin: vi.fn(), refresh: vi.fn() }),
+}))
+
+const PRIZE_SPIN = {
+  reel: [],
+  winIndex: 44,
+  prize: { slug: 'tri-kisloti', name: 'Три кислоты', imageUrl: null, tier: 'rare' as const },
+  expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+  claimed: false,
+  attachedToAccount: true,
+  available: true,
+}
 
 afterEach(() => {
   cleanup()
@@ -235,5 +253,22 @@ describe('/cart: «Сделать подарком»', () => {
     render(<CartPage />)
     await act(async () => {})
     expect(screen.queryByTestId('gift-addons')).not.toBeInTheDocument()
+  })
+})
+
+describe('/cart: строка приза рулетки', () => {
+  it('есть спин, база 4500 ₽ — «будет в заказе»', () => {
+    act(() => saveCart(seed))
+    rouletteMock.me = { rouletteEnabled: true, spin: PRIZE_SPIN }
+    render(<CartPage />)
+    expect(screen.getByTestId('roulette-prize-row')).toHaveTextContent(
+      'Приз Три кислоты будет в заказе',
+    )
+  })
+
+  it('нет спина — строки нет', () => {
+    act(() => saveCart(seed))
+    render(<CartPage />)
+    expect(screen.queryByTestId('roulette-prize-row')).not.toBeInTheDocument()
   })
 })

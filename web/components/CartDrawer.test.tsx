@@ -36,7 +36,25 @@ const mockPrefetch = vi.fn()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ prefetch: mockPrefetch }),
+  usePathname: () => '/',
 }))
+
+const rouletteMock = vi.hoisted(() => ({
+  me: null as import('@ximi4ka-shop/shared/types/roulette').RouletteMe | null,
+}))
+vi.mock('@/lib/useRouletteMe', () => ({
+  useRouletteMe: () => ({ me: rouletteMock.me, setSpin: vi.fn(), refresh: vi.fn() }),
+}))
+
+const PRIZE_SPIN = {
+  reel: [],
+  winIndex: 44,
+  prize: { slug: 'tri-kisloti', name: 'Три кислоты', imageUrl: null, tier: 'rare' as const },
+  expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+  claimed: false,
+  attachedToAccount: true,
+  available: true,
+}
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -45,6 +63,7 @@ beforeEach(() => {
   addonsMock.list = []
   settingsMock.yandexPay = null
   mockPrefetch.mockClear()
+  rouletteMock.me = null
 })
 
 afterEach(() => {
@@ -476,5 +495,40 @@ describe('CartDrawer: Метрика', () => {
     act(() => openDrawer())
     expect(screen.getByRole('dialog', { name: 'Корзина' })).toBeInTheDocument()
     expect(ym).not.toHaveBeenCalled()
+  })
+})
+
+describe('CartDrawer: строка приза рулетки', () => {
+  const one: CartItem[] = [
+    { productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 },
+  ]
+
+  function openWith(items: CartItem[]) {
+    act(() => {
+      saveCart(items)
+    })
+    render(<CartDrawer />)
+    act(() => {
+      openDrawer()
+    })
+    return screen.getByRole('dialog', { name: 'Корзина' })
+  }
+
+  it('есть спин — строка в прокручиваемой части, кнопка оформления остаётся в нижней панели', async () => {
+    rouletteMock.me = { rouletteEnabled: true, spin: PRIZE_SPIN }
+    const dialog = openWith(one)
+    const row = within(dialog).getByTestId('roulette-prize-row')
+    expect(row).toHaveTextContent(/Ваш приз: Три кислоты — добавьте ещё 2[\s\u00a0]?000\s*₽/)
+    expect(within(dialog).getByTestId('drawer-scroll').contains(row)).toBe(true)
+    const bar = within(dialog).getByTestId('drawer-checkout-bar')
+    expect(bar.contains(row)).toBe(false)
+    expect(within(bar).getByRole('link', { name: /Оформить заказ/ })).toBeInTheDocument()
+    await act(async () => {})
+  })
+
+  it('нет спина — строки нет', async () => {
+    const dialog = openWith(one)
+    await act(async () => {})
+    expect(within(dialog).queryByTestId('roulette-prize-row')).not.toBeInTheDocument()
   })
 })

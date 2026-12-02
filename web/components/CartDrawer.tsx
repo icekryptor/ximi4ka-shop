@@ -7,6 +7,7 @@ import { OPEN_CART_EVENT, backfillCartCategories, useCart } from '@/lib/cart'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { GiftBanner } from '@/components/cart/GiftBanner'
 import { GiftAddonsBlock } from '@/components/cart/GiftAddonsBlock'
+import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
 import { useSelectedGiftAddons } from '@/lib/giftAddons'
 import { SHIPPING_RULES } from '@/lib/checkout'
 import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
@@ -223,6 +224,7 @@ export function CartDrawer() {
               </div>
 
               <GiftBanner totalRub={totals.totalRub} />
+              <RoulettePrizeRow totalRub={totals.totalRub} />
               <GiftAddonsBlock />
 
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />
