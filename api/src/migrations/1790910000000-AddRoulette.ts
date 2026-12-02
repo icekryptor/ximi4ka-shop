@@ -9,10 +9,15 @@ import type { MigrationInterface, QueryRunner } from 'typeorm'
 // 'threshold'; платные строки остаются NULL. Версия 1 (order_spins) на прод не
 // попадала, поэтому миграция переписана на месте; down заодно убирает её след.
 //
-// IF NOT EXISTS делает миграцию повторяемой (таблицу и колонки можно создать на
-// проде заранее от superuser, см. deploy/README.md), но проверку владельца не
-// обходит: если order_items или site_settings принадлежат supabase_admin, ALTER от
-// ximishop_user падает «must be owner», даже когда колонка уже есть.
+// IF NOT EXISTS делает миграцию повторяемой (таблицу, индексы и колонки можно
+// создать на проде заранее, см. deploy/README.md), но проверку владельца не
+// обходит. Если order_items или site_settings принадлежат supabase_admin, ALTER
+// от ximishop_user падает «must be owner», даже когда колонка уже есть; то же с
+// roulette_spins и четырьмя её индексами (UQ_roulette_spins_customer,
+// UQ_roulette_spins_claimed_order, IDX_roulette_spins_ip_created,
+// IDX_roulette_spins_customer): создать их заранее нужно от ximishop_user
+// (SET ROLE), иначе владелец таблицы окажется чужим. Внешним ключам нужны
+// владелец или REFERENCES на orders, products и customers.
 export class AddRoulette1790910000000 implements MigrationInterface {
   name = 'AddRoulette1790910000000'
 
