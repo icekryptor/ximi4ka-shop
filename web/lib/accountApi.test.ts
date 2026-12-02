@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { ApiError } from './api'
 import {
+  attachRoulette,
   getMeOrNull,
   getMeSession,
   startEmailLogin,
@@ -116,5 +117,25 @@ describe('accountApi', () => {
       vi.fn(async () => Promise.reject(new TypeError('offline'))),
     )
     expect(await getMeSession()).toEqual({ status: 'error' })
+  })
+
+  it('attachRoulette: POST /api/account/roulette/attach с cookie и X-CSRF-Token, разворачивает data', async () => {
+    document.cookie = 'ximi4ka_customer_csrf=abc; path=/'
+    const f = vi.fn(async () => json(200, { data: { attachedToAccount: true } }))
+    vi.stubGlobal('fetch', f)
+    await expect(attachRoulette()).resolves.toEqual({ attachedToAccount: true })
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toMatch(/\/api\/account\/roulette\/attach$/)
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBe('abc')
+  })
+
+  it('attachRoulette: нечего привязывать — null', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json(200, { data: null })),
+    )
+    await expect(attachRoulette()).resolves.toBeNull()
   })
 })

@@ -5,10 +5,14 @@ import {
   ROULETTE_TIER_WEIGHTS,
 } from '@ximi4ka-shop/shared/types/roulette'
 import {
+  ROULETTE_AUTO_OPEN_DELAY_MS,
+  ROULETTE_SHOWN_STORAGE_KEY,
   ROULETTE_SPIN_DURATION_S,
   ROULETTE_TIER_FRAME,
   RULES_PATH,
   formatOddsPercent,
+  formatPrizeDeadline,
+  isRouletteHiddenPath,
   reelTargetX,
 } from './roulette'
 
@@ -75,5 +79,43 @@ describe('константы ленты', () => {
     expect(ROULETTE_TIER_FRAME.legendary).toContain(
       'shadow-[0_0_24px_-4px_var(--x-tier-legendary)]',
     )
+  })
+})
+
+describe('isRouletteHiddenPath', () => {
+  it('скрывает чекаут, заказ, кабинет, админку и правила — в том числе с префиксом языка', () => {
+    for (const p of [
+      '/checkout',
+      '/ru/order/XM-1',
+      '/en/checkout',
+      '/orders/track',
+      '/success',
+      '/fail',
+      '/account/login',
+      '/account',
+      '/admin/orders',
+      '/ruletka-pravila',
+      '/ru/ruletka-pravila',
+    ])
+      expect(isRouletteHiddenPath(p), p).toBe(true)
+  })
+
+  it('витрина остаётся открытой, в том числе похожие по началу пути', () => {
+    for (const p of ['/', '/ru', '/catalog', '/product/himichka-30', '/cart', '/ordering-guide'])
+      expect(isRouletteHiddenPath(p), p).toBe(false)
+  })
+})
+
+describe('formatPrizeDeadline', () => {
+  it('считает дату по Москве: 23:59 МСК — ещё 9 декабря, 00:30 МСК — уже 10-е', () => {
+    expect(formatPrizeDeadline('2026-12-09T20:59:00Z')).toBe('9 декабря')
+    expect(formatPrizeDeadline('2026-12-09T21:30:00Z')).toBe('10 декабря')
+  })
+})
+
+describe('константы окна', () => {
+  it('задержка авто-открытия и ключ localStorage — значения из спеки', () => {
+    expect(ROULETTE_AUTO_OPEN_DELAY_MS).toBe(6000)
+    expect(ROULETTE_SHOWN_STORAGE_KEY).toBe('ximi4ka_roulette_shown')
   })
 })

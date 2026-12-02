@@ -16,6 +16,8 @@ import {
   searchCatalog,
   suggestCdekCities,
   getCdekPoints,
+  getRouletteMe,
+  spinRoulette,
 } from './api'
 
 function jsonResponse(status: number, body: unknown, ok = status >= 200 && status < 300) {
@@ -744,5 +746,49 @@ describe('СДЭК: подсказки городов и пункты', () => {
     expect(url).toBe('http://localhost:3001/api/public/cdek/points?cityCode=44')
     expect(init.cache).toBe('no-store')
     expect(init.signal).toBe(controller.signal)
+  })
+
+  describe('roulette', () => {
+    it('getRouletteMe: GET /api/public/roulette/me с cookie, no-store, разворачивает data', async () => {
+      const me = { rouletteEnabled: true, spin: null }
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { data: me }))
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(getRouletteMe()).resolves.toEqual(me)
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toMatch(/\/api\/public\/roulette\/me$/)
+      expect(init.credentials).toBe('include')
+      expect(init.cache).toBe('no-store')
+      expect(init.method).toBeUndefined()
+    })
+
+    it('spinRoulette: POST /api/public/roulette/spin с cookie, no-store, разворачивает data', async () => {
+      const spin = { winIndex: 44 }
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { data: spin }))
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(spinRoulette()).resolves.toEqual(spin)
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toMatch(/\/api\/public\/roulette\/spin$/)
+      expect(init.method).toBe('POST')
+      expect(init.credentials).toBe('include')
+      expect(init.cache).toBe('no-store')
+    })
+
+    it('spinRoulette: ошибка api — ApiError со status, code и русским message', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          jsonResponse(429, {
+            error: { code: 'rate_limited', message: 'Слишком много попыток' },
+          }),
+        ),
+      )
+      const err = await spinRoulette().catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(ApiError)
+      expect(err).toMatchObject({
+        status: 429,
+        code: 'rate_limited',
+        message: 'Слишком много попыток',
+      })
+    })
   })
 })

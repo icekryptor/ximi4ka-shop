@@ -39,3 +39,39 @@ export function formatOddsPercent(perMille: number): string {
   const percent = Math.round(perMille) / 10
   return `${String(percent).replace('.', ',')} %`
 }
+
+/** Окно рулетки открывается само через столько после первого захода на страницу. */
+export const ROULETTE_AUTO_OPEN_DELAY_MS = 6000
+
+/** localStorage: окно уже показывалось этому браузеру. */
+export const ROULETTE_SHOWN_STORAGE_KEY = 'ximi4ka_roulette_shown'
+
+const HIDDEN_ROOTS = [
+  'checkout',
+  'order',
+  'orders',
+  'success',
+  'fail',
+  'account',
+  'admin',
+  'ruletka-pravila',
+]
+
+/**
+ * Страницы, где окно само не открывается: чекаут, страницы заказа, кабинет, админка и
+ * правила акции. Языковой префикс (/ru, /en) снимается; подпути тоже скрыты.
+ */
+export function isRouletteHiddenPath(pathname: string): boolean {
+  const path = pathname.replace(/^\/(?:ru|en)(?=\/|$)/, '')
+  const root = path.split('/')[1] ?? ''
+  return HIDDEN_ROOTS.includes(root)
+}
+
+/** Срок приза словами: «9 декабря» — по московскому времени. */
+export function formatPrizeDeadline(iso: string): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Europe/Moscow',
+  }).format(new Date(iso))
+}
