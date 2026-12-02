@@ -75,6 +75,16 @@ function withGiftUnit(packLines: PackLine[], gift: Product): PackLine[] {
   ]
 }
 
+// Повтор запроса с тем же Idempotency-Key отвечает как первый: приз в заказе есть —
+// applied, нет — поля нет (исход «почему нет» первого ответа не хранится).
+async function replayResponse(order: Order): Promise<{ data: CheckoutResponse }> {
+  const prizeLine = (await AppDataSource.query(
+    `SELECT 1 FROM order_items WHERE order_id = $1 AND gift_source = 'roulette' LIMIT 1`,
+    [order.id],
+  )) as unknown[]
+  return checkoutResponse(order, prizeLine.length > 0 ? 'applied' : undefined)
+}
+
 function checkoutResponse(
   order: Order,
   roulette?: RouletteCheckoutOutcome,
@@ -130,7 +140,7 @@ checkoutRouter.post('/', async (req, res, next) => {
     if (idempotencyKey) {
       const existing = await orderRepo.findOneBy({ idempotencyKey })
       if (existing) {
-        res.status(200).json(checkoutResponse(existing))
+        res.status(200).json(await replayResponse(existing))
         return
       }
     }
@@ -497,7 +507,7 @@ checkoutRouter.post('/', async (req, res, next) => {
       if (isUniqueViolation(err) && idempotencyKey) {
         const existing = await orderRepo.findOneBy({ idempotencyKey })
         if (existing) {
-          res.status(200).json(checkoutResponse(existing))
+          res.status(200).json(await replayResponse(existing))
           return
         }
       }

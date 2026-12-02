@@ -349,9 +349,25 @@ describe('POST /api/checkout: приз рулетки', () => {
     )
   })
 
-  it('порог считается после оптовой скидки и без добавок', async () => {
+  it('порог считается после оптовой скидки', async () => {
     const reagent = await seedProduct({ slug: 'copper-sulfate', priceRub: 300, sku: 'CU-1' })
     await seedCategory('reagents', [reagent])
+    const spin = await seedSpin(customerId, prize)
+
+    // 10 × 300 ₽ = 3000 ₽ до скидки, −20% оптом = 2400 ₽ — ниже порога.
+    const res = await checkout(auth, [[reagent, 10]])
+
+    expect(res.status).toBe(201)
+    expect(res.body.data.roulette).toBe('below_threshold')
+    const order = await loadOrder(res.body.data.orderNumber)
+    expect(order.subtotalRub).toBe(3000)
+    expect(order.discountRub).toBe(600)
+    expect(prizeLines(order)).toEqual([])
+    expect((await spinById(spin.id)).claimedOrderId).toBeNull()
+  })
+
+  it('добавки в порог не входят: товары 2800 ₽ + открытка и упаковка 250 ₽ — без приза', async () => {
+    const goods = await seedProduct({ priceRub: 2800 })
     const card = await seedProduct({
       slug: GIFT_CARD_SLUG,
       name: 'Открытка',
@@ -368,9 +384,9 @@ describe('POST /api/checkout: приз рулетки', () => {
     })
     const spin = await seedSpin(customerId, prize)
 
-    // 10 × 300 ₽ = 3000 ₽, −20% оптом = 2400 ₽; с добавками 2650 ₽ — всё равно ниже 3000.
+    // Сумма строк 3050 ₽ — выше порога, но товаров только на 2800 ₽.
     const res = await checkout(auth, [
-      [reagent, 10],
+      [goods, 1],
       [card, 1],
       [wrap, 1],
     ])
@@ -378,8 +394,8 @@ describe('POST /api/checkout: приз рулетки', () => {
     expect(res.status).toBe(201)
     expect(res.body.data.roulette).toBe('below_threshold')
     const order = await loadOrder(res.body.data.orderNumber)
-    expect(order.subtotalRub).toBe(3000 + 250)
-    expect(order.discountRub).toBe(600)
+    expect(order.subtotalRub).toBe(2800 + 250)
+    expect(order.discountRub).toBe(0)
     expect(prizeLines(order)).toEqual([])
     expect((await spinById(spin.id)).claimedOrderId).toBeNull()
   })
@@ -481,6 +497,42 @@ describe('POST /api/checkout: приз рулетки', () => {
     const res = await checkout(auth)
 
     expect(res.body.data.roulette).toBe('applied')
+  })
+
+  it('повтор с тем же Idempotency-Key отвечает как первый: applied, без второй строки', async () => {
+    await seedSpin(customerId, prize)
+    const send = () =>
+      request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .set('Idempotency-Key', 'roulette-retry-1')
+        .send(body([[kit, 1]]))
+
+    const first = await send()
+    const retry = await send()
+
+    expect(first.status).toBe(201)
+    expect(retry.status).toBe(200)
+    expect(retry.body.data.orderNumber).toBe(first.body.data.orderNumber)
+    expect(first.body.data.roulette).toBe('applied')
+    expect(retry.body.data.roulette).toBe('applied')
+    expect(await prizeLinesCount()).toBe(1)
+  })
+
+  it('повтор заказа без приза — поля roulette нет', async () => {
+    const cheap = await seedProduct({ priceRub: 100 })
+    await seedSpin(customerId, prize)
+    const send = () =>
+      request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .set('Idempotency-Key', 'roulette-retry-2')
+        .send(body([[cheap, 1]]))
+
+    expect((await send()).body.data.roulette).toBe('below_threshold')
+    const retry = await send()
+    expect(retry.status).toBe(200)
+    expect(retry.body.data).not.toHaveProperty('roulette')
   })
 
   it('второй заказ после применённого — приза нет, поля roulette нет', async () => {
@@ -665,6 +717,33 @@ describe('POST /api/checkout: приз рулетки', () => {
       expect((await spinById(spin.id)).claimedOrderId).toBe(next.id)
       expect((await alerts(order.id)).map((a) => a.channel)).toEqual(['telegram'])
       expect(prizeLines(await loadOrder(order.orderNumber))).toHaveLength(1)
+    })
+
+    it('номер тем временем получил приз в чужом аккаунте — заказ всё равно забирает свой спин и зовёт менеджера', async () => {
+      // A (телефон P): O1 с призом не оплатился — приз вернулся.
+      const { order, spin } = await releasedOrder()
+      // B с тем же P забирает свой приз: заказ A приз больше не держит (R4).
+      const authB = await loginAsCustomer(app, 'b@test.local')
+      const spinB = await seedSpin(await customerIdOf('b@test.local'), prize)
+      const orderB = await checkout(authB)
+      expect(orderB.body.data.roulette).toBe('applied')
+
+      // O1 всё же оплачен: спин A свободен и жив — O1 его забирает, а номер занят — сигнал.
+      await moveOrder(order.id, 'paid')
+
+      expect((await spinById(spin.id)).claimedOrderId).toBe(order.id)
+      expect((await spinById(spinB.id)).claimedOrderId).toBe(
+        (await loadOrder(orderB.body.data.orderNumber)).id,
+      )
+      expect((await alerts(order.id)).map((a) => a.channel)).toEqual(['telegram'])
+      expect(prizeLines(await loadOrder(order.orderNumber))).toHaveLength(1)
+
+      // У A свободного спина больше нет: заказ на другой номер — без второго приза.
+      const o3 = await checkout(auth, [[kit, 1]], { phone: '+79990000000' })
+      expect(o3.status).toBe(201)
+      expect(o3.body.data).not.toHaveProperty('roulette')
+      expect(prizeLines(await loadOrder(o3.body.data.orderNumber))).toEqual([])
+      expect(await prizeLinesCount()).toBe(2) // O1 и заказ B
     })
 
     it('приз истёк, пока заказ был неоплачен — сигнал менеджеру', async () => {

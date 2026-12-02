@@ -7,7 +7,7 @@ import { enqueueCdekShipment } from '../cdek/queue.js'
 import { enqueueMetrikaConversion } from '../metrika/queue.js'
 import { accrueCashbackForOrder, revokeCashbackForOrder } from '../coins/cashback.js'
 import { grantMaterialsForOrder } from '../materials/grants.js'
-import { reclaimRoulettePrize, releaseRoulettePrize } from '../roulette/claim.js'
+import { isDoublePrize, reclaimRoulettePrize, releaseRoulettePrize } from '../roulette/claim.js'
 
 // Куда сообщаем о каждом событии заказа.
 export const CHANNELS: NotificationChannel[] = ['sheets', 'telegram']
@@ -105,11 +105,13 @@ export async function writeOrderStatusEvent(
   // Приз рулетки: неоплаченный заказ, который не оплатился или отменён, его возвращает
   // (V1, R2 — только из pending: оплаченный приз мог уехать в посылке). Поздняя оплата
   // такого заказа забирает приз снова, а если не вышло — сигнал менеджеру (R3).
+  // R3 опирается на то, что из failed/cancelled нет пути обратно в pending: заказ,
+  // вернувший приз, снова приз получает только оплатой.
   if (previousStatus === 'pending' && (order.status === 'failed' || order.status === 'cancelled')) {
     await releaseRoulettePrize(em, order.id)
   }
   if (becamePaid && (previousStatus === 'failed' || previousStatus === 'cancelled')) {
-    if ((await reclaimRoulettePrize(em, order)) === 'double_prize') {
+    if (isDoublePrize(await reclaimRoulettePrize(em, order))) {
       await enqueueOrderEvent(em, order.id, 'roulette:double_prize')
     }
   }

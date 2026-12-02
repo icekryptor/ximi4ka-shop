@@ -136,14 +136,19 @@ export async function releaseRoulettePrize(em: EntityManager, orderId: string): 
 
 /**
  * Заказ, вернувший приз, всё же оплачен (поздний вебхук, ручная оплата — R3). Спин
- * аккаунта свободен, жив и номер без другого приза — заказ забирает его снова
- * ('reclaimed'). Иначе 'double_prize': строка приза остаётся, решает менеджер.
- * 'none' — в заказе нет строки приза или он и так держит спин.
+ * аккаунта свободен и жив — заказ забирает его снова всегда, иначе свободный спин дал бы
+ * аккаунту второй приз без всякого сигнала: 'reclaimed', а если на этот номер приз уже
+ * держит другой заказ — 'reclaimed_phone_used'. Спин не забрать (ушёл в другой заказ,
+ * истёк, у заказа нет аккаунта) — 'double_prize'. В обоих сигнальных исходах строка
+ * приза остаётся, решает менеджер. 'none' — в заказе нет строки приза или он и так
+ * держит спин.
  */
+export type RouletteReclaimResult = 'none' | 'reclaimed' | 'reclaimed_phone_used' | 'double_prize'
+
 export async function reclaimRoulettePrize(
   em: EntityManager,
   order: Pick<Order, 'id' | 'customerId' | 'customerPhone'>,
-): Promise<'none' | 'reclaimed' | 'double_prize'> {
+): Promise<RouletteReclaimResult> {
   const line = (await em.query(
     `SELECT 1 FROM order_items WHERE order_id = $1 AND gift_source = 'roulette' LIMIT 1`,
     [order.id],
@@ -158,12 +163,19 @@ export async function reclaimRoulettePrize(
   // замок аккаунта раньше строк заказов — встречный порядок дал бы взаимную блокировку.
   const key = phoneKey(order.customerPhone)
   await lockPhone(em, key)
-  if (await phoneHoldsPrize(em, key)) return 'double_prize'
   // UPDATE через em.query отдаёт [строки, число изменённых].
-  const [, updated] = (await em.query(
+  const [rows] = (await em.query(
     `UPDATE roulette_spins SET claimed_order_id = $2, claimed_at = now()
-      WHERE customer_id = $1 AND claimed_order_id IS NULL AND expires_at > now()`,
+      WHERE customer_id = $1 AND claimed_order_id IS NULL AND expires_at > now()
+      RETURNING id`,
     [order.customerId, order.id],
-  )) as [unknown[], number]
-  return updated > 0 ? 'reclaimed' : 'double_prize'
+  )) as [{ id: string }[], number]
+  const spin = rows[0]
+  if (!spin) return 'double_prize'
+  return (await phoneHoldsPrize(em, key, spin.id)) ? 'reclaimed_phone_used' : 'reclaimed'
+}
+
+/** Сигналить ли менеджеру о втором призе после позднего платежа. */
+export function isDoublePrize(result: RouletteReclaimResult): boolean {
+  return result === 'double_prize' || result === 'reclaimed_phone_used'
 }
