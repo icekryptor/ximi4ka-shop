@@ -145,4 +145,42 @@ describe('useRouletteMe', () => {
     const b = renderHook(() => useRouletteMe())
     await waitFor(() => expect(b.result.current.me).toEqual(me(null)))
   })
+
+  it('неудачный повторный запрос оставляет прежний ответ в кеше', async () => {
+    api.getRouletteMe.mockResolvedValueOnce(me(spin()))
+    const { result } = renderHook(() => useRouletteMe())
+    await waitFor(() => expect(result.current.me?.spin?.prize.slug).toBe('tri-kisloti'))
+
+    api.getRouletteMe.mockRejectedValueOnce(new Error('down'))
+    await act(async () => {
+      await result.current.refresh()
+    })
+
+    expect(result.current.me).toEqual(me(spin()))
+  })
+
+  it('ответ /me, ушедший до setSpin, не затирает свежий спин', async () => {
+    api.getRouletteMe.mockResolvedValueOnce(me(null))
+    const { result } = renderHook(() => useRouletteMe())
+    await waitFor(() => expect(result.current.me).toEqual(me(null)))
+
+    let answer!: (value: RouletteMe) => void
+    api.getRouletteMe.mockImplementationOnce(
+      () =>
+        new Promise<RouletteMe>((resolve) => {
+          answer = resolve
+        }),
+    )
+    let stale!: Promise<void>
+    act(() => {
+      stale = result.current.refresh()
+    })
+    act(() => result.current.setSpin(spin()))
+    await act(async () => {
+      answer(me(null))
+      await stale
+    })
+
+    expect(result.current.me?.spin?.prize.slug).toBe('tri-kisloti')
+  })
 })

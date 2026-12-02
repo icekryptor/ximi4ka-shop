@@ -99,6 +99,8 @@ export function RoulettePrizeRow({ totalRub }: { totalRub: number }) {
           <Link href={loginHref} className={LINK_CLASS}>
             Войдите, чтобы забрать приз
           </Link>
+          : {dot}
+          {name}
         </>
       )
       break

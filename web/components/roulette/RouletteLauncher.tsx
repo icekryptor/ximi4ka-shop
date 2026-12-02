@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   ROULETTE_AUTO_OPEN_DELAY_MS,
   ROULETTE_SHOWN_STORAGE_KEY,
+  isRouletteChipHiddenPath,
   isRouletteHiddenPath,
 } from '@/lib/roulette'
 import { useRouletteMe } from '@/lib/useRouletteMe'
@@ -55,10 +56,15 @@ function pageBusy(): boolean {
 export function RouletteLauncher({ enabled }: { enabled: boolean }) {
   const pathname = usePathname() ?? '/'
   if (!enabled || isRouletteHiddenPath(pathname)) return null
-  return <Launcher lifted={PRODUCT_PATH.test(pathname)} />
+  return (
+    <Launcher
+      lifted={PRODUCT_PATH.test(pathname)}
+      chipHidden={isRouletteChipHiddenPath(pathname)}
+    />
+  )
 }
 
-function Launcher({ lifted }: { lifted: boolean }) {
+function Launcher({ lifted, chipHidden }: { lifted: boolean; chipHidden: boolean }) {
   const { me } = useRouletteMe()
   const [manualOpen, setManualOpen] = useState(false)
   // Автопоказ: ждём 6 с → «пора» (окно откроется, как только /me скажет «включена») → показан.
@@ -107,20 +113,22 @@ function Launcher({ lifted }: { lifted: boolean }) {
 
   return (
     <>
-      <button
-        ref={chipRef}
-        type="button"
-        aria-label="Новогодняя рулетка"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={openWindow}
-        className={`x-glass x-glass-thin fixed right-4 bottom-4 z-[var(--x-z-sticky)] inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-sans text-[length:var(--x-text-small)] font-semibold text-[var(--x-ink)] transition-transform duration-[var(--x-dur-fast)] ease-[var(--x-ease-spring)] hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)] ${
-          lifted ? 'max-md:bottom-24' : ''
-        }`}
-      >
-        <span aria-hidden="true">🎁</span>
-        Рулетка
-      </button>
+      {!chipHidden && (
+        <button
+          ref={chipRef}
+          type="button"
+          aria-label="Новогодняя рулетка"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={openWindow}
+          className={`x-glass x-glass-thin fixed right-4 bottom-4 z-[var(--x-z-sticky)] inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-sans text-[length:var(--x-text-small)] font-semibold text-[var(--x-ink)] transition-transform duration-[var(--x-dur-fast)] ease-[var(--x-ease-spring)] hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)] ${
+            lifted ? 'max-md:bottom-24' : ''
+          }`}
+        >
+          <span aria-hidden="true">🎁</span>
+          Рулетка
+        </button>
+      )}
       {open && <RouletteModal onClose={close} />}
     </>
   )

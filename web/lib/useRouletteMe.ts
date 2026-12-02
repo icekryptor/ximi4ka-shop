@@ -17,6 +17,9 @@ import { hasSignedInCookie } from '@/lib/signedInHint'
 
 let cache: RouletteMe | null = null
 let inflight: Promise<void> | null = null
+// Поколение локальных записей (setSpin, ответ привязки): ответ /me, ушедший раньше
+// последней такой записи, старше её и в кеш не ложится.
+let generation = 0
 const listeners = new Set<() => void>()
 // Спины, для которых привязка уже пробовалась: ключ — expiresAt + slug приза.
 const attachTried = new Set<string>()
@@ -24,6 +27,12 @@ const attachTried = new Set<string>()
 function emit(next: RouletteMe | null): void {
   cache = next
   listeners.forEach((l) => l())
+}
+
+/** Свежие данные из этой вкладки (спин, привязка) — старые ответы /me их не затрут. */
+function emitLocal(next: RouletteMe): void {
+  generation += 1
+  emit(next)
 }
 
 function subscribe(listener: () => void): () => void {
@@ -46,28 +55,41 @@ function maybeAttach(me: RouletteMe): void {
   void attachRoulette()
     .then((attached) => {
       if (attached)
-        emit({ rouletteEnabled: cache?.rouletteEnabled ?? me.rouletteEnabled, spin: attached })
+        emitLocal({ rouletteEnabled: cache?.rouletteEnabled ?? me.rouletteEnabled, spin: attached })
     })
     .catch(() => {})
 }
 
 function load(): Promise<void> {
-  inflight ??= getRouletteMe()
+  if (inflight) return inflight
+  const startedAt = generation
+  inflight = getRouletteMe()
     .then((me) => {
+      if (generation !== startedAt) return // пока шёл запрос, вкладка записала свежее
       emit(me)
       maybeAttach(me)
     })
-    .catch(() => emit(null)) // api недоступен: окно и значок просто не показываются
+    // api недоступен: на первом запросе окно и значок просто не показываются, а
+    // неудачный повтор оставляет прежний ответ.
+    .catch(() => {
+      if (cache === null) emit(null)
+    })
     .finally(() => {
       inflight = null
     })
   return inflight
 }
 
+/** Спин из кеша вкладки без запроса (чекаут берёт имя приза для страницы заказа). */
+export function cachedRouletteSpin(): RouletteSpinView | null {
+  return cache?.spin ?? null
+}
+
 /** Только для тестов. */
 export function resetRouletteMeCache(): void {
   cache = null
   inflight = null
+  generation = 0
   attachTried.clear()
   listeners.clear()
 }
@@ -99,7 +121,7 @@ export function useRouletteMe(opts: { refreshOnMount?: boolean } = {}): UseRoule
 
   const setSpin = useCallback((spin: RouletteSpinView) => {
     const next = { rouletteEnabled: cache?.rouletteEnabled ?? true, spin }
-    emit(next)
+    emitLocal(next)
     maybeAttach(next)
   }, [])
 

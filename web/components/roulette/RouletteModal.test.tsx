@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type {
   RouletteMe,
   RouletteReelCard,
@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api'
 import { OPEN_CART_EVENT } from '@/lib/cart'
 import { SUPPORT_URL } from '@/lib/contacts'
 import { reelTargetX } from '@/lib/roulette'
-import { resetRouletteMeCache } from '@/lib/useRouletteMe'
+import { resetRouletteMeCache, useRouletteMe } from '@/lib/useRouletteMe'
 import { RouletteModal } from './RouletteModal'
 
 const api = vi.hoisted(() => ({ getRouletteMe: vi.fn(), spinRoulette: vi.fn() }))
@@ -314,6 +314,22 @@ describe('<RouletteModal>', () => {
     expect(screen.queryByRole('link', { name: 'Войти и забрать' })).not.toBeInTheDocument()
   })
 
+  it('кеш со спином «закреплён», а приз уже забран заказом — окно перечитывает /me и не показывает старое', async () => {
+    // Значок или корзина успели положить в кеш спин до оформления заказа.
+    api.getRouletteMe.mockResolvedValueOnce(me(spin({ attachedToAccount: true })))
+    const warm = renderHook(() => useRouletteMe())
+    await waitFor(() => expect(warm.result.current.me?.spin?.attachedToAccount).toBe(true))
+
+    api.getRouletteMe.mockResolvedValue(me(spin({ attachedToAccount: true, claimed: true })))
+    render(<RouletteModal onClose={vi.fn()} />)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('roulette-win')).toHaveTextContent('Приз уже в вашем заказе'),
+    )
+    expect(screen.getByTestId('roulette-win')).not.toHaveTextContent('Приз закреплён')
+    expect(api.getRouletteMe).toHaveBeenCalledTimes(2)
+  })
+
   it('приз истёк — «Приз истёк», без кнопок действия', async () => {
     await renderModal(spin({ expiresAt: '2026-11-01T09:00:00.000Z' }))
 
@@ -409,9 +425,11 @@ describe('<RouletteModal>', () => {
     await flushFake()
     expect(screen.queryByTestId('roulette-win')).not.toBeInTheDocument()
 
-    // закрыли до остановки ленты и открыли снова — сразу выигрыш, без нового запроса
+    // закрыли до остановки ленты и открыли снова — сразу выигрыш, без нового запроса.
+    // Окно при открытии перечитывает /me: сервер к этому моменту уже знает спин.
     unmount()
     vi.useRealTimers()
+    api.getRouletteMe.mockResolvedValue(me(spin()))
     render(<RouletteModal onClose={vi.fn()} />)
 
     expect(await screen.findByTestId('roulette-win')).toHaveTextContent('Три кислоты')

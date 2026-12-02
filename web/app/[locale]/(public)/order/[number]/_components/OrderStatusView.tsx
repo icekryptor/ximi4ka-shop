@@ -9,6 +9,7 @@ import { ApiError, getOrderStatus } from '@/lib/api'
 import { orderMaterialDownloadUrl } from '@/lib/materialUrls'
 import { formatRub } from '@/lib/stockLabel'
 import { forgetPendingPurchase, reportPurchaseOnce } from '@/lib/metrika'
+import { readRouletteOutcome, rouletteOutcomeText } from '@/lib/rouletteOutcome'
 import {
   ORDER_POLL_INTERVAL_MS,
   ORDER_POLL_MAX_ATTEMPTS,
@@ -113,6 +114,16 @@ export function OrderStatusView({
   const [token] = useState(() => tokenProp ?? tokenFromHash())
   const [order, setOrder] = useState<PublicOrderStatus | null>(null)
   const [error, setError] = useState<'not_found' | 'network' | null>(null)
+
+  // Исход приза рулетки из чекаута этой вкладки — одна строка под «Что дальше». Хранилище
+  // есть только в браузере: читаем после гидратации, чтобы разметка сервера совпала.
+  const [rouletteLine, setRouletteLine] = useState<string | null>(null)
+  useEffect(() => {
+    if (!celebrate) return
+    const stored = readRouletteOutcome(orderNumber)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRouletteLine(stored ? rouletteOutcomeText(stored) : null)
+  }, [celebrate, orderNumber])
 
   // Первичная загрузка статуса.
   useEffect(() => {
@@ -228,6 +239,15 @@ export function OrderStatusView({
                   появится на этой странице, сохраните её
                 </li>
               </ol>
+              {rouletteLine && (
+                <p
+                  data-testid="order-roulette-outcome"
+                  role="status"
+                  className="x-glass x-glass-frost m-0 mt-6 rounded-[var(--x-radius-card)] border border-[var(--x-line)] px-4 py-3 font-sans text-[length:var(--x-text-small)] leading-[var(--x-leading-body)] text-[var(--x-ink)]"
+                >
+                  {rouletteLine}
+                </p>
+              )}
             </div>
           </header>
         ) : (

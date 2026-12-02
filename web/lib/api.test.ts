@@ -771,6 +771,8 @@ describe('СДЭК: подсказки городов и пункты', () => {
       expect(init.method).toBe('POST')
       expect(init.credentials).toBe('include')
       expect(init.cache).toBe('no-store')
+      // api пускает спин только с этим заголовком (защита от запросов с чужих сайтов)
+      expect(init.headers['X-Roulette']).toBe('1')
     })
 
     it('spinRoulette: ошибка api — ApiError со status, code и русским message', async () => {

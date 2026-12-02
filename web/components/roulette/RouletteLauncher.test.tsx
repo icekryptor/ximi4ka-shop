@@ -72,6 +72,22 @@ describe('<RouletteLauncher>', () => {
     },
   )
 
+  it.each(['/cart', '/ru/cart'])(
+    'на %s значка нет (там строка приза), а окно в первый заход открывается',
+    async (path) => {
+      vi.useFakeTimers()
+      nav.pathname = path
+      render(<RouletteLauncher enabled />)
+      await flush()
+
+      expect(screen.queryByRole('button', CHIP)).not.toBeInTheDocument()
+      await flush(ROULETTE_AUTO_OPEN_DELAY_MS)
+      vi.useRealTimers()
+      expect(await screen.findByRole('dialog', { name: 'Новогодняя рулетка' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', CHIP)).not.toBeInTheDocument()
+    },
+  )
+
   it('сервер сказал «выключена» (/me) — значка нет и окно не открывается', async () => {
     vi.useFakeTimers()
     api.getRouletteMe.mockResolvedValue({ rouletteEnabled: false, spin: null })

@@ -128,6 +128,14 @@ describe('RoulettePrizeRow', () => {
     expect(link).toHaveAttribute('href', '/account/login?next=%2Fcart')
   })
 
+  it('строка входа называет приз: «🎰 Войдите, чтобы забрать приз: X»', () => {
+    setMe(anon)
+    render(<RoulettePrizeRow totalRub={5000} />)
+    expect(screen.getByTestId('roulette-prize-row')).toHaveTextContent(
+      '🎰 Войдите, чтобы забрать приз: Три кислоты',
+    )
+  })
+
   it('cookie входа есть, но спин не на аккаунте — ссылка «Войдите», «будет в заказе» не обещаем', () => {
     setSignedInCookie(true)
     setMe(anon)

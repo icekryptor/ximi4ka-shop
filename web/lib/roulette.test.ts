@@ -111,6 +111,11 @@ describe('formatPrizeDeadline', () => {
     expect(formatPrizeDeadline('2026-12-09T20:59:00Z')).toBe('9 декабря')
     expect(formatPrizeDeadline('2026-12-09T21:30:00Z')).toBe('10 декабря')
   })
+
+  it('битая дата не роняет рендер — «конца срока»', () => {
+    expect(formatPrizeDeadline('garbage')).toBe('конца срока')
+    expect(formatPrizeDeadline('')).toBe('конца срока')
+  })
 })
 
 describe('константы окна', () => {

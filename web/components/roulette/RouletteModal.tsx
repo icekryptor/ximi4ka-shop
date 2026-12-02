@@ -88,7 +88,8 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
   const pathname = usePathname()
   const search = useSearchParams()?.toString() ?? ''
   const reduce = useReducedMotion()
-  const { me, setSpin, refresh } = useRouletteMe()
+  // Окно всегда перечитывает /me: в кеше мог остаться «закреплён» до оформления заказа.
+  const { me, setSpin, refresh } = useRouletteMe({ refreshOnMount: true })
   const [local, setLocal] = useState<Local>({ phase: 'idle' })
   // Один POST на окно: двойной клик и повторный клик до ответа запроса не шлют.
   const busy = useRef(false)

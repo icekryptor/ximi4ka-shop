@@ -394,7 +394,13 @@ export async function getRouletteMe(): Promise<RouletteMe> {
 export async function spinRoulette(): Promise<RouletteSpinView> {
   const body = await request<DataEnvelope<RouletteSpinView>>(
     `/api/public/roulette/spin`,
-    { method: 'POST', credentials: 'include', cache: 'no-store' },
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      // api пускает спин только с этим заголовком: чужой сайт за посетителя не крутит.
+      headers: { 'X-Roulette': '1' },
+    },
     PUBLIC_API_BASE,
   )
   return body.data

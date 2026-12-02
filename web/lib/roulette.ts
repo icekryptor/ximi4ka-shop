@@ -57,21 +57,38 @@ const HIDDEN_ROOTS = [
   'ruletka-pravila',
 ]
 
+/** Корень пути без языкового префикса (/ru, /en): «/ru/cart/x» → «cart». */
+function pathRoot(pathname: string): string {
+  const path = pathname.replace(/^\/(?:ru|en)(?=\/|$)/, '')
+  return path.split('/')[1] ?? ''
+}
+
 /**
- * Страницы, где окно само не открывается: чекаут, страницы заказа, кабинет, админка и
+ * Страницы, где окна и значка нет вовсе: чекаут, страницы заказа, кабинет, админка и
  * правила акции. Языковой префикс (/ru, /en) снимается; подпути тоже скрыты.
  */
 export function isRouletteHiddenPath(pathname: string): boolean {
-  const path = pathname.replace(/^\/(?:ru|en)(?=\/|$)/, '')
-  const root = path.split('/')[1] ?? ''
-  return HIDDEN_ROOTS.includes(root)
+  return HIDDEN_ROOTS.includes(pathRoot(pathname))
 }
 
-/** Срок приза словами: «9 декабря» — по московскому времени. */
+/**
+ * Значок 🎁 не рисуется ещё и в корзине: там уже есть строка приза, а на телефоне значок
+ * наезжал на итоги. Окно в первый заход открывается и тут — по общему правилу.
+ */
+export function isRouletteChipHiddenPath(pathname: string): boolean {
+  return isRouletteHiddenPath(pathname) || pathRoot(pathname) === 'cart'
+}
+
+/**
+ * Срок приза словами: «9 декабря» — по московскому времени. Битая дата не роняет рендер:
+ * «до конца срока» читается во всех текстах окна.
+ */
 export function formatPrizeDeadline(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'конца срока'
   return new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric',
     month: 'long',
     timeZone: 'Europe/Moscow',
-  }).format(new Date(iso))
+  }).format(date)
 }
