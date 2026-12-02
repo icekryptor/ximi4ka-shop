@@ -45,9 +45,14 @@ describe('cookie посетителя рулетки', () => {
     expect(
       readVisitorTokenHash(reqWithCookies({ [ROULETTE_VISITOR_COOKIE]: 'не токен; x' })),
     ).toBeNull()
-    expect(
-      readVisitorTokenHash(reqWithCookies({ [ROULETTE_VISITOR_COOKIE]: 'a'.repeat(500) })),
-    ).toBeNull()
+    for (const bad of ['a'.repeat(42), 'a'.repeat(44), 'a'.repeat(500), `${'a'.repeat(42)}=`]) {
+      expect(readVisitorTokenHash(reqWithCookies({ [ROULETTE_VISITOR_COOKIE]: bad }))).toBeNull()
+    }
+    const ok = 'A'.repeat(20) + '_-' + 'z9'.repeat(10) + 'x'
+    expect(ok).toHaveLength(43)
+    expect(readVisitorTokenHash(reqWithCookies({ [ROULETTE_VISITOR_COOKIE]: ok }))).toBe(
+      hashVisitorToken(ok),
+    )
   })
 
   it('setVisitorCookie: httpOnly, SameSite=Lax, Path=/, 30 дней, Secure только на проде', () => {
@@ -82,6 +87,9 @@ describe('хеш IP для лимита спинов', () => {
   it('IPv4 в виде ::ffff: — тот же адрес', () => {
     expect(rouletteIpHash('::ffff:1.2.3.4')).toBe(rouletteIpHash('1.2.3.4'))
     expect(rouletteIpHash('::FFFF:1.2.3.4')).toBe(rouletteIpHash('1.2.3.4'))
+    expect(rouletteIpHash('::ffff:0102:0304')).toBe(rouletteIpHash('1.2.3.4'))
+    expect(rouletteIpHash('0:0:0:0:0:ffff:102:304')).toBe(rouletteIpHash('1.2.3.4'))
+    expect(rouletteIpHash('::ffff:0102:0305')).not.toBe(rouletteIpHash('1.2.3.4'))
   })
 
   it('IPv6 считается по /64', () => {

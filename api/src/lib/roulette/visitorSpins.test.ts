@@ -63,6 +63,26 @@ async function seedPools(): Promise<Product> {
   return linkReagent(await seedProduct('sulfat-medi', 100))
 }
 
+/** Срок приза вышел минуту назад. */
+async function expire(spinId: string): Promise<void> {
+  await AppDataSource.query(
+    `UPDATE roulette_spins SET expires_at = now() - interval '1 minute' WHERE id = $1`,
+    [spinId],
+  )
+}
+
+/** Ждёт, пока чей-то pg_advisory_xact_lock встанет в очередь за занятым замком. */
+async function waitForAdvisoryWaiter(): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const [{ n }] = (await AppDataSource.query(
+      `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+    )) as { n: number }[]
+    if (n > 0) return
+    await new Promise((r) => setTimeout(r, 10))
+  }
+  throw new Error('никто не ждёт замок')
+}
+
 function expectOk(r: SpinForVisitorResult): RouletteSpin {
   expect(r.kind).toBe('ok')
   return (r as Ok).spin
@@ -370,31 +390,90 @@ describe('спин посетителя рулетки', () => {
     ).toBeNull()
   })
 
-  it('attachVisitorSpin: гонка двух браузеров одного аккаунта — привязан один спин, транзакция цела', async () => {
+  it('attachVisitorSpin: привязки одного аккаунта идут по очереди — второй ждёт замок и получает спин первого', async () => {
     const a = await seedCustomer('a@test.local')
     const t1 = hashVisitorToken(newVisitorToken())
     const t2 = hashVisitorToken(newVisitorToken())
     const s1 = expectOk(await spinForVisitor(visitor({ tokenHash: t1 })))
     const s2 = expectOk(await spinForVisitor(visitor({ tokenHash: t2 })))
 
-    const [r1, r2] = await Promise.all([
-      AppDataSource.transaction(async (em) => {
-        const r = await attachVisitorSpin(em, t1, a.id)
-        // транзакция после проглоченного нарушения уникальности работает дальше (R8)
-        await em.query('SELECT 1')
-        return r
-      }),
-      AppDataSource.transaction(async (em) => {
-        const r = await attachVisitorSpin(em, t2, a.id)
-        await em.query('SELECT 1')
-        return r
-      }),
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let firstAttached!: () => void
+    const firstDone = new Promise<void>((resolve) => (firstAttached = resolve))
+
+    // первая транзакция привязала t1 и держит замок аккаунта открытым
+    const tx1 = AppDataSource.transaction(async (em) => {
+      const r = await attachVisitorSpin(em, t1, a.id)
+      firstAttached()
+      await gate
+      return r
+    })
+    await firstDone
+    let tx2Settled = false
+    const tx2 = AppDataSource.transaction(async (em) => {
+      const r = await attachVisitorSpin(em, t2, a.id)
+      // внешняя транзакция цела: ни одной ошибки уникальности не было
+      await em.query('SELECT 1')
+      return r
+    }).finally(() => (tx2Settled = true))
+
+    await waitForAdvisoryWaiter()
+    expect(tx2Settled).toBe(false)
+    release()
+    const [r1, r2] = await Promise.all([tx1, tx2])
+
+    expect(r1?.id).toBe(s1.id)
+    expect(r2?.id).toBe(s1.id)
+    expect((await spins().findBy({ customerId: a.id })).map((x) => x.id)).toEqual([s1.id])
+    expect((await spins().findOneByOrFail({ id: s2.id })).customerId).toBeNull()
+  })
+
+  it('attachVisitorSpin: истёкший анонимный спин не привязывается', async () => {
+    const a = await seedCustomer('a@test.local')
+    const tokenHash = hashVisitorToken(newVisitorToken())
+    const spin = expectOk(await spinForVisitor(visitor({ tokenHash })))
+    await expire(spin.id)
+
+    expect(
+      await AppDataSource.transaction((em) => attachVisitorSpin(em, tokenHash, a.id)),
+    ).toBeNull()
+    expect((await spins().findOneByOrFail({ id: spin.id })).customerId).toBeNull()
+  })
+
+  it('вошедший, в браузере истёкший анонимный спин — этот спин без привязки, новой строки нет', async () => {
+    const a = await seedCustomer('a@test.local')
+    const tokenHash = hashVisitorToken(newVisitorToken())
+    const spin = expectOk(await spinForVisitor(visitor({ tokenHash })))
+    await expire(spin.id)
+
+    const r = expectOk(await spinForVisitor(visitor({ tokenHash, customerId: a.id })))
+    expect(r.id).toBe(spin.id)
+    expect(r.customerId).toBeNull()
+    expect(await count()).toBe(1)
+    expect(await findViewerSpin({ tokenHash, customerId: a.id })).toMatchObject({ id: spin.id })
+  })
+
+  it('лимит IP почти исчерпан, три новых браузера параллельно — ровно один ok, два ip_limit', async () => {
+    for (let i = 0; i < ROULETTE_IP_DAILY_LIMIT - 1; i++) expectOk(await spinForVisitor(visitor()))
+    const results = await Promise.all([
+      spinForVisitor(visitor()),
+      spinForVisitor(visitor()),
+      spinForVisitor(visitor()),
     ])
-    const attached = await spins().findBy({ customerId: a.id })
-    expect(attached).toHaveLength(1)
-    expect([s1.id, s2.id]).toContain(attached[0].id)
-    // проигравший ждёт коммита победителя на уникальном индексе и перечитывает его спин
-    expect(r1?.id).toBe(attached[0].id)
-    expect(r2?.id).toBe(attached[0].id)
+    expect(results.filter((r) => r.kind === 'ok')).toHaveLength(1)
+    expect(results.filter((r) => r.kind === 'ip_limit')).toHaveLength(2)
+    expect(await count()).toBe(ROULETTE_IP_DAILY_LIMIT)
+  })
+
+  it('один аккаунт из двух новых браузеров параллельно (разные IP) — одна строка, один id', async () => {
+    const a = await seedCustomer('a@test.local')
+    const [r1, r2] = await Promise.all([
+      spinForVisitor(visitor({ customerId: a.id, ipHash: IP })),
+      spinForVisitor(visitor({ customerId: a.id, ipHash: OTHER_IP })),
+    ])
+    expect(expectOk(r1).id).toBe(expectOk(r2).id)
+    expect(expectOk(r1).customerId).toBe(a.id)
+    expect(await count()).toBe(1)
   })
 })

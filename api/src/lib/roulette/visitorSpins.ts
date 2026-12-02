@@ -8,7 +8,6 @@ import {
 import { AppDataSource } from '../../config/dataSource.js'
 import { Product } from '../../entities/Product.js'
 import { RouletteSpin } from '../../entities/RouletteSpin.js'
-import { isUniqueViolation } from '../pgErrors.js'
 import { cryptoRng, pickPrize, type Rng } from './pick.js'
 import { loadRoulettePools } from './pools.js'
 
@@ -32,8 +31,18 @@ export type SpinForVisitorResult =
 const spinsOf = (em: EntityManager) => em.getRepository(RouletteSpin)
 
 /**
+ * Замок аккаунта до конца транзакции: все, кто пишет customer_id спину (спин вошедшего,
+ * привязка при входе), идут по очереди — второй видит спин первого, уникальный индекс
+ * аккаунта не срабатывает. Порядок замков: аккаунт, затем IP.
+ */
+export async function lockRouletteCustomer(em: EntityManager, customerId: string): Promise<void> {
+  await em.query(`SELECT pg_advisory_xact_lock(hashtext('roulette-customer:' || $1))`, [customerId])
+}
+
+/**
  * Уже существующий спин для спрашивающего: спин аккаунта; иначе спин cookie —
- * вошедшему он привязывается, если без аккаунта, и запрещён, если чужой.
+ * вошедшему он привязывается, если без аккаунта и не истёк, и запрещён, если чужой.
+ * Истёкший анонимный спин вошедшему возвращается непривязанным (браузер своё открутил).
  * null — спина нет, можно крутить.
  */
 async function existingSpin(
@@ -51,8 +60,10 @@ async function existingSpin(
   }
   if (browser.customerId) return { kind: 'browser_used' }
   const attached = await attachVisitorSpin(em, viewer.tokenHash, viewer.customerId)
-  // null: пока привязывали, спин браузера ушёл другому аккаунту
-  return attached ? { kind: 'ok', spin: attached } : { kind: 'browser_used' }
+  if (attached) return { kind: 'ok', spin: attached }
+  // Не привязался: истёк — или, пока привязывали, ушёл другому аккаунту.
+  const fresh = (await spinsOf(em).findOneBy({ visitorTokenHash: viewer.tokenHash })) ?? browser
+  return fresh.customerId ? { kind: 'browser_used' } : { kind: 'ok', spin: fresh }
 }
 
 /**
@@ -65,6 +76,7 @@ export async function spinForVisitor(
   rng: Rng = cryptoRng,
 ): Promise<SpinForVisitorResult> {
   return AppDataSource.transaction(async (em) => {
+    if (viewer.customerId) await lockRouletteCustomer(em, viewer.customerId)
     const before = await existingSpin(em, viewer)
     if (before) return before
 
@@ -84,8 +96,8 @@ export async function spinForVisitor(
     const picked = pickPrize(await loadRoulettePools(em), rng)
     if (!picked) return { kind: 'empty_pools' }
 
-    // ON CONFLICT без цели ловит все уникальные: cookie (с другого IP — другой замок)
-    // и аккаунт (вошедший крутит в двух браузерах сразу).
+    // ON CONFLICT без цели ловит все уникальные: cookie с другого IP (другой замок IP);
+    // аккаунт уже сериализован замком аккаунта.
     const inserted = (await em.query(
       `INSERT INTO roulette_spins
          (visitor_token_hash, customer_id, ip_hash, tier, prize_product_id, reel, win_index, expires_at)
@@ -159,27 +171,24 @@ export async function toSpinView(
 
 /**
  * Привязка анонимного спина браузера к аккаунту (вход, регистрация, POST /attach).
- * У аккаунта уже есть спин — он и возвращается, второй не привязывается. Нарушение
- * уникальности (параллельно привязали другой браузер) не ошибка: UPDATE идёт в
- * savepoint, внешняя транзакция остаётся рабочей (R8). Возвращает спин аккаунта или null.
+ * У аккаунта уже есть спин — он и возвращается, второй не привязывается; истёкший
+ * спин не привязывается. Привязки одного аккаунта идут по очереди под замком
+ * аккаунта, поэтому уникальный индекс customer_id не срабатывает и внешняя
+ * транзакция не ломается. em — только внутри транзакции (замок живёт до её конца).
+ * Возвращает спин аккаунта или null.
  */
 export async function attachVisitorSpin(
   em: EntityManager,
   tokenHash: string,
   customerId: string,
 ): Promise<RouletteSpin | null> {
+  await lockRouletteCustomer(em, customerId)
   const own = await spinsOf(em).findOneBy({ customerId })
   if (own) return own
-  try {
-    await em.transaction(async (savepoint) => {
-      await savepoint.query(
-        `UPDATE roulette_spins SET customer_id = $2
-          WHERE visitor_token_hash = $1 AND customer_id IS NULL`,
-        [tokenHash, customerId],
-      )
-    })
-  } catch (err) {
-    if (!isUniqueViolation(err)) throw err
-  }
+  await em.query(
+    `UPDATE roulette_spins SET customer_id = $2
+      WHERE visitor_token_hash = $1 AND customer_id IS NULL AND expires_at > now()`,
+    [tokenHash, customerId],
+  )
   return spinsOf(em).findOneBy({ customerId })
 }

@@ -8,8 +8,8 @@ import { cookieBase } from '../account/session.js'
 export const ROULETTE_VISITOR_COOKIE = 'roulette_vid'
 export const ROULETTE_VISITOR_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
-// newVisitorToken: 32 байта → 43 символа base64url; чужое и битое в cookie не хешируем.
-const TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/
+// Ровно то, что выдаёт newVisitorToken (32 байта → 43 символа base64url); прочее не хешируем.
+const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/
 
 export function newVisitorToken(): string {
   return randomBytes(32).toString('base64url')
@@ -33,35 +33,54 @@ export function setVisitorCookie(res: Response, raw: string): void {
   })
 }
 
-/** Первые 4 группы IPv6 (сеть /64) в каноничной записи; не IPv6 — null. */
-function ipv6Prefix64(ip: string): string | null {
+/** Восемь 16-битных групп IPv6 (сокращение ::, хвост a.b.c.d, зона %…); не IPv6 — null. */
+function ipv6Groups(ip: string): number[] | null {
   const addr = ip.split('%')[0].toLowerCase()
   if (!addr.includes(':')) return null
   const parts = addr.split('::')
   if (parts.length > 2) return null
-  // хвост вида a.b.c.d занимает две группы
-  const groups = (s: string): string[] =>
-    s === '' ? [] : s.split(':').flatMap((g) => (g.includes('.') ? ['0', '0'] : [g]))
-  const head = groups(parts[0])
-  const tail = parts.length === 2 ? groups(parts[1]) : []
-  const fill = parts.length === 2 ? Math.max(0, 8 - head.length - tail.length) : 0
-  const all = [...head, ...Array<string>(fill).fill('0'), ...tail]
-  if (all.length < 4 || !all.slice(0, 4).every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null
-  return `${all
+  const parse = (s: string): number[] | null => {
+    if (s === '') return []
+    const out: number[] = []
+    for (const g of s.split(':')) {
+      const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(g)
+      if (v4) {
+        const [a, b, c, d] = v4.slice(1).map(Number)
+        if ([a, b, c, d].some((n) => n > 255)) return null
+        out.push((a << 8) | b, (c << 8) | d)
+      } else if (/^[0-9a-f]{1,4}$/.test(g)) out.push(parseInt(g, 16))
+      else return null
+    }
+    return out
+  }
+  const head = parse(parts[0])
+  const tail = parts.length === 2 ? parse(parts[1]) : []
+  if (!head || !tail) return null
+  const fill = parts.length === 2 ? 8 - head.length - tail.length : 0
+  if (fill < 0 || head.length + fill + tail.length !== 8) return null
+  return [...head, ...Array<number>(fill).fill(0), ...tail]
+}
+
+/** Ключ адреса: IPv4 как есть; IPv4-mapped IPv6 (::ffff:…) — тот же IPv4; IPv6 — сеть /64. */
+function ipKey(ip: string): string {
+  const g = ipv6Groups(ip)
+  if (!g) return ip.toLowerCase()
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return [g[6] >> 8, g[6] & 0xff, g[7] >> 8, g[7] & 0xff].join('.')
+  }
+  return `${g
     .slice(0, 4)
-    .map((g) => parseInt(g, 16).toString(16))
+    .map((x) => x.toString(16))
     .join(':')}::/64`
 }
 
 /**
  * Ключ лимита «3 спина в сутки с IP»: sha256 hex от 'roulette:' + адрес. IPv4 из
- * записи ::ffff:a.b.c.d — как обычный IPv4; IPv6 — по сети /64 (у провайдеров
- * абоненту выдаётся целая /64); пусто — 'unknown'.
+ * записи ::ffff:a.b.c.d или ::ffff:0102:0304 — как обычный IPv4; IPv6 — по сети /64
+ * (у провайдеров абоненту выдаётся целая /64); пусто — 'unknown'.
  */
 export function rouletteIpHash(ip: string | undefined): string {
-  let key = (ip ?? '').trim()
-  if (/^::ffff:/i.test(key) && key.includes('.')) key = key.slice('::ffff:'.length)
-  if (key === '') key = 'unknown'
-  else key = ipv6Prefix64(key) ?? key.toLowerCase()
+  const raw = (ip ?? '').trim()
+  const key = raw === '' ? 'unknown' : ipKey(raw)
   return createHash('sha256').update(`roulette:${key}`).digest('hex')
 }
