@@ -3,7 +3,7 @@ import type { OrderNotificationDto } from './notifications.js'
 import type { CdekShipmentDto } from './cdek.js'
 import type { CisCountry, CisDeliveryDestination } from './cis.js'
 import type { PublicOrderMaterial } from './materials.js'
-import type { GiftSource, PublicOrderSpin, RouletteTier } from './roulette.js'
+import type { GiftSource, RouletteTier } from './roulette.js'
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'failed' | 'cancelled'
 
@@ -279,9 +279,4 @@ export interface PublicOrderStatus {
    * Яндекс Пэй: ссылка на форму Яндекса для кнопки «Оплатить».
    */
   paymentUrl?: string | null
-  /**
-   * Только при верном секрете заказа (?t=): рулетка. null или нет поля — заказ
-   * не участвует в рулетке.
-   */
-  spin?: PublicOrderSpin | null
 }

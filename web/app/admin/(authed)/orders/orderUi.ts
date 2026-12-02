@@ -2,10 +2,6 @@ import type { OrderSource, OrderStatus, PaymentProvider } from '@ximi4ka-shop/sh
 
 // Russian labels + badge styling shared by the orders list and detail pages.
 
-// 409 spin_pending: заказ ждёт спина рулетки (повтор СДЭК, «Отметить отправленным»).
-export const SPIN_PENDING_MESSAGE =
-  'Сначала рулетка: заказ уйдёт в СДЭК после спина покупателя или автоспина (обычно до 15 минут, при сбое — до часа)'
-
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Ожидает оплаты',
   paid: 'Оплачен',

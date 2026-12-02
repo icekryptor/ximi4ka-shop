@@ -70,16 +70,6 @@ describe('<CdekShipmentPanel>', () => {
     expect(retry).toHaveBeenCalledWith('o1')
   })
 
-  it('409 spin_pending — понятное сообщение про рулетку, а не текст сервера', async () => {
-    retry.mockRejectedValueOnce(new ApiError(409, 'spin_pending', 'raw server text'))
-    render(<CdekShipmentPanel orderId="o1" orderStatus="paid" shipment={null} enabled />)
-    fireEvent.click(screen.getByRole('button', { name: 'Создать в СДЭК' }))
-    expect(await screen.findByText(/Сначала рулетка/)).toHaveTextContent(
-      'заказ уйдёт в СДЭК после спина покупателя или автоспина (обычно до 15 минут, при сбое — до часа)',
-    )
-    expect(screen.queryByText('raw server text')).toBeNull()
-  })
-
   it('оплаченный заказ без записи — «не создавался автоматически» и «Создать в СДЭК»', () => {
     render(<CdekShipmentPanel orderId="o1" orderStatus="paid" shipment={null} enabled />)
     expect(screen.getByText('не создавался автоматически')).toBeInTheDocument()

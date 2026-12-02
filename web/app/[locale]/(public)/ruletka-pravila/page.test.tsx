@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react'
 import {
   ROULETTE_AUTOSPIN_AFTER_MS,
   ROULETTE_GREY_MAX_PRICE_RUB,
-  ROULETTE_STUCK_FALLBACK_MS,
   ROULETTE_POOL_RULES,
   ROULETTE_TIER_LABELS,
   ROULETTE_TIER_WEIGHTS,
@@ -82,15 +81,6 @@ describe('RouletteRulesPage', () => {
     expect(text).not.toContain('отменён до спина')
   })
 
-  it('без приза: спин не прошёл за час по техническим причинам или призов нет ни в одной редкости', async () => {
-    render(await RulesPage(ru))
-    const minutes = Math.round(ROULETTE_STUCK_FALLBACK_MS / 60_000)
-    expect(minutes).toBe(60)
-    expect(document.body.textContent).toContain(
-      `Если спин не удаётся провести в течение ${minutes} минут после оплаты по техническим причинам или призов нет в наличии ни в одной редкости, заказ отправляется без приза.`,
-    )
-  })
-
   it('шансы и описания пулов — из общих констант', async () => {
     render(await RulesPage(ru))
     const text = document.body.textContent ?? ''
@@ -106,7 +96,7 @@ describe('RouletteRulesPage', () => {
     render(await RulesPage(ru))
     const text = document.body.textContent ?? ''
     expect(text).toContain(`${GIFT_THRESHOLD_RUB} ₽`)
-    expect(text).toContain('от 2900 ₽')
+    expect(text).toContain(`от ${GIFT_THRESHOLD_RUB} ₽`)
     expect(text).toContain('Купить в 1 клик')
     expect(text).toMatch(/один спин/i)
     expect(text).toMatch(/денежной замены нет/i)

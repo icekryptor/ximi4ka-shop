@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { CdekShipmentDto, CdekShipmentState, OrderStatus } from '@ximi4ka-shop/shared'
 import { adminRetryCdekShipment, ApiError } from '@/lib/adminApi'
-import { formatDateTime, SPIN_PENDING_MESSAGE } from '../orderUi'
+import { formatDateTime } from '../orderUi'
 
 const STATE_LABELS: Record<CdekShipmentState, string> = {
   queued: 'в очереди',
@@ -71,13 +71,7 @@ export function CdekShipmentPanel({
       await adminRetryCdekShipment(orderId)
       router.refresh()
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'spin_pending'
-          ? SPIN_PENDING_MESSAGE
-          : err instanceof ApiError
-            ? err.message
-            : 'Не удалось поставить заказ в очередь СДЭК',
-      )
+      setError(err instanceof ApiError ? err.message : 'Не удалось поставить заказ в очередь СДЭК')
     } finally {
       setBusy(false)
     }

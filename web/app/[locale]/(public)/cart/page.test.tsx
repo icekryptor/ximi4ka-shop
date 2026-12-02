@@ -213,7 +213,7 @@ describe('/cart: «Сделать подарком»', () => {
     })
     render(<CartPage />)
     await screen.findByRole('checkbox', { name: /Подарочная упаковка/ })
-    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё на\s*100\s₽/)
+    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё на\s*200\s₽/)
     expect(screen.getByTestId('cart-total')).toHaveTextContent(/3[\s ]?000 ₽/)
   })
 

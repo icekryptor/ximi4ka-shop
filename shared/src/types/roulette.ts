@@ -66,12 +66,6 @@ export const ROULETTE_WIN_INDEX = 44
 /** Если покупатель не крутит сам, спин выполняется автоматически через это время. */
 export const ROULETTE_AUTOSPIN_AFTER_MS = 15 * 60_000
 
-/**
- * Спин, который так и не удалось провести за это время после оплаты (сбой на сервере),
- * пропускается: заказ уходит без приза, чтобы СДЭК и карточка заказа не висели вечно.
- */
-export const ROULETTE_STUCK_FALLBACK_MS = 60 * 60_000
-
 export interface RouletteReelCard {
   slug: string
   name: string
@@ -81,15 +75,5 @@ export interface RouletteReelCard {
   tier: RouletteTier
 }
 
-export type SpinStatus = 'pending' | 'spun' | 'skipped'
-export type SpunBy = 'customer' | 'auto'
 /** Откуда строка-подарок: порог 2900 ₽ или рулетка. */
 export type GiftSource = 'threshold' | 'roulette'
-
-export interface PublicOrderSpin {
-  status: SpinStatus
-  reel?: RouletteReelCard[]
-  winIndex?: number
-  prize?: RouletteReelCard
-  spunBy?: SpunBy
-}

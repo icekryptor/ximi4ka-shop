@@ -19,7 +19,6 @@ import type {
 import type { DeliveryDates } from '@ximi4ka-shop/shared/types/deliveryDates'
 import type { PublicCoins } from '@ximi4ka-shop/shared/types/coins'
 import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
-import type { PublicOrderSpin } from '@ximi4ka-shop/shared/types/roulette'
 
 // Two audiences, two origins. The browser must use the public origin
 // (NEXT_PUBLIC_API_URL, inlined at build time). Server-side rendering — build,
@@ -312,16 +311,6 @@ export async function getOrderStatus(
     // The status page polls this endpoint while a payment is in flight —
     // never serve a cached snapshot.
     { cache: 'no-store' },
-  )
-  return body.data
-}
-
-// Кнопка «Крутить» новогодней рулетки: только с секретом заказа. Повторный
-// вызов отдаёт сохранённый результат — двойной клик и вторая вкладка безопасны.
-export async function spinOrder(orderNumber: string, token: string): Promise<PublicOrderSpin> {
-  const body = await request<DataEnvelope<PublicOrderSpin>>(
-    `/api/public/orders/${encodeURIComponent(orderNumber)}/spin?t=${encodeURIComponent(token)}`,
-    { method: 'POST', cache: 'no-store' },
   )
   return body.data
 }

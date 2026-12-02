@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { OrderStatus } from '@ximi4ka-shop/shared'
 import { adminSetOrderStatus, ApiError } from '@/lib/adminApi'
-import { SPIN_PENDING_MESSAGE } from '../orderUi'
 
 // Ручные переходы статуса. pending/failed/cancelled — «оплачен» и «отменить»; paid — только «отправлен»;
 // shipped — «получен», а при проблеме доставки от СДЭК ещё и «отменить»; delivered — только «отменить».
@@ -33,13 +32,7 @@ export function OrderStatusActions({
       setComment('')
       router.refresh()
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'spin_pending'
-          ? SPIN_PENDING_MESSAGE
-          : err instanceof ApiError
-            ? err.message
-            : 'Не удалось изменить статус заказа',
-      )
+      setError(err instanceof ApiError ? err.message : 'Не удалось изменить статус заказа')
     } finally {
       setBusy(null)
     }

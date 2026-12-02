@@ -420,8 +420,8 @@ describe('CartDrawer: «Сделать подарком»', () => {
     const dialog = openWith(one)
     await within(dialog).findByRole('checkbox', { name: /Подарочная упаковка/ })
     const progress = within(dialog).getByTestId('free-shipping-progress')
-    expect(progress).toHaveTextContent(/1[\s ]?900 ₽/)
-    expect(within(dialog).getByTestId('free-shipping-bar').style.width).toBe('34%')
+    expect(progress).toHaveTextContent(/2[\s ]?000 ₽/)
+    expect(within(dialog).getByTestId('free-shipping-bar').style.width).toBe('33%')
   })
 
   it('чип Сплита считается от «Итого» с добавками', async () => {
