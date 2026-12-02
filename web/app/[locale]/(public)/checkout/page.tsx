@@ -28,7 +28,6 @@ import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } f
 import { formatRub } from '@/lib/stockLabel'
 import { METRIKA_GOALS, reachGoal, rememberPendingPurchase } from '@/lib/metrika'
 import { rememberRouletteOutcome } from '@/lib/rouletteOutcome'
-import { cachedRouletteSpin } from '@/lib/useRouletteMe'
 import { CdekDelivery } from '@/components/checkout/CdekDelivery'
 import { CisDelivery } from '@/components/checkout/CisDelivery'
 import { PromoCodeField } from '@/components/checkout/PromoCodeField'
@@ -329,12 +328,8 @@ export default function CheckoutPage() {
       // the same one, so the server never creates a duplicate order.
       const result = await submitCheckout(payload, getOrCreateIdempotencyKey())
       clearIdempotencyKey()
-      // Исход приза рулетки — для строки на странице заказа (имя приза — из кеша вкладки).
-      rememberRouletteOutcome(
-        result.orderNumber,
-        result.roulette,
-        cachedRouletteSpin()?.prize.name ?? null,
-      )
+      // Исход приза рулетки — для строки на странице заказа (имя приза — из ответа сервера).
+      rememberRouletteOutcome(result.orderNumber, result.roulette, result.rouletteName ?? null)
       // Состав заказа — для события purchase на странице заказа (корзина
       // сейчас очистится); персональных данных в снимке нет.
       rememberPendingPurchase(

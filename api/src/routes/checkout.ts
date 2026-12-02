@@ -76,18 +76,24 @@ function withGiftUnit(packLines: PackLine[], gift: Product): PackLine[] {
 }
 
 // Повтор запроса с тем же Idempotency-Key отвечает как первый: приз в заказе есть —
-// applied, нет — поля нет (исход «почему нет» первого ответа не хранится).
+// applied и имя из снимка строки приза, нет — поля нет (исход «почему нет» первого
+// ответа не хранится).
 async function replayResponse(order: Order): Promise<{ data: CheckoutResponse }> {
-  const prizeLine = (await AppDataSource.query(
-    `SELECT 1 FROM order_items WHERE order_id = $1 AND gift_source = 'roulette' LIMIT 1`,
+  const [prizeLine] = (await AppDataSource.query(
+    `SELECT product_snapshot->>'name' AS name FROM order_items
+      WHERE order_id = $1 AND gift_source = 'roulette' LIMIT 1`,
     [order.id],
-  )) as unknown[]
-  return checkoutResponse(order, prizeLine.length > 0 ? 'applied' : undefined)
+  )) as { name: string | null }[]
+  return prizeLine
+    ? checkoutResponse(order, 'applied', prizeLine.name)
+    : checkoutResponse(order, undefined)
 }
 
+/** rouletteName — имя приза из снимка строки заказа, только при applied. */
 function checkoutResponse(
   order: Order,
   roulette?: RouletteCheckoutOutcome,
+  rouletteName?: string | null,
 ): { data: CheckoutResponse } {
   return {
     data: {
@@ -95,6 +101,7 @@ function checkoutResponse(
       paymentUrl: order.paymentUrl ?? null,
       publicToken: order.publicToken,
       ...(roulette ? { roulette } : {}),
+      ...(roulette === 'applied' && rouletteName ? { rouletteName } : {}),
     },
   }
 }
@@ -534,7 +541,10 @@ checkoutRouter.post('/', async (req, res, next) => {
       })
     }
 
-    res.status(201).json(checkoutResponse(order, roulette))
+    // Имя приза — из снимка строки приза этого заказа (её нет — приз не применён).
+    const prizeName =
+      order.items?.find((i) => i.giftSource === 'roulette')?.productSnapshot.name ?? null
+    res.status(201).json(checkoutResponse(order, roulette, prizeName))
   } catch (err) {
     next(err)
   }

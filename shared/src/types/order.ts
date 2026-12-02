@@ -247,6 +247,8 @@ export interface CheckoutResponse {
   publicToken: string
   /** Приз рулетки: только если у вошедшего покупателя был неиспользованный спин. */
   roulette?: RouletteCheckoutOutcome
+  /** Имя приза из строки заказа — только при `roulette: 'applied'`. */
+  rouletteName?: string
 }
 
 /** Трек СДЭК на странице заказа; pending — заказ ещё регистрируется в СДЭК. */

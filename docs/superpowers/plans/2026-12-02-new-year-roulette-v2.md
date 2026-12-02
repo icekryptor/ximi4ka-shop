@@ -100,7 +100,9 @@ text-[var(--x-on-night)]`, `x-fluid x-fluid-plasma x-fluid-night x-fluid-calm`, 
    `claimed` в `RouletteCheckoutOutcome` (гонка двух чекаутов).
 8. Привязка при входе — в обработчиках почты и Telegram; её сбой не ломает вход. Слияние аккаунтов переносит спин
    удаляемого, если у оставшегося спина нет.
-9. Телефон для правила «1 приз на номер» — только цифры, ведущая 8 у 11 цифр → 7.
+9. Телефон для правила «1 приз на номер» (`phoneKey` и `phoneKeySql`, одинаково в TS и SQL; security review M1):
+   добавочный («доб», «ext», «#» и всё после) отбрасывается, остаются цифры, ведущие `00` снимаются, у 11 цифр ведущая
+   8 → 7, 10 цифр с 9 в начале получают 7.
 10. Миграция `down` дополнительно удаляет `order_spins` (след v1 на локальных базах); шкала слоёв `--x-z-*` заведена
     по DESIGN-SYSTEM 6.1 №4; `giftThresholdBaseRub` удалена, `packOrderItems` оставлена.
 
@@ -1023,8 +1025,10 @@ git commit -m "docs(roulette): правила акции под версию 2 �
 - Produces: раздел по образцу текущего: что создаёт миграция; почему шаги до мёржа обязательны (`up -d` раньше
   `migrate.js`); все `psql` с `-v ON_ERROR_STOP=1`; шаг 1 — владельцы `orders`, `products`, `customers`,
   `order_items`, `site_settings`, `migrations`; шаг 2 — `ALTER … OWNER TO ximishop_user` для них; шаг 3 — колонки и
-  бэкфилл (как сейчас); шаг 4 — heredoc `SET ROLE ximishop_user; DROP TABLE IF EXISTS order_spins; CREATE TABLE IF NOT
-EXISTS roulette_spins …; индексы; RESET ROLE;` (`DROP` — на случай, если `order_spins` уже создали по инструкции v1);
+  бэкфилл (как сейчас); шаг 4 — heredoc одной транзакцией `BEGIN; SET ROLE ximishop_user; DO $$ … $$; DROP TABLE IF
+EXISTS order_spins; CREATE TABLE IF NOT EXISTS roulette_spins …; индексы; RESET ROLE; COMMIT;` (`DO` падает с RAISE
+  EXCEPTION, если `order_spins` есть и не пуста, — до удаления; `DROP` — на случай, если пустую `order_spins` уже
+  создали по инструкции v1);
   шаг 5 — проверка владельца `roulette_spins`; проверка после деплоя. Чек-лист владельца перед включением: вычитать
   `/ruletka-pravila`; выключить рулетку вручную в дату окончания; окно видят все посетители; приз применяется только к
   заказу вошедшего покупателя; неоплаченный заказ, который не оплатился или отменён, приз возвращает сам (V1/R2),

@@ -280,6 +280,8 @@ describe('POST /api/checkout: приз рулетки', () => {
 
     expect(res.status).toBe(201)
     expect(res.body.data.roulette).toBe('applied')
+    // имя приза — из снимка строки заказа, для строки на странице заказа
+    expect(res.body.data.rouletteName).toBe('Три кислоты')
     const order = await loadOrder(res.body.data.orderNumber)
     const [prizeLine] = prizeLines(order)
     expect(prizeLines(order)).toHaveLength(1)
@@ -364,6 +366,7 @@ describe('POST /api/checkout: приз рулетки', () => {
 
     expect(res.status).toBe(201)
     expect(res.body.data.roulette).toBe('below_threshold')
+    expect(res.body.data).not.toHaveProperty('rouletteName')
     const order = await loadOrder(res.body.data.orderNumber)
     expect(prizeLines(order)).toEqual([])
     expect((await spinById(spin.id)).claimedOrderId).toBeNull()
@@ -563,6 +566,12 @@ describe('POST /api/checkout: приз рулетки', () => {
     expect(retry.body.data.orderNumber).toBe(first.body.data.orderNumber)
     expect(first.body.data.roulette).toBe('applied')
     expect(retry.body.data.roulette).toBe('applied')
+    // имя приза в повторе — из строки приза заказа, даже если товар переименовали
+    await AppDataSource.getRepository(Product).update(prize.id, { name: 'Новое имя' })
+    const again = await send()
+    expect(first.body.data.rouletteName).toBe('Три кислоты')
+    expect(retry.body.data.rouletteName).toBe('Три кислоты')
+    expect(again.body.data.rouletteName).toBe('Три кислоты')
     expect(await prizeLinesCount()).toBe(1)
   })
 

@@ -80,11 +80,6 @@ function load(): Promise<void> {
   return inflight
 }
 
-/** Спин из кеша вкладки без запроса (чекаут берёт имя приза для страницы заказа). */
-export function cachedRouletteSpin(): RouletteSpinView | null {
-  return cache?.spin ?? null
-}
-
 /** Только для тестов. */
 export function resetRouletteMeCache(): void {
   cache = null

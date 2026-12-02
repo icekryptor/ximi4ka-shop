@@ -36,13 +36,6 @@ vi.mock('@/lib/useCoinsProgram', () => ({ useCoinsProgram: () => coinsProgram.va
 
 const mockRedirectTo = vi.fn<(url: string) => void>()
 
-// Спин рулетки из общего кеша вкладки (его заполнили корзина или значок): имя приза
-// для строки на странице заказа.
-const rouletteCache = vi.hoisted(() => ({
-  spin: null as import('@ximi4ka-shop/shared/types/roulette').RouletteSpinView | null,
-}))
-vi.mock('@/lib/useRouletteMe', () => ({ cachedRouletteSpin: () => rouletteCache.spin }))
-
 vi.mock('@/lib/checkout', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/checkout')>()
   return { ...actual, redirectTo: (url: string) => mockRedirectTo(url) }
@@ -787,20 +780,6 @@ describe('/checkout page', () => {
   })
 
   describe('исход приза рулетки — для строки на странице заказа', () => {
-    const PRIZE_SPIN = {
-      reel: [],
-      winIndex: 44,
-      prize: { slug: 'tri-kisloti', name: 'Три кислоты', imageUrl: null, tier: 'rare' as const },
-      expiresAt: '2026-12-09T12:00:00.000Z',
-      claimed: false,
-      attachedToAccount: true,
-      available: true,
-    }
-
-    afterEach(() => {
-      rouletteCache.spin = null
-    })
-
     async function placeWith(extra: Record<string, unknown>, paymentUrl: string | null = null) {
       mapMock.available = false
       vi.stubGlobal(
@@ -813,9 +792,8 @@ describe('/checkout page', () => {
       submit()
     }
 
-    it('applied — в sessionStorage исход и имя приза из кеша рулетки', async () => {
-      rouletteCache.spin = PRIZE_SPIN
-      await placeWith({ roulette: 'applied' })
+    it('applied — в sessionStorage исход и имя приза из ответа сервера', async () => {
+      await placeWith({ roulette: 'applied', rouletteName: 'Три кислоты' })
 
       await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
       expect(readRouletteOutcome('XM-2026-00042')).toEqual({
@@ -835,7 +813,6 @@ describe('/checkout page', () => {
     })
 
     it('спина не было (поля roulette нет) — ничего не сохраняется', async () => {
-      rouletteCache.spin = PRIZE_SPIN
       await placeWith({})
 
       await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
