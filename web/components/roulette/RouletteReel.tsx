@@ -98,11 +98,12 @@ function CardArt({ card }: { card: RouletteReelCard }) {
 
 /**
  * Карточка ленты — роль card на непрозрачной ночи. Стекла нет: 50 карточек едут
- * под transform, backdrop-filter на каждой тормозил бы прокрутку. Рамка и мягкая
- * подсветка сверху — цветом редкости (`--tier` из ROULETTE_TIER_FRAME).
+ * под transform, backdrop-filter на каждой тормозил бы прокрутку. Цветом редкости
+ * (`--tier` из ROULETTE_TIER_FRAME) — рамка с толстой нижней гранью, свечение вокруг
+ * и отсвет снизу вверх.
  */
 const REEL_CARD =
-  'shrink-0 flex flex-col overflow-hidden rounded-[var(--x-radius-card)] border-2 bg-[var(--x-night-2)] bg-[radial-gradient(120%_70%_at_50%_0%,color-mix(in_oklch,var(--tier)_24%,transparent),transparent_70%)]'
+  'shrink-0 flex flex-col overflow-hidden rounded-[var(--x-radius-card)] border-2 border-b-[6px] bg-[var(--x-night-2)] bg-[linear-gradient(to_top,color-mix(in_oklch,var(--tier)_35%,transparent),transparent_60%)]'
 
 /** Картинка с отступом от края карточки — роль на ступень ниже: field. */
 const REEL_ART = 'aspect-square m-1.5 overflow-hidden rounded-[var(--x-radius-field)]'
@@ -167,7 +168,7 @@ export function WinCard({ prize, children }: { prize: RouletteReelCard; children
       style={tierVar}
     >
       <div
-        className={`shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[var(--x-radius-card)] border-2 bg-[var(--x-night-2)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
+        className={`shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[var(--x-radius-card)] border-2 border-b-[6px] bg-[var(--x-night-2)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
       >
         <CardArt card={prize} />
       </div>
@@ -278,12 +279,10 @@ export function RouletteReel({ won, animating, onDone }: RouletteReelProps) {
         ref={measureReel}
         data-testid="roulette-reel"
         aria-hidden="true"
-        className="relative py-3 overflow-hidden"
+        className="relative py-3 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
       >
         {track}
-        {/* Края ленты уходят в ночь секции, указатель — лаймом по центру. */}
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 bg-gradient-to-r from-[var(--x-night)] to-transparent" />
-        <span className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-16 bg-gradient-to-l from-[var(--x-night)] to-transparent" />
+        {/* Указатель — лаймом по центру; края ленты гаснут маской контейнера. */}
         <span className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[var(--x-lime)]" />
         <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-t-[12px] border-t-[var(--x-lime)]" />
         <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 border-x-[9px] border-x-transparent border-b-[12px] border-b-[var(--x-lime)]" />

@@ -134,6 +134,9 @@ describe('<RouletteModal>', () => {
     expect(panel).toHaveClass('x-fluid', 'x-fluid-plasma', 'x-fluid-night', 'x-fluid-calm')
     expect(panel.className).toContain('bg-[var(--x-night)]')
     expect(panel.className).toContain('text-[var(--x-on-night)]')
+    // слои фона шире окна: overflow: clip, а не hidden — иначе фокус на кнопке
+    // прокручивал окно и шапка уезжала вверх (на 375 px — 81 px сдвига)
+    expect(panel).toHaveClass('overflow-clip')
     expect(panel.className).toContain('rounded-t-[var(--x-radius-panel)]')
     expect(screen.getByText(LEAD).closest('.x-glass')).toHaveClass('x-glass-night')
   })

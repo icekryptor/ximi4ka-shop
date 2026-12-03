@@ -13,12 +13,14 @@ export const RULES_PATH = '/ruletka-pravila'
  * Классы целиком строками, чтобы Tailwind нашёл их при сборке.
  */
 export const ROULETTE_TIER_FRAME: Readonly<Record<RouletteTier, string>> = {
-  common: 'border-[var(--x-tier-common)] [--tier:var(--x-tier-common)]',
-  uncommon: 'border-[var(--x-tier-uncommon)] [--tier:var(--x-tier-uncommon)]',
-  rare: 'border-[var(--x-tier-rare)] [--tier:var(--x-tier-rare)]',
-  epic: 'border-[var(--x-tier-epic)] [--tier:var(--x-tier-epic)]',
+  common:
+    'border-[var(--x-tier-common)] [--tier:var(--x-tier-common)] shadow-[0_0_16px_-4px_var(--x-tier-common)]',
+  uncommon:
+    'border-[var(--x-tier-uncommon)] [--tier:var(--x-tier-uncommon)] shadow-[0_0_16px_-4px_var(--x-tier-uncommon)]',
+  rare: 'border-[var(--x-tier-rare)] [--tier:var(--x-tier-rare)] shadow-[0_0_16px_-4px_var(--x-tier-rare)]',
+  epic: 'border-[var(--x-tier-epic)] [--tier:var(--x-tier-epic)] shadow-[0_0_20px_-4px_var(--x-tier-epic)]',
   legendary:
-    'border-[var(--x-tier-legendary)] [--tier:var(--x-tier-legendary)] shadow-[0_0_24px_-4px_var(--x-tier-legendary)]',
+    'border-[var(--x-tier-legendary)] [--tier:var(--x-tier-legendary)] shadow-[0_0_28px_-2px_var(--x-tier-legendary)]',
 }
 
 /**

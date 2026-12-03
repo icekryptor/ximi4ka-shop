@@ -72,12 +72,14 @@ describe('константы ленты', () => {
     }
   })
 
-  it('свечение — только у легендарной рамки', () => {
+  it('свечение цветом редкости у каждой рамки; у легендарной — сильнее', () => {
     for (const t of ROULETTE_TIERS) {
-      expect(ROULETTE_TIER_FRAME[t].includes('shadow-')).toBe(t === 'legendary')
+      expect(ROULETTE_TIER_FRAME[t]).toContain(`_var(--x-tier-${t})]`)
+      expect(ROULETTE_TIER_FRAME[t]).toMatch(/\bshadow-\[/)
     }
+    expect(ROULETTE_TIER_FRAME.common).toContain('shadow-[0_0_16px_-4px_var(--x-tier-common)]')
     expect(ROULETTE_TIER_FRAME.legendary).toContain(
-      'shadow-[0_0_24px_-4px_var(--x-tier-legendary)]',
+      'shadow-[0_0_28px_-2px_var(--x-tier-legendary)]',
     )
   })
 })

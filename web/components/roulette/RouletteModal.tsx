@@ -213,12 +213,14 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-[color-mix(in_oklch,var(--x-night)_55%,transparent)]"
       />
-      {/* Нижняя шторка на телефоне: прижатый к краю низ — прямой (правило 4.2.6). */}
+      {/* Нижняя шторка на телефоне: прижатый к краю низ — прямой (правило 4.2.6).
+          overflow-clip: слои фона шире окна, а при hidden окно становится
+          прокручиваемым, и фокус на кнопке может сдвинуть содержимое вверх. */}
       <div
         ref={panelRef}
         tabIndex={-1}
         data-testid="roulette-panel"
-        className="x-fluid x-fluid-plasma x-fluid-night x-fluid-calm relative w-full max-w-2xl bg-[var(--x-night)] text-[var(--x-on-night)] rounded-t-[var(--x-radius-panel)] sm:rounded-[var(--x-radius-panel)] shadow-[0_24px_80px_-24px_var(--theme-glow)] outline-none"
+        className="x-fluid x-fluid-plasma x-fluid-night x-fluid-calm relative overflow-clip w-full max-w-2xl bg-[var(--x-night)] text-[var(--x-on-night)] rounded-t-[var(--x-radius-panel)] sm:rounded-[var(--x-radius-panel)] shadow-[0_24px_80px_-24px_var(--theme-glow)] outline-none"
       >
         {/* Снежинки — под содержимым (оно relative и идёт позже), гирлянда — поверх. */}
         <RouletteSnow />

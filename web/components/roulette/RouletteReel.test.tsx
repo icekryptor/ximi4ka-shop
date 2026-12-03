@@ -124,7 +124,7 @@ describe('<RouletteReel>', () => {
     expect(container.innerHTML).not.toMatch(LEGACY_MARKUP)
   })
 
-  it('карточки ленты — роль card на непрозрачной ночи, без стекла; указатель лаймовый', () => {
+  it('карточки ленты — тёмная роль card без стекла, нижняя грань и подсветка цветом редкости', () => {
     render(<RouletteReel won={{ reel, winIndex: 44 }} animating={false} onDone={vi.fn()} />)
 
     const el = screen.getByTestId('roulette-reel')
@@ -133,11 +133,18 @@ describe('<RouletteReel>', () => {
     for (const c of cards) {
       expect(c.className).toContain('rounded-[var(--x-radius-card)]')
       expect(c.className).toContain('bg-[var(--x-night-2)]')
-      expect(c.className).toContain(`var(--x-tier-${c.dataset.tier})`)
+      expect(c.className).toContain('border-b-[6px]')
+      // отсвет снизу вверх цветом редкости
+      expect(c.className).toContain('linear-gradient(to_top,color-mix(in_oklch,var(--tier)')
+      expect(c.className).toContain(`border-[var(--x-tier-${c.dataset.tier})]`)
+      expect(c.className).toContain(`shadow-[0_0_`)
       expect(c.className).not.toMatch(/x-glass|backdrop/)
+      // подпись — светлым по тёмной карточке
+      expect(c.querySelector('p')?.className).toContain('text-[var(--x-on-night)]')
     }
     expect(el.innerHTML).toContain('var(--x-lime)')
-    expect(el.innerHTML).toContain('from-[var(--x-night)]')
+    // края ленты гаснут маской — без полос цвета фона по краям
+    expect(el.className).toContain('mask-image')
   })
 })
 
