@@ -514,7 +514,11 @@ describe('<OrderStatusView>: покупка для Метрики', () => {
       await screen.findByTestId('order-status-label')
       expect(packages()).toEqual([])
       expect(w.ym).not.toHaveBeenCalled()
-      expect(window.localStorage.getItem('ximi4ka-metrika-purchase:XM-2026-00042')).toBeNull()
+      // снимок удаляет эффект после отрисовки статуса — под нагрузкой CI он может
+      // отработать позже, чем findByTestId: ждём, а не проверяем мгновенно
+      await waitFor(() =>
+        expect(window.localStorage.getItem('ximi4ka-metrika-purchase:XM-2026-00042')).toBeNull(),
+      )
     },
   )
 
