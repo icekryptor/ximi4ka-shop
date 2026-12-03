@@ -43,6 +43,8 @@ export interface Product {
   minBox?: ShippingBox | null
   /** Кнопка «Купить в 1 клик» в Яндексе (YCP). API отдаёт всегда. */
   ycpEnabled?: boolean
+  /** Добавка к заказу (открытка, упаковка): вне каталога, только в корзине. */
+  isAddon?: boolean
   /**
    * Вес и габариты одной штуки в упаковке; только в списке с include=shipping (фид)
    * и только у товаров с реальным weightG.

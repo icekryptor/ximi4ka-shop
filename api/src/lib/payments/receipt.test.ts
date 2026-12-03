@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { Order } from '../../entities/Order.js'
 import type { OrderItem } from '../../entities/OrderItem.js'
-import { buildReceipt, parseReceiptConfig, type ReceiptConfig } from './receipt.js'
+import { buildReceipt, parseReceiptConfig, spreadDiscount, type ReceiptConfig } from './receipt.js'
 
 const CFG: ReceiptConfig = { taxation: 'usn_income', tax: 'none' }
 
@@ -223,6 +223,49 @@ describe('buildReceipt', () => {
       expect(receipt.Items[0].Amount).toBe(285000)
     })
 
+    const goods = (rub: number) => item({ quantity: 1, unitPriceRub: rub, lineTotalRub: rub })
+    const addon = (name: string, rub: number) =>
+      item({
+        quantity: 1,
+        unitPriceRub: rub,
+        lineTotalRub: rub,
+        productSnapshot: { name, sku: null, priceRub: rub, isAddon: true },
+      })
+
+    it('открытка в чеке целиком, сумма = total', () => {
+      const r = buildReceipt(
+        order({
+          items: [goods(3000), addon('Открытка', 50)],
+          promoDiscountRub: 150,
+          shippingRub: 0,
+          totalRub: 2900,
+        }),
+        CFG,
+      )
+      expect(r.Items.map((i) => i.Amount)).toEqual([285000, 5000])
+    })
+
+    it('неровная партия + добавка + промокод: сумма строк = total', () => {
+      const batch = item({
+        quantity: 21,
+        unitPriceRub: 15,
+        lineTotalRub: 313,
+        productSnapshot: { name: 'Пробирки', sku: null, priceRub: 15 },
+      })
+      const r = buildReceipt(
+        order({
+          items: [batch, goods(1000), addon('Подарочная упаковка', 200)],
+          promoDiscountRub: 67,
+          shippingRub: 350,
+          totalRub: 313 + 1000 - 67 + 200 + 350,
+        }),
+        CFG,
+      )
+      expect(r.Items.reduce((s, i) => s + i.Amount, 0)).toBe((313 + 1000 - 67 + 200 + 350) * 100)
+      expect(r.Items.find((i) => i.Name === 'Подарочная упаковка')?.Amount).toBe(20000)
+      for (const line of r.Items) expect(line.Price * line.Quantity).toBe(line.Amount)
+    })
+
     it('still throws when order total ignores the discount', () => {
       expect(() =>
         buildReceipt(
@@ -240,6 +283,21 @@ describe('buildReceipt', () => {
   it('throws when the order has no items loaded', () => {
     expect(() => buildReceipt(order({ items: undefined }), CFG)).toThrow(/items/i)
     expect(() => buildReceipt(order({ items: [] }), CFG)).toThrow(/items/i)
+  })
+})
+
+describe('spreadDiscount', () => {
+  it('скидка не трогает строки вне eligible', () => {
+    expect(spreadDiscount([1000, 50], 50, [true, false])).toEqual([950, 50])
+  })
+  it('без eligible поведение прежнее', () => {
+    expect(spreadDiscount([1000, 50], 50)).toEqual([952, 48])
+  })
+  it('скидка больше суммы допустимых строк режется до неё', () => {
+    expect(spreadDiscount([100, 50], 500, [true, false])).toEqual([0, 50])
+  })
+  it('все строки не допускаются — без изменений', () => {
+    expect(spreadDiscount([100, 50], 30, [false, false])).toEqual([100, 50])
   })
 })
 

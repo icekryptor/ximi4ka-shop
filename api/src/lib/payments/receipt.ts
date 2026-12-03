@@ -93,13 +93,23 @@ export function cut(name: string): string {
 // Скидка по промокоду режет только товарные позиции, доставка остаётся целой.
 // Делим пропорционально сумме строки в целых рублях; остаток от округления вниз
 // отдаём по рублю тем строкам, где ещё есть что снимать, начиная с самой крупной.
-export function spreadDiscount(lineRub: number[], discountRub: number): number[] {
-  const goodsRub = lineRub.reduce((sum, v) => sum + v, 0)
+// eligible — маска строк, которые вправе получить скидку (открытка и упаковка
+// не участвуют в базе промокода, их строки возвращаются как есть).
+export function spreadDiscount(
+  lineRub: number[],
+  discountRub: number,
+  eligible?: readonly boolean[],
+): number[] {
+  const can = (i: number): boolean => eligible?.[i] ?? true
+  const goodsRub = lineRub.reduce((sum, v, i) => (can(i) ? sum + v : sum), 0)
   if (discountRub <= 0 || goodsRub <= 0) return lineRub
   const capped = Math.min(discountRub, goodsRub)
-  const shares = lineRub.map((v) => Math.floor((capped * v) / goodsRub))
+  const shares = lineRub.map((v, i) => (can(i) ? Math.floor((capped * v) / goodsRub) : 0))
   let rest = capped - shares.reduce((sum, v) => sum + v, 0)
-  const bySize = lineRub.map((_, i) => i).sort((a, b) => lineRub[b] - lineRub[a])
+  const bySize = lineRub
+    .map((_, i) => i)
+    .filter(can)
+    .sort((a, b) => lineRub[b] - lineRub[a])
   while (rest > 0) {
     for (const i of bySize) {
       if (rest > 0 && shares[i] < lineRub[i]) {
@@ -120,7 +130,11 @@ export function buildReceipt(order: Order, config: ReceiptConfig): TBankReceipt 
   // сумма чека от неё не меняется.
   const paid = order.items.filter((line) => !line.isGift)
   const lineRub = paid.map((line) => line.lineTotalRub ?? line.unitPriceRub * line.quantity)
-  const afterPromoRub = spreadDiscount(lineRub, order.promoDiscountRub ?? 0)
+  const afterPromoRub = spreadDiscount(
+    lineRub,
+    order.promoDiscountRub ?? 0,
+    paid.map((l) => !l.productSnapshot.isAddon),
+  )
   const items: ReceiptItem[] = paid.flatMap((line, index) => {
     const totalRub = afterPromoRub[index]
     if (totalRub <= 0) return []

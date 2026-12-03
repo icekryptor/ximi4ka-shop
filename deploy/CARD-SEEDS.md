@@ -11,16 +11,17 @@
 
 ## Скрипты
 
-| npm-скрипт (ноутбук)            | Команда в контейнере                                   | Карточка (slug)                                  | Что пишет                                                                                                   |
-| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`      | `mini-himichka`                                  | блоки «Состав» и «Характеристики»                                                                           |
-| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`            | `elektrohimichka`                                | блоки «Состав» и «Характеристики»                                                                           |
-| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js` | `himichka-30`                                    | блоки «Состав» и «Характеристики»                                                                           |
-| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                | `bolshoi-nabor-dlya-oge`                         | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ                              |
-| `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`  | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                                                 |
-| `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`         | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                                                |
-| `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`     | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
-| `apply:after-black-friday`      | `node api/dist/seeds/apply-after-black-friday.js`      | 4 набора, 4 комбо наборов, 2 комбо реактивов     | **цены** без зачёркнутых и **главное фото** наборов и комбо — откат «Чёрной пятницы» 30.11.2026             |
+| npm-скрипт (ноутбук)            | Команда в контейнере                                      | Карточка (slug)                                  | Что пишет                                                                                                   |
+| ------------------------------- | --------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `apply:mini-himichka-card`      | `node api/dist/seeds/apply-mini-himichka-card.js`         | `mini-himichka`                                  | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:electro-card`            | `node api/dist/seeds/apply-electro-card.js`               | `elektrohimichka`                                | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:himichka-30-composition` | `node api/dist/seeds/apply-himichka-30-composition.js`    | `himichka-30`                                    | блоки «Состав» и «Характеристики»                                                                           |
+| `apply:oge-card`                | `node api/dist/seeds/apply-oge-card.js`                   | `bolshoi-nabor-dlya-oge`                         | **фото** (`product_images`), короткое и мета-описание, подробное описание, FAQ                              |
+| `apply:reagent-concentrations`  | `node api/dist/seeds/apply-reagent-concentrations.js`     | все товары, статьи, страницы, категории          | проценты растворов в текстах — по этикеткам                                                                 |
+| `apply:reagent-renders`         | `node api/dist/seeds/apply-reagent-renders.js`            | 25 реактивов, список в `_lib/reagent-renders.ts` | **главное фото** (`product_images`) — новые рендеры флаконов                                                |
+| `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`        | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
+| `apply:after-black-friday`      | `node api/dist/seeds/apply-after-black-friday.js`         | 4 набора, 4 комбо наборов, 2 комбо реактивов     | **цены** без зачёркнутых и **главное фото** наборов и комбо — откат «Чёрной пятницы» 30.11.2026             |
+| `apply:new-year-catalog`        | `node api/dist/seeds/apply-new-year-catalog.js --publish` | 7 новых товаров + `tri-kisloti`                  | **создаёт** проволоку, раствор иодата, три мини-комплекта, открытку и упаковку; `tri-kisloti` → 555 ₽       |
 
 Исходники — `api/src/seeds/apply-*.ts`, данные наборов — `api/src/seeds/_lib/*-card.ts`.
 Что нового в составе набора — правится там, затем мёрж, затем повторный запуск скрипта.
@@ -213,6 +214,58 @@ curl -s https://ximi4ka.ru/api/public/products/himichka-30 | grep -o '"priceRub"
 
 Откат цен — значения `from`/`compareAtFrom` из лога (`UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE
 slug = '…'`), фото — как у рендеров реактивов выше (`before.url` вместо `after`). Старые файлы скрипт не удаляет.
+
+## Новогодний каталог (`apply:new-year-catalog`)
+
+PR «Новогодний каталог и добавки к заказу». Одна транзакция, данные — `api/src/seeds/_lib/new-year-catalog.ts` и
+`shared/src/types/miniKits.ts`. **Создаёт** семь товаров, если их нет: `mednaya-provoloka` (69 ₽), `rastvor-iodata-kaliya`
+(209 ₽), `mini-nabor` (555 ₽), `ovr-nabor` (666 ₽), `cvetnye-reaktivy` (777 ₽) — в категории «Реактивы»; `otkrytka`
+(50 ₽, 20 г) и `podarochnaya-upakovka` (250 ₽, 150 г) — без категории, с `is_addon = true`. Вес проволоки и раствора —
+как у `gidrosulfat-natriya` и `gidroksid-natriya`, вес и места комплектов — сумма их состава (из БД на момент запуска).
+Существующим товарам трогает только цену: `tri-kisloti` → 555 ₽ (зачёркнутая цена обнуляется), у открытки и упаковки
+ещё флаг `is_addon`; всё, что правили в админке, остаётся. Без `--publish` новые товары — черновики (тексты сессии
+публикуются после вычитки владельцем, WORKFLOW, правило 8).
+
+Нет компонента комплекта, аналога (`gidrosulfat-natriya`, `gidroksid-natriya`), `tri-kisloti`, категории `reagents`
+или слаг мягко удалён — скрипт падает до записи. Скрипт запускается после автодеплоя PR (миграция `is_addon` к этому
+моменту уже применена).
+
+```bash
+cd /opt/ximishop/app
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+
+# 0. Бэкап базы
+docker exec supabase-db pg_dump -U supabase_admin -Fc ximi4ka_shop > /root/backups/ximi4ka_shop.before-new-year-catalog-2026-12.dump
+
+# 1. Dry-run: 7 строк «товар создан» (веса: mini-nabor — сумма состава), одна смена цены tri-kisloti (from/compareAtFrom — для отката)
+$C exec -T ximishop-api node api/dist/seeds/apply-new-year-catalog.js --dry-run --publish 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 2. Запись
+$C exec -T ximishop-api node api/dist/seeds/apply-new-year-catalog.js --publish 2>&1 | tee -a /root/backups/card-seeds.log
+
+# 3. Проверка: семь слагов, цены, флаги, цена tri-kisloti
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop -At \
+  -c "SELECT slug, sku, price_rub, compare_at_price_rub, is_addon, is_published, weight_g, loose_units
+        FROM products
+       WHERE slug IN ('mednaya-provoloka','rastvor-iodata-kaliya','mini-nabor','ovr-nabor','cvetnye-reaktivy',
+                      'otkrytka','podarochnaya-upakovka','tri-kisloti') ORDER BY slug;"
+```
+
+Ожидаем 8 строк: семь новых (`is_addon = t` только у `otkrytka` и `podarochnaya-upakovka`) и `tri-kisloti` с `555` и пустой
+зачёркнутой ценой.
+
+Повторный запуск не создаёт дублей, но **не безвреден**: у товаров, которыми владеет сид (четыре комплекта включая
+`tri-kisloti`, проволока, раствор и две добавки), он возвращает цены к значениям из спеки, а при смене цены очищает
+`compareAtPriceRub`; существующий товар со слагом `otkrytka` или `podarochnaya-upakovka` переводит в `is_addon = true`.
+Цены, которые владелец правил в админке на этих товарах, повторный запуск перезапишет. Перед любым повторным запуском —
+сначала `--dry-run` и прочитать его вывод.
+
+Откат: **без `DELETE`**. `product_category_links.product_id` — `ON DELETE NO ACTION` (миграция `AddProducts`), а удаление
+открытки или упаковки после первых заказов оставило бы в `order_items` ссылки на несуществующий товар. Поэтому: снять с
+публикации семь товаров (в админке или `UPDATE products SET is_published = false WHERE slug IN ('mednaya-provoloka',
+'rastvor-iodata-kaliya','mini-nabor','ovr-nabor','cvetnye-reaktivy','otkrytka','podarochnaya-upakovka');`) и вернуть цену
+`tri-kisloti` из `from`/`compareAtFrom` в отчёте dry-run/запуска:
+`UPDATE products SET price_rub = …, compare_at_price_rub = … WHERE slug = 'tri-kisloti';`.
 
 ## Откат
 

@@ -27,7 +27,7 @@ export class OrderItem {
   productId!: string
 
   @Column({ type: 'jsonb', name: 'product_snapshot' })
-  productSnapshot!: { name: string; sku: string | null; priceRub: number }
+  productSnapshot!: { name: string; sku: string | null; priceRub: number; isAddon?: true }
 
   @Column({ type: 'integer' })
   quantity!: number

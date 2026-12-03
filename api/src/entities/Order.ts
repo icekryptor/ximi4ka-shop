@@ -101,6 +101,10 @@ export class Order {
   @Column({ type: 'integer', name: 'promo_discount_rub', default: 0 })
   promoDiscountRub!: number
 
+  // Текст открытки (добавка из GIFT_ADDONS); null — открытки в заказе нет.
+  @Column({ type: 'text', name: 'gift_message', nullable: true })
+  giftMessage!: string | null
+
   @Column({ type: 'integer', name: 'shipping_rub', default: 0 })
   shippingRub!: number
 

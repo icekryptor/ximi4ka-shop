@@ -78,7 +78,11 @@ export function buildYandexCart(
 
   const paid = order.items.filter((line) => !line.isGift)
   const lineRub = paid.map((line) => line.lineTotalRub ?? line.unitPriceRub * line.quantity)
-  const afterPromoRub = spreadDiscount(lineRub, order.promoDiscountRub ?? 0)
+  const afterPromoRub = spreadDiscount(
+    lineRub,
+    order.promoDiscountRub ?? 0,
+    paid.map((l) => !l.productSnapshot.isAddon),
+  )
 
   // productId у Яндекса обязан быть уникальным: вторая позиция того же товара — -2, -3…
   const used = new Set<string>()

@@ -7,6 +7,7 @@ import {
   isCisCity,
   normalizeTaxId,
 } from '@ximi4ka-shop/shared/types/cis'
+import { GIFT_CARD_SLUG, normalizeGiftMessage } from '@ximi4ka-shop/shared/types/giftAddons'
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
 import { findPromo, promoDiscountRub } from '@ximi4ka-shop/shared/types/promo'
 import { AppDataSource } from '../config/dataSource.js'
@@ -213,16 +214,27 @@ checkoutRouter.post('/', async (req, res, next) => {
     }
 
     const cart = await loadCart(parsed.items)
-    const { lines, subtotalRub, discountRub } = cart
+    // Товары и добавки (открытка, упаковка) loadCart отдаёт раздельно. Порог подарка,
+    // доставка, тариф ЕАЭС, промокод и кэшбек считаются только по товарам; в сумму
+    // заказа (subtotal, total) и в вес посылки добавки входят.
+    const { lines, addonLines, subtotalRub, discountRub, addonsRub } = cart
     const { delivery } = parsed
+    // Текст открытки сохраняем, только если открытка в заказе; пустой — null.
+    const hasGiftCard = addonLines.some((l) => l.product.slug === GIFT_CARD_SLUG)
+    const giftMessage =
+      hasGiftCard && parsed.giftMessage ? normalizeGiftMessage(parsed.giftMessage) || null : null
 
     // Подарок едет в посылке, поэтому в местах для СДЭК он есть; на сумму заказа
     // и порог бесплатной доставки он не влияет (строка за 0 ₽). Цену доставки
     // покупателю считаем по местам без подарка: ту же цену он видел в чекауте
     // до выбора «Оформить» (превью не знает про подарок).
     const gift = await loadGift(parsed.giftProductId, subtotalRub - discountRub)
+    // Добавки так же: едут в посылке, но цену доставки не меняют.
     const quotePackages = packCart(cart.packLines)
-    const packages = gift ? packCart(withGiftUnit(cart.packLines, gift)) : quotePackages
+    const packages = packCart([
+      ...(gift ? withGiftUnit(cart.packLines, gift) : cart.packLines),
+      ...cart.addonPackLines,
+    ])
 
     // Цену доставки считает только сервер: сумма, которую показал виджет, —
     // подсказка для интерфейса, клиенту не доверяем. Россия — по калькулятору
@@ -255,9 +267,9 @@ checkoutRouter.post('/', async (req, res, next) => {
     // Промо берётся с суммы товаров после оптовых скидок. Доставка и порог
     // бесплатной доставки выше посчитаны от суммы ДО промокода и не меняются.
     const promoRub = promo ? promoDiscountRub(subtotalRub - discountRub, promo.percent) : 0
-    // Надбавка за оплату через CloudPayments — от суммы к оплате без неё самой (B6);
-    // порог бесплатной доставки и промокод выше её не учитывают.
-    const baseTotalRub = subtotalRub - discountRub - promoRub + shippingRub
+    // Надбавка за оплату через CloudPayments — от суммы к оплате без неё самой (B6),
+    // добавки в эту сумму входят; порог бесплатной доставки и промокод выше её не учитывают.
+    const baseTotalRub = subtotalRub - discountRub - promoRub + shippingRub + addonsRub
     const surchargeRub = cloudConfig
       ? paymentSurchargeRub(baseTotalRub, cloudConfig.surchargePercent)
       : 0
@@ -337,7 +349,8 @@ checkoutRouter.post('/', async (req, res, next) => {
                     packages,
                   },
             deliveryMethod: delivery.method,
-            subtotalRub,
+            // В «Товары» заказа добавки входят: это сумма его строк до скидок.
+            subtotalRub: subtotalRub + addonsRub,
             discountRub,
             promoCode: promo?.code ?? null,
             promoDiscountRub: promoRub,
@@ -345,6 +358,7 @@ checkoutRouter.post('/', async (req, res, next) => {
             paymentSurchargeRub: surchargeRub,
             totalRub,
             cashbackPromisedCoins,
+            giftMessage,
             paymentProvider: yandexMethod
               ? 'yandex_pay'
               : cloudMethod
@@ -374,6 +388,22 @@ checkoutRouter.post('/', async (req, res, next) => {
             }),
           ),
         )
+        // Добавки: по одной штуке по обычной цене. isAddon в снимке — по нему чек Т-Кассы
+        // и корзина Яндекса не распределяют на них промокод.
+        for (const { product: a, unitPriceRub, lineTotalRub } of addonLines) {
+          created.items.push(
+            await itemRepo.save(
+              itemRepo.create({
+                orderId: created.id,
+                productId: a.id,
+                productSnapshot: { name: a.name, sku: a.sku, priceRub: a.priceRub, isAddon: true },
+                quantity: 1,
+                unitPriceRub,
+                lineTotalRub,
+              }),
+            ),
+          )
+        }
         if (gift) {
           created.items.push(
             await itemRepo.save(
