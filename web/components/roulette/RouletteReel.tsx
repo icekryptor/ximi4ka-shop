@@ -12,6 +12,7 @@ import {
 import { MotionRoot } from '@/components/motion/MotionRoot'
 import { EASE_SMOOTH } from '@/lib/motion'
 import { ROULETTE_SPIN_DURATION_S, ROULETTE_TIER_FRAME, reelTargetX } from '@/lib/roulette'
+import { REEL_IMAGE_SIZES } from '@/lib/reelPreload'
 
 const GAP_PX = 8
 /** Ширина ленты до первого замера (и в jsdom). */
@@ -22,8 +23,6 @@ const WIDE_REEL_PX = 560
 const SPIN_FALLBACK_MS = ROULETTE_SPIN_DURATION_S * 1000 + 300
 /** Прокрутка начинается с этой карточки по центру. */
 const START_INDEX = 2
-/** Карточки рядом с выигрышной грузим сразу: на них лента замедляется. */
-const EAGER_AROUND_WIN = 4
 
 /**
  * До нажатия — заглушки рамок редкостей; под указателем — нейтральная, без редкости
@@ -49,26 +48,20 @@ function geometry(viewportPx: number) {
 
 // Картинка карточки: фото товара, коллаж состава комплекта (2×2, 1–4 фото) или
 // колба. Колба — декоративная (aria-hidden ставит lucide), название — текстом рядом.
-function CardArt({
-  card,
-  sizes,
-  eager = false,
-}: {
-  card: RouletteReelCard
-  sizes: string
-  eager?: boolean
-}) {
-  const loading = eager ? 'eager' : 'lazy'
+// Фото — во всю плашку, без светлых полей; пока грузится — ночной фон, не белый.
+// Грузим сразу (eager): картинки ленты уже в кеше после preloadReelImages, а ленивая
+// загрузка на бегу ленты опаздывает. sizes — общий с предзагрузкой.
+function CardArt({ card }: { card: RouletteReelCard }) {
   if (card.imageUrl) {
     return (
-      <span className="relative block w-full h-full bg-[var(--x-paper)]">
+      <span className="relative block w-full h-full bg-[var(--x-night-2)]">
         <Image
           src={card.imageUrl}
           alt=""
           fill
-          sizes={sizes}
-          loading={loading}
-          className="object-contain p-1"
+          sizes={REEL_IMAGE_SIZES}
+          loading="eager"
+          className="object-cover"
         />
       </span>
     )
@@ -77,7 +70,7 @@ function CardArt({
   if (collage.length > 0) {
     return (
       <span
-        className={`grid w-full h-full gap-px bg-[var(--x-paper)] ${
+        className={`grid w-full h-full gap-0.5 bg-[var(--x-night-2)] ${
           collage.length === 1 ? 'grid-cols-1' : 'grid-cols-2 grid-rows-2'
         }`}
       >
@@ -87,9 +80,9 @@ function CardArt({
               src={src}
               alt=""
               fill
-              sizes={sizes}
-              loading={loading}
-              className="object-contain p-0.5"
+              sizes={REEL_IMAGE_SIZES}
+              loading="eager"
+              className="object-cover"
             />
           </span>
         ))}
@@ -117,15 +110,7 @@ const REEL_ART = 'aspect-square m-1.5 overflow-hidden rounded-[var(--x-radius-fi
 const REEL_CAPTION =
   'm-0 px-2 pt-1 h-[3.4em] font-sans text-[length:var(--x-text-micro)] leading-[1.2] text-[var(--x-on-night)]'
 
-function ReelCard({
-  card,
-  width,
-  eager,
-}: {
-  card: RouletteReelCard
-  width: number
-  eager: boolean
-}) {
+function ReelCard({ card, width }: { card: RouletteReelCard; width: number }) {
   return (
     <div
       data-tier={card.tier}
@@ -133,7 +118,7 @@ function ReelCard({
       style={{ width }}
     >
       <div className={REEL_ART}>
-        <CardArt card={card} sizes="160px" eager={eager} />
+        <CardArt card={card} />
       </div>
       <p className={`${REEL_CAPTION} line-clamp-2 overflow-hidden`}>{card.name}</p>
     </div>
@@ -184,7 +169,7 @@ export function WinCard({ prize, children }: { prize: RouletteReelCard; children
       <div
         className={`shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[var(--x-radius-card)] border-2 bg-[var(--x-night-2)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
       >
-        <CardArt card={prize} sizes="96px" eager />
+        <CardArt card={prize} />
       </div>
       <div className="flex flex-col gap-1.5 min-w-0">
         <p className="m-0 flex items-center gap-2 font-sans text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-on-night)]">
@@ -266,12 +251,7 @@ export function RouletteReel({ won, animating, onDone }: RouletteReelProps) {
         onAnimationComplete={animating ? finish : undefined}
       >
         {won.reel.map((c, i) => (
-          <ReelCard
-            key={i}
-            card={c}
-            width={card}
-            eager={Math.abs(i - won.winIndex) <= EAGER_AROUND_WIN}
-          />
+          <ReelCard key={i} card={c} width={card} />
         ))}
       </m.div>
     )

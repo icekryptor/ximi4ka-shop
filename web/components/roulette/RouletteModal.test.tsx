@@ -28,6 +28,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
 
+// Предзагрузка картинок ленты: по умолчанию готово сразу, тест может её придержать.
+const preload = vi.hoisted(() => ({ fn: vi.fn() }))
+vi.mock('@/lib/reelPreload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/reelPreload')>()),
+  preloadReelImages: preload.fn,
+}))
+
 // Только useReducedMotion; LazyMotion остаётся настоящим для MotionRoot.
 const motion = vi.hoisted(() => ({ reduce: false }))
 vi.mock('framer-motion', async (importOriginal) => ({
@@ -86,6 +93,7 @@ function signIn() {
 beforeEach(() => {
   nav.search = ''
   motion.reduce = false
+  preload.fn.mockReset().mockResolvedValue(undefined)
   resetRouletteMeCache()
   api.getRouletteMe.mockReset()
   api.spinRoulette.mockReset()
@@ -185,6 +193,49 @@ describe('<RouletteModal>', () => {
     expect(win).toHaveTextContent('редкий')
     expect(screen.queryByRole('button', { name: 'Крутить' })).not.toBeInTheDocument()
     expect(api.spinRoulette).toHaveBeenCalledTimes(1)
+  })
+
+  it('новогодний декор: гирлянда и снежинки скрыты от чтения и не мешают кликам', async () => {
+    await renderModal()
+    const garland = screen.getByTestId('roulette-garland')
+    const snow = screen.getByTestId('roulette-snow')
+    for (const el of [garland, snow]) {
+      expect(el).toHaveAttribute('aria-hidden', 'true')
+      expect(el.className).toContain('pointer-events-none')
+    }
+    expect(garland.querySelectorAll('.roulette-bulb')).toHaveLength(12)
+    // закрыть — после гирлянды в разметке: крестик рисуется поверх лампочек
+    const panel = screen.getByTestId('roulette-panel')
+    const close = screen.getByRole('button', { name: 'Закрыть окно' })
+    expect(garland.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(panel.firstElementChild).toBe(snow)
+  })
+
+  it('лента едет только после предзагрузки картинок; до этого «Крутить» занята', async () => {
+    await renderModal()
+    let release: () => void = () => {}
+    preload.fn.mockReturnValue(new Promise<void>((r) => (release = r)))
+    api.spinRoulette.mockResolvedValue(spin())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
+    await waitFor(() => expect(preload.fn).toHaveBeenCalledTimes(1))
+    expect(preload.fn.mock.calls[0][0]).toHaveLength(50)
+    // картинки ещё грузятся: в ленте заглушки, кнопка занята
+    expect(within(screen.getByTestId('roulette-reel')).queryByText('Три кислоты')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Крутить' })).toBeDisabled()
+
+    await act(async () => release())
+    expect(within(screen.getByTestId('roulette-reel')).getByText('Три кислоты')).toBeInTheDocument()
+  })
+
+  it('без движения (reduced motion) приз сразу, картинки не ждём', async () => {
+    motion.reduce = true
+    await renderModal()
+    api.spinRoulette.mockResolvedValue(spin())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
+    await waitFor(() => expect(screen.getByTestId('roulette-win')).toBeInTheDocument())
+    expect(preload.fn).not.toHaveBeenCalled()
   })
 
   it('результат объявляется в aria-live', async () => {

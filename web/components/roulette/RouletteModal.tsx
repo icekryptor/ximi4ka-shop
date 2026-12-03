@@ -12,7 +12,9 @@ import { openCartDrawer } from '@/lib/cart'
 import { SUPPORT_URL } from '@/lib/contacts'
 import { GIFT_THRESHOLD_RUB } from '@/lib/giftThreshold'
 import { RULES_PATH, formatPrizeDeadline } from '@/lib/roulette'
+import { preloadReelImages } from '@/lib/reelPreload'
 import { useRouletteMe } from '@/lib/useRouletteMe'
+import { RouletteGarland, RouletteSnow } from './RouletteDecor'
 import { RouletteReel, WinCard } from './RouletteReel'
 
 const FOCUSABLE = 'a[href], button:not([disabled]):not([tabindex="-1"])'
@@ -138,7 +140,11 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
         setSpin(view)
         setLocal({ phase: 'idle' })
       } else {
+        // Пока грузятся картинки ленты, кнопка остаётся занятой: на бегу не мелькают
+        // пустые карточки. Ждём не дольше PRELOAD_TIMEOUT_MS.
         pending.current = view
+        await preloadReelImages(view.reel)
+        if (!mounted.current) return
         setLocal({ phase: 'spinning', view })
       }
     } catch (err) {
@@ -214,7 +220,9 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
         data-testid="roulette-panel"
         className="x-fluid x-fluid-plasma x-fluid-night x-fluid-calm relative w-full max-w-2xl bg-[var(--x-night)] text-[var(--x-on-night)] rounded-t-[var(--x-radius-panel)] sm:rounded-[var(--x-radius-panel)] shadow-[0_24px_80px_-24px_var(--theme-glow)] outline-none"
       >
-        <div className="flex max-h-[92dvh] flex-col gap-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-h-[88dvh] sm:gap-5 sm:p-6">
+        {/* Снежинки — под содержимым (оно relative и идёт позже), гирлянда — поверх. */}
+        <RouletteSnow />
+        <div className="relative flex max-h-[92dvh] flex-col gap-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-h-[88dvh] sm:gap-5 sm:p-6">
           <div className="x-glass x-glass-night flex flex-col gap-2 rounded-[var(--x-radius-card)] p-4 pr-14 sm:p-5 sm:pr-16">
             <p className="m-0 font-sans text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-on-night-2)]">
               <span aria-hidden="true">🎁 </span>Подарок к заказу
@@ -309,6 +317,8 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
             {texts?.live ?? ''}
           </p>
         </div>
+
+        <RouletteGarland />
 
         {/* В разметке после содержимого: Tab идёт сверху вниз, закрыть — последним. */}
         <button
