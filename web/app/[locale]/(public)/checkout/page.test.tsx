@@ -1793,6 +1793,7 @@ describe('чекаут для вошедшего покупателя', () => {
   const profile = {
     id: '1',
     email: 'ivan@example.com',
+    emailVerified: true,
     telegramUsername: 'ivan_tg',
     hasTelegram: true,
     name: 'Иван',
@@ -1825,6 +1826,45 @@ describe('чекаут для вошедшего покупателя', () => {
     render(<CheckoutPage />)
     const link = await screen.findByRole('link', { name: 'Войдите' })
     expect(link).toHaveAttribute('href', '/account/login?next=/checkout')
+  })
+
+  it('гостю — галочка «Создать личный кабинет»: включена, уходит в заказ вместе с почтой', async () => {
+    mapMock.available = false
+    const fetchMock = vi.fn(async () => okCheckoutResponse())
+    vi.stubGlobal('fetch', fetchMock)
+    seedCart(seed)
+    render(<CheckoutPage />)
+    const box = await screen.findByRole('checkbox', { name: /Создать личный кабинет/ })
+    expect(box).toBeChecked()
+    await fillValidForm()
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'maria@example.com' } })
+    submit()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toMatchObject({ createAccount: true })
+  })
+
+  it('галочка снята или нет почты — createAccount не отправляется', async () => {
+    mapMock.available = false
+    const fetchMock = vi.fn(async () => okCheckoutResponse())
+    vi.stubGlobal('fetch', fetchMock)
+    seedCart(seed)
+    render(<CheckoutPage />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Создать личный кабинет/ }))
+    await fillValidForm()
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'maria@example.com' } })
+    submit()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('createAccount')
+  })
+
+  it('вошедшему галочку не показываем', async () => {
+    accountMock.me = profile
+    seedCart(seed)
+    render(<CheckoutPage />)
+    expect(await screen.findByDisplayValue('Иван')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Создать личный кабинет/ })).toBeNull()
   })
 
   it('пункт выдачи из прошлого заказа выбирается, когда загрузится список города', async () => {

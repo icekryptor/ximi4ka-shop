@@ -9,6 +9,7 @@ import {
   CUSTOMER_CSRF_COOKIE,
   CUSTOMER_SESSION_COOKIE,
   CUSTOMER_SESSION_MAX_AGE_MS,
+  CUSTOMER_SHORT_SESSION_MAX_AGE_MS,
 } from '../../routes/account/constants.js'
 
 export function newToken(): string {
@@ -19,11 +20,17 @@ export function cookieBase() {
   return { sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/' }
 }
 
+// remember=false («Запомнить меня» снята): cookie без maxAge — браузер забудет её при
+// закрытии, а сессия на сервере истекает через сутки в любом случае.
 export async function startCustomerSession(
   req: Request,
   res: Response,
   customerId: string,
+  opts: { remember?: boolean } = {},
 ): Promise<void> {
+  const remember = opts.remember ?? true
+  const ttl = remember ? CUSTOMER_SESSION_MAX_AGE_MS : CUSTOMER_SHORT_SESSION_MAX_AGE_MS
+  const maxAge = remember ? { maxAge: CUSTOMER_SESSION_MAX_AGE_MS } : {}
   const raw = newToken()
   const csrf = newToken()
   const repo = AppDataSource.getRepository(CustomerSession)
@@ -41,7 +48,7 @@ export async function startCustomerSession(
     repo.create({
       tokenHash: hashSessionToken(raw),
       customerId,
-      expiresAt: new Date(Date.now() + CUSTOMER_SESSION_MAX_AGE_MS),
+      expiresAt: new Date(Date.now() + ttl),
       revokedAt: null,
       createdIp: req.ip ?? null,
       userAgent: (req.headers['user-agent'] ?? '').slice(0, 500) || null,
@@ -50,13 +57,13 @@ export async function startCustomerSession(
   res.cookie(CUSTOMER_SESSION_COOKIE, raw, {
     ...cookieBase(),
     httpOnly: true,
-    maxAge: CUSTOMER_SESSION_MAX_AGE_MS,
+    ...maxAge,
   })
   // Читаемая: клиент повторяет её в X-CSRF-Token.
   res.cookie(CUSTOMER_CSRF_COOKIE, csrf, {
     ...cookieBase(),
     httpOnly: false,
-    maxAge: CUSTOMER_SESSION_MAX_AGE_MS,
+    ...maxAge,
   })
 }
 

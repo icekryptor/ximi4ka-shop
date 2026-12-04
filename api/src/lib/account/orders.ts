@@ -17,10 +17,15 @@ import { ProductImage } from '../../entities/ProductImage.js'
 import { cdekTrackingUrl } from '../cdek/trackingUrl.js'
 import { badRequest } from '../../routes/errors.js'
 
-export function toProfile(c: Customer, last: LastDelivery | null): CustomerProfile {
+export function toProfile(
+  c: Customer,
+  last: LastDelivery | null,
+  emailVerified = true,
+): CustomerProfile {
   return {
     id: c.id,
     email: c.email,
+    emailVerified: c.email === null || emailVerified,
     telegramUsername: c.telegramUsername,
     hasTelegram: c.telegramId !== null,
     name: c.name,

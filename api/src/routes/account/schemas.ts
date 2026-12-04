@@ -9,6 +9,8 @@ export const EmailVerifySchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/, 'Код — 6 цифр'),
+  // «Запомнить меня»; по умолчанию — запомнить (так было до галочки).
+  remember: z.boolean().optional(),
 })
 
 // Те же правила, что у чекаута (checkout.schemas.ts): имя 1–255, телефон 5–64.

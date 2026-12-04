@@ -11,6 +11,8 @@ interface Props {
   start: () => Promise<{ deepLink: string }>
   onDone: () => void
   pollIntervalMs?: number
+  /** «Запомнить меня» на странице входа; при привязке из профиля не важна. */
+  remember?: boolean
 }
 
 type State = 'idle' | 'waiting' | 'expired' | 'conflict'
@@ -19,14 +21,22 @@ type State = 'idle' | 'waiting' | 'expired' | 'conflict'
 // в чате, опрашивая статус (спека кабинета §4.3). 'conflict' — этот Telegram
 // уже привязан к другому аккаунту (актуально при привязке из профиля, но
 // обрабатываем и здесь: тот же компонент используется для входа).
-export function TelegramConnect({ label, start, onDone, pollIntervalMs = 2000 }: Props) {
+export function TelegramConnect({
+  label,
+  start,
+  onDone,
+  pollIntervalMs = 2000,
+  remember = true,
+}: Props) {
   const [state, setState] = useState<State>('idle')
   const [link, setLink] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const doneRef = useRef(onDone)
+  const rememberRef = useRef(remember)
   useEffect(() => {
     doneRef.current = onDone
-  }, [onDone])
+    rememberRef.current = remember
+  }, [onDone, remember])
 
   useEffect(() => {
     if (state !== 'waiting') return
@@ -34,7 +44,7 @@ export function TelegramConnect({ label, start, onDone, pollIntervalMs = 2000 }:
     let timer: ReturnType<typeof setTimeout>
     const tick = async () => {
       try {
-        const { status } = await pollTelegramLogin()
+        const { status } = await pollTelegramLogin(rememberRef.current)
         if (cancelled) return
         if (status === 'ok') return doneRef.current()
         if (status === 'expired') return setState('expired')

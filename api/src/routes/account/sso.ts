@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { findCustomerSession } from '../../lib/account/session.js'
+import { isEmailVerified } from '../../lib/account/emailVerification.js'
 import {
   exchangeSsoCode,
   getSsoClient,
@@ -52,7 +53,9 @@ export function createAccountSsoRouter(): Router {
           return
         }
         const found = await findCustomerSession(req)
-        if (!found) {
+        // Аккаунт из чекаута с неподтверждённой почтой на платформу не пускаем: почта
+        // уходит клиенту как личность. Страница входа покажет форму кода (login/page.tsx).
+        if (!found || !(await isEmailVerified(found.customer.id))) {
           res.redirect(302, `/account/login?next=${encodeURIComponent(req.originalUrl)}`)
           return
         }

@@ -15,6 +15,7 @@ export type {
   CheckoutDelivery,
   CheckoutRequest,
   CheckoutResponse,
+  CheckoutAccountOutcome,
   AttributionTouch,
   MetrikaConversionDto,
   OrderAttribution,

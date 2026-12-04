@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import type { CustomerProfile } from '@ximi4ka-shop/shared'
 import {
   getAuthConfig,
@@ -116,12 +117,27 @@ export function ProfileCard() {
   const summary: Array<[string, string | null]> = [
     ['Имя', me.name],
     ['Телефон', me.phone ? formatPhoneInput(me.phone) : null],
-    ['Email', me.email],
+    ['Email', me.email && !me.emailVerified ? `${me.email} (не подтверждена)` : me.email],
     ['Telegram', telegramText],
   ]
 
   return (
     <div className="rounded-[24px] border border-[var(--color-lj-rule)] bg-white/60 p-5 flex flex-col gap-5">
+      {!me.emailVerified && (
+        // Кабинет заведён галочкой в чекауте: почту ещё никто не подтвердил кодом.
+        <div className="flex flex-col gap-2 rounded-2xl bg-[var(--color-lj-cream)] p-4">
+          <p className="m-0">
+            Подтвердите почту — тогда в кабинете появятся все заказы на этот адрес и откроется вход
+            через Telegram.
+          </p>
+          <Link
+            href="/account/login?next=/account"
+            className="self-start underline underline-offset-4 font-semibold"
+          >
+            Подтвердить почту
+          </Link>
+        </div>
+      )}
       {editing ? (
         <div className="flex flex-col gap-8">
           <form onSubmit={save} className="flex flex-col gap-4 max-w-[480px]">
@@ -196,6 +212,8 @@ export function ProfileCard() {
                   </Button>
                 )}
               </>
+            ) : !me.emailVerified ? (
+              <p className="text-sm opacity-60">Сначала подтвердите почту</p>
             ) : telegramAvailable ? (
               <TelegramConnect
                 label="Привязать Telegram"

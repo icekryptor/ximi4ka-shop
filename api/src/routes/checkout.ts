@@ -1,5 +1,10 @@
 import { Router } from 'express'
-import type { CheckoutResponse, DeliveryQuote, OrderAttribution } from '@ximi4ka-shop/shared'
+import type {
+  CheckoutAccountOutcome,
+  CheckoutResponse,
+  DeliveryQuote,
+  OrderAttribution,
+} from '@ximi4ka-shop/shared'
 import {
   CIS_TAX_ID,
   cisShippingRub,
@@ -40,7 +45,8 @@ import {
 } from '../lib/shipping/quote.js'
 import { nextOrderNumber } from '../lib/orderNumber.js'
 import { isUniqueViolation } from '../lib/pgErrors.js'
-import { findCustomerSession } from '../lib/account/session.js'
+import { findCustomerSession, startCustomerSession } from '../lib/account/session.js'
+import { createUnverifiedCustomer, lookupEmailOwner } from '../lib/account/emailVerification.js'
 import { normalizeEmail } from '../lib/account/emailCodes.js'
 import { badRequest } from './errors.js'
 import { findAdminSession } from './middleware/requireAdminAuth.js'
@@ -68,12 +74,16 @@ function withGiftUnit(packLines: PackLine[], gift: Product): PackLine[] {
   ]
 }
 
-function checkoutResponse(order: Order): { data: CheckoutResponse } {
+function checkoutResponse(
+  order: Order,
+  account?: CheckoutAccountOutcome,
+): { data: CheckoutResponse } {
   return {
     data: {
       orderNumber: order.orderNumber,
       paymentUrl: order.paymentUrl ?? null,
       publicToken: order.publicToken,
+      ...(account ? { account } : {}),
     },
   }
 }
@@ -291,22 +301,28 @@ checkoutRouter.post('/', async (req, res, next) => {
       : null
 
     // Личный кабинет (спека кабинета §6): заказ идёт в аккаунт вошедшего
-    // покупателя или владельца подтверждённого email из заказа. Аккаунтов
-    // чекаут не создаёт. CSRF не нужен — SameSite=lax не отправит cookie
-    // сессии в кросс-сайтовом POST.
+    // покупателя или владельца ПОДТВЕРЖДЁННОГО email из заказа. CSRF не нужен —
+    // SameSite=lax не отправит cookie сессии в кросс-сайтовом POST.
     const session = await findCustomerSession(req)
     let customerId = session?.customer.id ?? null
     // placedSignedIn — только для живой сессии: заказ, привязанный ниже по
     // введённому email, мог достаться чужому аккаунту, если гость просто
     // угадал чужой подтверждённый адрес (без входа это не доказывает владение).
     const placedSignedIn = customerId !== null
+    // Галочка «Создать личный кабинет» (04.12.2026): гостю, чьей почты ещё нет среди
+    // аккаунтов, заводим аккаунт с неподтверждённой почтой и входим в него ниже.
+    // Почта уже занята — не входим (это не доказывает владение), а говорим «войдите».
+    let account: CheckoutAccountOutcome | undefined
+    let createAccountFor: string | null = null
     if (!customerId && parsed.customer.email) {
-      const owner = await AppDataSource.getRepository(Customer).findOneBy({
-        email: normalizeEmail(parsed.customer.email),
-      })
-      customerId = owner?.id ?? null
+      const email = normalizeEmail(parsed.customer.email)
+      const owner = await lookupEmailOwner(email)
+      customerId = owner.id && owner.verified ? owner.id : null
+      if (parsed.createAccount) {
+        if (owner.id) account = 'exists'
+        else if (owner.columnReady) createAccountFor = email
+      }
     }
-
     const provider = getPaymentProvider()
 
     let order: Order
@@ -419,6 +435,27 @@ checkoutRouter.post('/', async (req, res, next) => {
             ),
           )
         }
+        if (createAccountFor) {
+          const newId = await createUnverifiedCustomer(em, {
+            email: createAccountFor,
+            name: parsed.customer.name,
+            // Профильный телефон — только российский +7 (см. заполнение профиля ниже).
+            phone: /^\+7\d{10}$/.test(parsed.customer.phone) ? parsed.customer.phone : null,
+          })
+          if (newId) {
+            // placedSignedIn: заказ оформлен в этом браузере, и аккаунт новый — его адрес
+            // можно подставлять в следующий чекаут (lastDeliveryFor).
+            await em
+              .getRepository(Order)
+              .update({ id: created.id }, { customerId: newId, placedSignedIn: true })
+            created.customerId = newId
+            created.placedSignedIn = true
+            account = 'created'
+          } else {
+            // Тот же адрес только что занял параллельный вход или заказ.
+            account = 'exists'
+          }
+        }
         await enqueueOrderEvent(em, created.id, 'created')
         if (session) {
           const c = session.customer
@@ -466,7 +503,10 @@ checkoutRouter.post('/', async (req, res, next) => {
       })
     }
 
-    res.status(201).json(checkoutResponse(order))
+    if (account === 'created' && order.customerId) {
+      await startCustomerSession(req, res, order.customerId)
+    }
+    res.status(201).json(checkoutResponse(order, account))
   } catch (err) {
     next(err)
   }

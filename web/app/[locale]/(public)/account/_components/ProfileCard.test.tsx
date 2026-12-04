@@ -35,6 +35,7 @@ afterEach(() => {
 const profile: CustomerProfile = {
   id: '1',
   email: 'ivan@example.com',
+  emailVerified: true,
   telegramUsername: null,
   hasTelegram: false,
   name: 'Иван',
