@@ -11,6 +11,7 @@ export const GIFT_SLUGS: readonly string[] = [
   'iodat-kaliya',
   'gidroksid-natriya',
   'azotnaya-kislota-10',
+  'sernaya-kislota',
 ]
 
 // Подарок, как его выбрал покупатель, проверяем на сервере: id приходит от
