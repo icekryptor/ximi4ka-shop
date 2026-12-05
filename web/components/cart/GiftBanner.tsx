@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import Image from 'next/image'
+import { Check, Gift } from 'lucide-react'
 import { getPublishedProduct } from '@/lib/api'
 import {
   GIFT_SLUGS,
@@ -12,10 +13,19 @@ import {
   type GiftChoice,
 } from '@/lib/gift'
 import { formatRub } from '@/lib/stockLabel'
+import { sampleEdgeColors, tileColorFromEdges, type TileColor } from '@/lib/imageTileColor'
 
 /** Подарок в плашке: выбор для хранилища плюс фото для мини-карточки. */
 interface GiftOption extends GiftChoice {
   image: { url: string; alt: string } | null
+}
+
+/**
+ * Имя для мини-карточки без фасовки: «Гидроксид натрия 10%, 65 мл» → «Гидроксид
+ * натрия». Полное имя остаётся в подсказке и в заголовке плашки после выбора.
+ */
+export function giftShortName(name: string): string {
+  return name.replace(/\s+\d.*$/, '').trim() || name
 }
 
 /** Выбор без фото — в хранилище и чекаут уходит только он. */
@@ -68,6 +78,20 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
   const [choice, setChoice] = useGiftChoice()
   // Страница и drawer показывают по плашке: общее name склеило бы их радиогруппы.
   const groupName = useId()
+  // Подпись плитки продолжает фон своей картинки. next/image зовёт onLoad и для
+  // ленивой картинки, которая ещё не загрузилась (drawer открыт за краем экрана),
+  // и второй раз не зовёт — тогда ждём её собственный load.
+  const [tileColors, setTileColors] = useState<Record<string, TileColor>>({})
+  const paintTile = useCallback((productId: string, img: HTMLImageElement) => {
+    const apply = () => {
+      const edges = sampleEdgeColors(img)
+      if (!edges) return
+      const color = tileColorFromEdges(edges.left, edges.right)
+      setTileColors((prev) => ({ ...prev, [productId]: color }))
+    }
+    if (img.complete && img.naturalWidth > 0) apply()
+    else img.addEventListener('load', apply, { once: true })
+  }, [])
 
   // Выбор живёт, пока подарок открыт и реактив есть в наличии; иначе чекаут
   // не должен отправлять устаревший id.
@@ -86,11 +110,15 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
     return (
       <div
         data-testid="gift-banner"
-        className="border border-[var(--color-lj-rule)] px-4 py-3 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] text-[var(--color-lj-ink)]"
+        title={`Подарок — реактив на выбор при заказе от ${formatRub(GIFT_THRESHOLD_RUB)}`}
+        className="flex items-center gap-2.5 rounded-[var(--x-radius-field)] bg-[var(--x-white)] px-3 py-2 font-sans text-[length:var(--x-text-small)] leading-snug text-[var(--x-ink-2)]"
       >
-        Подарок — реактив на выбор от {formatRub(GIFT_THRESHOLD_RUB)}. Добавьте ещё на{' '}
-        <span className="text-[var(--color-lj-brand-deep)] font-[700]">
-          {formatRub(giftRemainingRub(totalRub))}
+        <Gift aria-hidden="true" className="size-4 shrink-0 text-[var(--theme-accent)]" />
+        <span>
+          Реактив в подарок: ещё{' '}
+          <span className="font-bold whitespace-nowrap text-[var(--x-ink)]">
+            {formatRub(giftRemainingRub(totalRub))}
+          </span>
         </span>
       </div>
     )
@@ -99,57 +127,75 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
   return (
     <fieldset
       data-testid="gift-banner"
-      className="m-0 border border-[var(--color-lj-brand-deep)] bg-[var(--color-lj-cream)] p-4 flex flex-col gap-3 md:w-fit"
+      className="m-0 w-full min-w-0 max-w-[34rem] rounded-[var(--x-radius-card)] border-0 bg-[var(--x-white)] p-3 font-sans text-[var(--x-ink)]"
     >
-      <legend className="px-2 font-lj-mazzard font-[700] text-xl tracking-[-0.02em] text-[var(--color-lj-ink)]">
-        Вам подарок!
+      {/* float выносит legend с рамки внутрь плашки, скругление не рвётся. */}
+      <legend className="float-left mb-2 flex w-full min-w-0 items-baseline gap-2 p-0">
+        <Gift
+          aria-hidden="true"
+          className="size-4 shrink-0 self-center text-[var(--theme-accent)]"
+        />
+        <span className="shrink-0 font-display text-[length:var(--x-text-small)] font-semibold tracking-[var(--x-tracking-display)]">
+          Вам подарок!
+        </span>
+        <span
+          data-testid="gift-hint"
+          className="min-w-0 truncate text-[length:var(--x-text-micro)] text-[var(--x-ink-3)]"
+        >
+          {choice ? `${choice.name} — бесплатно в заказе` : 'Выберите реактив'}
+        </span>
       </legend>
-      <p className="m-0 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] text-[var(--color-lj-ink)] opacity-70">
-        Выберите реактив — он поедет с заказом бесплатно
-      </p>
       <div
         role="radiogroup"
         aria-label="Подарок на выбор"
-        className="grid grid-cols-3 gap-3 md:grid-cols-[repeat(3,minmax(0,10rem))]"
+        className="clear-both grid grid-cols-4 gap-2"
       >
         {(options ?? []).map((option) => {
           const checked = choice?.productId === option.productId
+          const color = tileColors[option.productId]
           return (
             <label
               key={option.productId}
-              className="group flex min-w-0 cursor-pointer flex-col gap-2 text-[var(--color-lj-ink)]"
+              title={option.name}
+              data-checked={checked || undefined}
+              style={color ? { background: color.background } : undefined}
+              className={`group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[var(--x-radius-field)] text-center transition-[transform,background-color] duration-[var(--x-dur-fast)] hover:-translate-y-0.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[var(--theme-accent)] ${
+                color?.dark ? 'text-[var(--x-white)]' : 'bg-[var(--x-paper-2)] text-[var(--x-ink)]'
+              }`}
             >
               <input
                 type="radio"
                 name={groupName}
                 checked={checked}
                 onChange={() => setChoice(toChoice(option))}
-                className="peer sr-only"
+                className="sr-only"
               />
-              <span className="relative block aspect-square overflow-hidden rounded-[var(--radius-lj-bright-sm)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-lj-brand-deep)]">
+              {/* Фото вплотную к краям: верхние углы берёт скругление плитки. */}
+              <span className="relative block aspect-square w-full overflow-hidden">
                 {option.image && (
                   <Image
                     src={option.image.url}
                     alt={option.image.alt}
                     fill
-                    sizes="(max-width: 640px) 30vw, 140px"
-                    className="object-cover"
+                    sizes="(max-width: 768px) 22vw, 128px"
+                    className="object-cover transition-transform duration-[var(--x-dur)] group-hover:scale-[1.04]"
+                    onLoad={(event) => paintTile(option.productId, event.currentTarget)}
                   />
                 )}
               </span>
-              <span className="font-lj-mazzard font-[400] text-[0.8125rem] leading-[1.15] tracking-[-0.01em]">
-                {option.name}
+              <span className="grid flex-1 place-items-center px-1 py-1.5">
+                <span className="line-clamp-2 text-[length:var(--x-text-micro)] leading-tight">
+                  {giftShortName(option.name)}
+                </span>
               </span>
-              <span
-                aria-hidden="true"
-                className={`mt-auto inline-flex items-center justify-center rounded-[14px] border-2 border-[var(--color-lj-brand-deep)] px-2 py-1.5 font-lj-mazzard font-[400] text-sm leading-none transition-colors ${
-                  checked
-                    ? 'bg-[var(--color-lj-brand-deep)] text-[var(--color-lj-on-bright)]'
-                    : 'text-[var(--color-lj-brand-deep)] group-hover:bg-[var(--color-lj-brand-deep)]/10'
-                }`}
-              >
-                {checked ? 'Выбрано' : 'Выбрать'}
-              </span>
+              {checked && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 right-1 grid size-5 place-items-center rounded-[var(--x-radius-pill)] bg-[var(--theme-accent)] text-[var(--theme-on-accent)] ring-2 ring-[var(--x-white)]"
+                >
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+              )}
             </label>
           )
         })}

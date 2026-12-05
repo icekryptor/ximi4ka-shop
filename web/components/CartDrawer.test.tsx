@@ -18,6 +18,7 @@ const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
   'gidroksid-natriya': 'Гидроксид натрия',
   'iodat-kaliya': 'Йодат калия',
+  'sernaya-kislota': 'Серная кислота',
 }
 
 // Реактивы-подарки отдаём, остальное — как при недоступном api.
@@ -36,7 +37,25 @@ const mockPrefetch = vi.fn()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ prefetch: mockPrefetch }),
+  usePathname: () => '/',
 }))
+
+const rouletteMock = vi.hoisted(() => ({
+  me: null as import('@ximi4ka-shop/shared/types/roulette').RouletteMe | null,
+}))
+vi.mock('@/lib/useRouletteMe', () => ({
+  useRouletteMe: () => ({ me: rouletteMock.me, setSpin: vi.fn(), refresh: vi.fn() }),
+}))
+
+const PRIZE_SPIN = {
+  reel: [],
+  winIndex: 44,
+  prize: { slug: 'tri-kisloti', name: 'Три кислоты', imageUrl: null, tier: 'rare' as const },
+  expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+  claimed: false,
+  attachedToAccount: true,
+  available: true,
+}
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -45,6 +64,7 @@ beforeEach(() => {
   addonsMock.list = []
   settingsMock.yandexPay = null
   mockPrefetch.mockClear()
+  rouletteMock.me = null
 })
 
 afterEach(() => {
@@ -90,7 +110,7 @@ describe('CartDrawer', () => {
     expect(within(dialog).getByText('Набор B')).toBeInTheDocument()
   })
 
-  it('в корзине от 2900 ₽ предлагает подарок на выбор', async () => {
+  it('в корзине от 3000 ₽ предлагает подарок на выбор', async () => {
     act(() => {
       saveCart(seed)
     })
@@ -286,7 +306,7 @@ describe('CartDrawer', () => {
     expect(within(item).queryByRole('presentation')).not.toBeInTheDocument()
   })
 
-  it('shows remaining amount to free shipping below the 2900 ₽ threshold', () => {
+  it('shows remaining amount to free shipping below the 3000 ₽ threshold', () => {
     act(() => {
       saveCart([{ productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 }])
     })
@@ -296,13 +316,13 @@ describe('CartDrawer', () => {
     })
     const progress = screen.getByTestId('free-shipping-progress')
     expect(progress).toHaveTextContent(/до бесплатной доставки осталось/i)
-    expect(progress.textContent).toMatch(/1[\s ]?900\s?₽/)
-    expect(screen.getByTestId('free-shipping-bar').style.width).toBe('34%')
+    expect(progress.textContent).toMatch(/2[\s ]?000\s?₽/)
+    expect(screen.getByTestId('free-shipping-bar').style.width).toBe('33%')
   })
 
   it('shows free-shipping reached state at/above the threshold', () => {
     act(() => {
-      saveCart(seed) // 2×1000 + 2500 = 4500 ≥ 2900
+      saveCart(seed) // 2×1000 + 2500 = 4500 ≥ 3000
     })
     render(<CartDrawer />)
     act(() => {
@@ -420,8 +440,8 @@ describe('CartDrawer: «Сделать подарком»', () => {
     const dialog = openWith(one)
     await within(dialog).findByRole('checkbox', { name: /Подарочная упаковка/ })
     const progress = within(dialog).getByTestId('free-shipping-progress')
-    expect(progress).toHaveTextContent(/1[\s ]?900 ₽/)
-    expect(within(dialog).getByTestId('free-shipping-bar').style.width).toBe('34%')
+    expect(progress).toHaveTextContent(/2[\s ]?000 ₽/)
+    expect(within(dialog).getByTestId('free-shipping-bar').style.width).toBe('33%')
   })
 
   it('чип Сплита считается от «Итого» с добавками', async () => {
@@ -476,5 +496,40 @@ describe('CartDrawer: Метрика', () => {
     act(() => openDrawer())
     expect(screen.getByRole('dialog', { name: 'Корзина' })).toBeInTheDocument()
     expect(ym).not.toHaveBeenCalled()
+  })
+})
+
+describe('CartDrawer: строка приза рулетки', () => {
+  const one: CartItem[] = [
+    { productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 },
+  ]
+
+  function openWith(items: CartItem[]) {
+    act(() => {
+      saveCart(items)
+    })
+    render(<CartDrawer />)
+    act(() => {
+      openDrawer()
+    })
+    return screen.getByRole('dialog', { name: 'Корзина' })
+  }
+
+  it('есть спин — строка в прокручиваемой части, кнопка оформления остаётся в нижней панели', async () => {
+    rouletteMock.me = { rouletteEnabled: true, spin: PRIZE_SPIN }
+    const dialog = openWith(one)
+    const row = within(dialog).getByTestId('roulette-prize-row')
+    expect(row).toHaveTextContent(/Ваш приз: Три кислоты — добавьте ещё 2[\s\u00a0]?000\s*₽/)
+    expect(within(dialog).getByTestId('drawer-scroll').contains(row)).toBe(true)
+    const bar = within(dialog).getByTestId('drawer-checkout-bar')
+    expect(bar.contains(row)).toBe(false)
+    expect(within(bar).getByRole('link', { name: /Оформить заказ/ })).toBeInTheDocument()
+    await act(async () => {})
+  })
+
+  it('нет спина — строки нет', async () => {
+    const dialog = openWith(one)
+    await act(async () => {})
+    expect(within(dialog).queryByTestId('roulette-prize-row')).not.toBeInTheDocument()
   })
 })

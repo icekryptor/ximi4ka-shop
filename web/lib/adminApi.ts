@@ -560,6 +560,7 @@ export interface SiteSettings {
   cloudpaymentsSurchargePercent: number
   coinsEnabled: boolean
   coinsCashbackPercent: number
+  rouletteEnabled: boolean
   headerPromoText: string | null
   trustStripItems: TrustStripItem[]
   testimonials: Testimonial[]

@@ -599,3 +599,157 @@ describe('allReagentsPerSet', () => {
     expect(allReagentsPerSet(undefined)).toBeNull()
   })
 })
+
+describe('приз рулетки', () => {
+  const base = {
+    ...order,
+    items: [
+      {
+        productSnapshot: { name: 'Йодат калия', sku: 'KIO3', priceRub: 249 },
+        quantity: 1,
+        unitPriceRub: 0,
+        lineTotalRub: 0,
+        isGift: true,
+        giftSource: 'threshold' as const,
+      },
+      {
+        productSnapshot: {
+          name: 'Мини-набор',
+          sku: 'MN-1',
+          priceRub: 790,
+          rouletteTier: 'rare' as const,
+        },
+        quantity: 1,
+        unitPriceRub: 0,
+        lineTotalRub: 0,
+        isGift: true,
+        giftSource: 'roulette' as const,
+      },
+      {
+        productSnapshot: { name: 'Набор', sku: null, priceRub: 3000 },
+        quantity: 1,
+        unitPriceRub: 3000,
+        lineTotalRub: 3000,
+      },
+    ],
+  }
+
+  it('карточка: приз отдельной строкой в конце, подарок по порогу — по-прежнему «🎁 подарок»', () => {
+    const card = telegramCard(base)
+    expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MN-1')
+    expect(card).not.toContain('Мини-набор · MN-1 · 🎁')
+    expect(card).toContain('Йодат калия · KIO3 · 🎁 подарок')
+    expect(card.indexOf('Набор\n')).toBeLessThan(card.indexOf('Йодат калия'))
+    expect(card.indexOf('Йодат калия')).toBeLessThan(card.indexOf('🎰 приз'))
+  })
+
+  it('таблица: то же', () => {
+    const cell = String(sheetRow(base)[7])
+    expect(cell).toContain('🎰 приз рулетки (редкий): Мини-набор · MN-1')
+    expect(cell).toContain('Йодат калия · KIO3 · 🎁 подарок')
+  })
+
+  it('без редкости в снимке — без скобок', () => {
+    const card = telegramCard({
+      ...order,
+      items: [
+        {
+          productSnapshot: { name: 'Колба', sku: 'F1', priceRub: 100 },
+          quantity: 1,
+          unitPriceRub: 0,
+          isGift: true,
+          giftSource: 'roulette',
+        },
+      ],
+    })
+    expect(card).toContain('🎰 приз рулетки: Колба · F1')
+  })
+
+  it('выигранный комплект раскрыт составом так же, как купленный', () => {
+    const card = telegramCard({
+      ...order,
+      items: [
+        {
+          productSnapshot: {
+            name: 'Мини-набор',
+            sku: 'MINI26',
+            priceRub: 790,
+            rouletteTier: 'rare',
+          },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette',
+        },
+      ],
+    })
+    expect(card).toContain(
+      [
+        '🎰 приз рулетки (редкий): Мини-набор · MINI26',
+        '— Набор для электролиза — 1 шт',
+        '— Хлорид олова (II) — 1 шт',
+        '— Медная проволока — 1 шт',
+        '— Гидросульфат натрия — 1 шт',
+      ].join('\n'),
+    )
+  })
+
+  it('длинная карточка: приз и его состав видны всегда, обрезаются оплаченные строки', () => {
+    const long = 'Очень длинный текст покупателя & ещё '.repeat(20)
+    const paid = Array.from({ length: 120 }, (_, i) => ({
+      productSnapshot: {
+        name: `Реактив номер ${i + 1} с длинным названием`,
+        sku: `R${i}`,
+        priceRub: 99,
+      },
+      quantity: 1,
+      unitPriceRub: 99,
+      lineTotalRub: 99,
+    }))
+    const card = telegramCard({
+      ...order,
+      deliveryAddress: { ...order.deliveryAddress, address: long, comment: long },
+      giftMessage: long,
+      items: [
+        ...paid,
+        {
+          productSnapshot: { name: 'Йодат калия', sku: 'KIO3', priceRub: 249 },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'threshold' as const,
+        },
+        {
+          productSnapshot: {
+            name: 'Мини-набор',
+            sku: 'MINI26',
+            priceRub: 555,
+            rouletteTier: 'rare' as const,
+          },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette' as const,
+        },
+      ],
+    })
+    expect(card.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT)
+    expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MINI26')
+    expect(card).toContain('— Набор для электролиза — 1 шт')
+    expect(card).toContain('— Гидросульфат натрия — 1 шт')
+    expect(card).toMatch(/…и ещё \d+ позици/)
+    expect(card).toContain('Реактив номер 1 с длинным')
+    expect(card).not.toContain('Реактив номер 120 с длинным')
+    // оба блока цитат на месте
+    expect(card.match(/<blockquote>/g)).toHaveLength(2)
+  })
+
+  it('цитата комментария и открытки не затронута', () => {
+    expect(telegramCard({ ...base, giftMessage: 'Привет' })).toContain(
+      'Комментарий:\n<blockquote>после 18:00</blockquote>\nТекст открытки:\n<blockquote>Привет</blockquote>',
+    )
+  })
+})

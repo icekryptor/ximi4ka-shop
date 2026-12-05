@@ -18,6 +18,7 @@ import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
 import { loadCart, saveCart, type CartItem } from '@/lib/cart'
 import { reportPurchaseOnce, setMetrikaCounterId } from '@/lib/metrika'
 import { ApiError } from '@/lib/api'
+import { readRouletteOutcome } from '@/lib/rouletteOutcome'
 
 const mockPush = vi.fn<(path: string) => void>()
 
@@ -109,7 +110,7 @@ const mockGetPoints = vi.fn<(cityCode: number) => Promise<CdekCityPoints>>(
 const mockQuoteShipping = vi.fn(async ({ destination }: { destination?: QuoteDestination }) => {
   const subtotalRub = loadCart().reduce((sum, i) => sum + i.priceRub * i.quantity, 0)
   const pvz = destination?.method === 'cdek_pvz'
-  const free = subtotalRub >= (pvz ? 2900 : 5000)
+  const free = subtotalRub >= (pvz ? 3000 : 5000)
   return {
     subtotalRub,
     packages: [
@@ -266,9 +267,13 @@ function submit() {
   fireEvent.click(screen.getByRole('button', { name: /оформить заказ/i }))
 }
 
-function okCheckoutResponse(orderNumber = 'XM-2026-00042', paymentUrl: string | null = null) {
+function okCheckoutResponse(
+  orderNumber = 'XM-2026-00042',
+  paymentUrl: string | null = null,
+  extra: Record<string, unknown> = {},
+) {
   return new Response(
-    JSON.stringify({ data: { orderNumber, paymentUrl, publicToken: 'tok123' } }),
+    JSON.stringify({ data: { orderNumber, paymentUrl, publicToken: 'tok123', ...extra } }),
     {
       status: 201,
     },
@@ -613,7 +618,7 @@ describe('/checkout page', () => {
   })
 
   describe('промокод', () => {
-    // 3099 ₽: ПВЗ бесплатно от 2900 ₽; с промокодом 5% будет 2944 ₽, а доставка — по-прежнему бесплатно.
+    // 3099 ₽: ПВЗ бесплатно от 3000 ₽; с промокодом 5% будет 2944 ₽, а доставка — по-прежнему бесплатно.
     const kit: CartItem[] = [{ ...seed[0]!, priceRub: 3099, quantity: 1 }]
 
     function errorResponse(status: number, code: string, message: string) {
@@ -772,6 +777,47 @@ describe('/checkout page', () => {
       expect(mockPush).toHaveBeenCalledWith('/order/XM-2026-00042?new=1#t=tok123')
     })
     expect(loadCart()).toEqual([])
+  })
+
+  describe('исход приза рулетки — для строки на странице заказа', () => {
+    async function placeWith(extra: Record<string, unknown>, paymentUrl: string | null = null) {
+      mapMock.available = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => okCheckoutResponse('XM-2026-00042', paymentUrl, extra)),
+      )
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+      submit()
+    }
+
+    it('applied — в sessionStorage исход и имя приза из ответа сервера', async () => {
+      await placeWith({ roulette: 'applied', rouletteName: 'Три кислоты' })
+
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toEqual({
+        outcome: 'applied',
+        prizeName: 'Три кислоты',
+      })
+    })
+
+    it('уход на оплату — исход тоже сохранён (страница заказа откроется после банка)', async () => {
+      await placeWith({ roulette: 'phone_used' }, 'https://securepay.tinkoff.ru/x')
+
+      await vi.waitFor(() => expect(mockRedirectTo).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toEqual({
+        outcome: 'phone_used',
+        prizeName: null,
+      })
+    })
+
+    it('спина не было (поля roulette нет) — ничего не сохраняется', async () => {
+      await placeWith({})
+
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toBeNull()
+    })
   })
 
   describe('ловушка для ботов', () => {
@@ -1043,7 +1089,7 @@ describe('/checkout page', () => {
         mockGetPublicSettings.mockImplementation(async () => settings as never)
       }
 
-      // Корзина 2000 ₽, Беларусь: доставка 700 ₽ (ниже порога 2900 ₽).
+      // Корзина 2000 ₽, Беларусь: доставка 700 ₽ (ниже порога 3000 ₽).
       async function chooseCisBelarus() {
         await chooseCisRegion()
         fillCis('BY', 'Минск')
@@ -1494,7 +1540,7 @@ describe('/checkout page', () => {
     ])
     render(<CheckoutPage />)
     await chooseCity()
-    // 3500 ≥ 2900 → ПВЗ бесплатно
+    // 3500 ≥ 3000 → ПВЗ бесплатно
     expect(screen.getByRole('radio', { name: /пункт выдачи сдэк — бесплатно/i })).toBeChecked()
     expect(screen.getByTestId('summary-shipping')).toHaveTextContent(/бесплатно/i)
     expect(screen.getByTestId('summary-total')).toHaveTextContent('3 500')

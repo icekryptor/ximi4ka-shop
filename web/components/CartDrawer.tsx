@@ -7,6 +7,7 @@ import { OPEN_CART_EVENT, backfillCartCategories, useCart } from '@/lib/cart'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { GiftBanner } from '@/components/cart/GiftBanner'
 import { GiftAddonsBlock } from '@/components/cart/GiftAddonsBlock'
+import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
 import { useSelectedGiftAddons } from '@/lib/giftAddons'
 import { SHIPPING_RULES } from '@/lib/checkout'
 import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
@@ -16,7 +17,7 @@ import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 // Порог бесплатной доставки для прогресс-бара. Единый источник — правила
-// доставки СДЭК ПВЗ (2900 ₽), те же, что показывает чекаут.
+// доставки СДЭК ПВЗ (3000 ₽), те же, что показывает чекаут.
 const FREE_SHIPPING_FROM_RUB = SHIPPING_RULES.cdek_pvz.freeFromRub
 
 export function CartDrawer() {
@@ -188,7 +189,7 @@ export function CartDrawer() {
 
           {items.length > 0 ? (
             <div className="mt-auto border-t border-[var(--color-lj-rule)] px-6 py-5 flex flex-col gap-3">
-              {/* Прогресс до бесплатной доставки (порог СДЭК ПВЗ, 2900 ₽) */}
+              {/* Прогресс до бесплатной доставки (порог СДЭК ПВЗ, 3000 ₽) */}
               <div data-testid="free-shipping-progress" className="flex flex-col gap-2">
                 <p className="m-0 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] text-[var(--color-lj-ink)]">
                   {subtotal >= FREE_SHIPPING_FROM_RUB ? (
@@ -223,6 +224,7 @@ export function CartDrawer() {
               </div>
 
               <GiftBanner totalRub={totals.totalRub} />
+              <RoulettePrizeRow totalRub={totals.totalRub} />
               <GiftAddonsBlock />
 
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />

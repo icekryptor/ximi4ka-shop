@@ -35,14 +35,19 @@ describe('gift constants mirror the api', () => {
   })
 
   it('три реактива на выбор', () => {
-    expect([...GIFT_SLUGS]).toEqual(['iodat-kaliya', 'gidroksid-natriya', 'azotnaya-kislota-10'])
+    expect([...GIFT_SLUGS]).toEqual([
+      'iodat-kaliya',
+      'gidroksid-natriya',
+      'azotnaya-kislota-10',
+      'sernaya-kislota',
+    ])
   })
 })
 
 describe('giftRemainingRub', () => {
   it('сколько не хватает до порога', () => {
-    expect(giftRemainingRub(2400)).toBe(500)
-    expect(giftRemainingRub(2899)).toBe(1)
+    expect(giftRemainingRub(2400)).toBe(600)
+    expect(giftRemainingRub(2999)).toBe(1)
   })
 
   it('от порога и выше — 0', () => {

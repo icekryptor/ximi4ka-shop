@@ -6,6 +6,7 @@ import type {
   PaymentProvider,
   PublicOrderShipment,
 } from './order.js'
+import type { GiftSource } from './roulette.js'
 
 /** Какие способы входа включены на сервере (GET /api/account/auth/config). */
 export interface AuthConfig {
@@ -62,6 +63,8 @@ export interface AccountOrderSummary {
     lineTotalRub: number
     /** Подарок к заказу: строка за 0 ₽. */
     isGift?: boolean
+    /** Откуда подарок: порог заказа или рулетка. */
+    giftSource?: GiftSource | null
     imageUrl: string | null
   }>
   subtotalRub: number

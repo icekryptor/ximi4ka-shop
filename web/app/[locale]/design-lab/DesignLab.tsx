@@ -12,6 +12,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
+import { RouletteReel, WinCard } from '@/components/roulette/RouletteReel'
 
 type Option<T extends string> = { id: T; label: string }
 
@@ -409,6 +410,24 @@ export function DesignLab({ basePath = '/ru/design-lab' }: { basePath?: string }
                 <p className="mt-2 text-[var(--x-on-night-2)]">{text}</p>
               </div>
             ))}
+          </div>
+
+          {/* Рулетка: рамки редкостей --x-tier-* на ночи, лента до спина и карточка выигрыша. */}
+          <h3 className="lab-display lab-h3 mt-16">Рулетка: редкости</h3>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-center">
+            <RouletteReel won={null} animating={false} onDone={() => {}} />
+            <WinCard
+              prize={{
+                slug: 'lab-prize',
+                name: 'Набор «Химичка 3.0»',
+                imageUrl: null,
+                tier: 'legendary',
+              }}
+            >
+              <p className="m-0 text-[length:var(--x-text-small)] text-[var(--x-on-night-2)]">
+                Положим в посылку к заказу от 3000 ₽
+              </p>
+            </WinCard>
           </div>
         </div>
       </section>

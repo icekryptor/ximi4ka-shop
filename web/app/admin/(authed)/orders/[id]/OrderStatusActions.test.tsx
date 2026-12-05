@@ -5,9 +5,21 @@ const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 
 const setStatus = vi.fn(async (..._args: unknown[]) => ({}))
+const ApiError = vi.hoisted(
+  () =>
+    class ApiError extends Error {
+      constructor(
+        public status: number,
+        public code: string,
+        message: string,
+      ) {
+        super(message)
+      }
+    },
+)
 vi.mock('@/lib/adminApi', () => ({
   adminSetOrderStatus: (...args: unknown[]) => setStatus(...args),
-  ApiError: class ApiError extends Error {},
+  ApiError,
 }))
 
 import { OrderStatusActions } from './OrderStatusActions'

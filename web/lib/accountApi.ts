@@ -7,6 +7,7 @@ import type {
   TelegramLoginPoll,
   TelegramLoginStart,
 } from '@ximi4ka-shop/shared'
+import type { RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
 import { solveChallenge, type Challenge } from 'altcha-lib'
 import { deriveKey as pbkdf2DeriveKey } from 'altcha-lib/algorithms/web/pbkdf2'
 import { ApiError } from './api'
@@ -118,3 +119,7 @@ export const verifyLinkEmail = (email: string, code: string) =>
 export const startLinkTelegram = () => post<TelegramLoginStart>('/api/account/link/telegram/start')
 export const unlinkEmail = () => post<void>('/api/account/email/unlink')
 export const unlinkTelegram = () => post<void>('/api/account/telegram/unlink')
+
+// Привязка спина этого браузера к вошедшему аккаунту. Только из браузера (см. getRouletteMe):
+// спин находится по cookie roulette_vid, а лимит по IP считается по адресу браузера.
+export const attachRoulette = () => post<RouletteSpinView | null>('/api/account/roulette/attach')

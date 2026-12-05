@@ -8,6 +8,7 @@ import { formatRub } from '@/lib/stockLabel'
 import { pluralizeRu } from '@/lib/i18n'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { GiftBanner } from '@/components/cart/GiftBanner'
+import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
 import { GiftAddonsBlock } from '@/components/cart/GiftAddonsBlock'
 import { useSelectedGiftAddons } from '@/lib/giftAddons'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
@@ -94,6 +95,10 @@ export default function CartPage() {
 
             <div className="mb-8 empty:hidden">
               <GiftBanner totalRub={totals.totalRub} />
+            </div>
+
+            <div className="mb-8 empty:hidden">
+              <RoulettePrizeRow totalRub={totals.totalRub} />
             </div>
 
             <div className="mb-8 empty:hidden">

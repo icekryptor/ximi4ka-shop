@@ -162,6 +162,7 @@ export async function listCustomerOrders(
         unitPriceRub: i.unitPriceRub,
         lineTotalRub: i.lineTotalRub ?? i.unitPriceRub * i.quantity,
         isGift: i.isGift,
+        giftSource: i.giftSource,
         imageUrl: imageOf.get(i.productId) ?? null,
       })),
       subtotalRub: o.subtotalRub,

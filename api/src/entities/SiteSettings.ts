@@ -109,6 +109,10 @@ export class SiteSettings {
   @Column({ type: 'integer', name: 'coins_cashback_percent', default: DEFAULT_CASHBACK_PERCENT })
   coinsCashbackPercent!: number
 
+  // Новогодняя рулетка: выключатель выдачи новых спинов; выданные не отбираются.
+  @Column({ type: 'boolean', name: 'roulette_enabled', default: false })
+  rouletteEnabled!: boolean
+
   // --- Marketing (homepage redesign) ---
   // Free-text promo strip rendered in the site header. Null hides the strip.
   @Column({ type: 'text', name: 'header_promo_text', nullable: true })

@@ -17,6 +17,9 @@ export type OrderEventKey =
   | 'cdek:track'
   // Заказ не создан в СДЭК (отказ по данным или сутки повторов) — сигнал менеджеру.
   | 'cdek:failed'
+  // Заказ оплачен после отказа или отмены, а приз рулетки, который он вернул, уже ушёл
+  // в другой заказ или истёк — в заказе осталась строка приза, решает менеджер.
+  | 'roulette:double_prize'
 
 export interface OrderNotificationDto {
   channel: NotificationChannel

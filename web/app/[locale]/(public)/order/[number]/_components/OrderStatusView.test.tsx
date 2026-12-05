@@ -3,6 +3,13 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { PublicOrderStatus } from '@ximi4ka-shop/shared'
 import { OrderStatusView } from './OrderStatusView'
 import { rememberPendingPurchase, setMetrikaCounterId } from '@/lib/metrika'
+import { rememberRouletteOutcome } from '@/lib/rouletteOutcome'
+
+// Рулетка без прокрутки: результат сразу после ответа спина (R9 — LazyMotion настоящий).
+vi.mock('framer-motion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('framer-motion')>()),
+  useReducedMotion: () => true,
+}))
 
 afterEach(() => {
   cleanup()
@@ -74,6 +81,42 @@ describe('<OrderStatusView>', () => {
 
     expect(await screen.findByRole('heading', { name: /заказ принят!/i })).toBeInTheDocument()
     expect(screen.getByText(/что дальше/i)).toBeInTheDocument()
+  })
+
+  it('после чекаута с призом — одна строка «🎰 Приз рулетки «X» поедет с заказом»', async () => {
+    vi.stubGlobal('fetch', fetchReturning(statusPayload()))
+    rememberRouletteOutcome('XM-2026-00042', 'applied', 'Три кислоты')
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate />)
+
+    const line = await screen.findByTestId('order-roulette-outcome')
+    expect(line).toHaveTextContent('🎰 Приз рулетки «Три кислоты» поедет с заказом')
+    expect(screen.getAllByTestId('order-roulette-outcome')).toHaveLength(1)
+    expect(line.className).toContain('rounded-[var(--x-radius-card)]')
+    expect(line.className).not.toMatch(/lj-|#[0-9a-f]{3,6}\b|rounded-\[\d/)
+  })
+
+  it('phone_used — «Приз рулетки не добавлен: на этот номер уже оформлен заказ с призом»', async () => {
+    vi.stubGlobal('fetch', fetchReturning(statusPayload()))
+    rememberRouletteOutcome('XM-2026-00042', 'phone_used', 'Три кислоты')
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate />)
+
+    expect(await screen.findByTestId('order-roulette-outcome')).toHaveTextContent(
+      'Приз рулетки не добавлен: на этот номер уже оформлен заказ с призом',
+    )
+  })
+
+  it('below_threshold, нет записи или не с чекаута (без ?new=1) — строки нет', async () => {
+    vi.stubGlobal('fetch', fetchReturning(statusPayload()))
+    rememberRouletteOutcome('XM-2026-00042', 'below_threshold', null)
+    const first = render(<OrderStatusView orderNumber="XM-2026-00042" celebrate />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByTestId('order-roulette-outcome')).not.toBeInTheDocument()
+    first.unmount()
+
+    rememberRouletteOutcome('XM-2026-00042', 'applied', 'Три кислоты')
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByTestId('order-roulette-outcome')).not.toBeInTheDocument()
   })
 
   it('manual + pending explains that a manager will call', async () => {
@@ -471,7 +514,11 @@ describe('<OrderStatusView>: покупка для Метрики', () => {
       await screen.findByTestId('order-status-label')
       expect(packages()).toEqual([])
       expect(w.ym).not.toHaveBeenCalled()
-      expect(window.localStorage.getItem('ximi4ka-metrika-purchase:XM-2026-00042')).toBeNull()
+      // снимок удаляет эффект после отрисовки статуса — под нагрузкой CI он может
+      // отработать позже, чем findByTestId: ждём, а не проверяем мгновенно
+      await waitFor(() =>
+        expect(window.localStorage.getItem('ximi4ka-metrika-purchase:XM-2026-00042')).toBeNull(),
+      )
     },
   )
 

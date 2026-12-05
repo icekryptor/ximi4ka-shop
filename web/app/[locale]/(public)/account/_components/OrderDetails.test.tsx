@@ -97,6 +97,30 @@ describe('OrderDetails', () => {
     expect(giftRow).not.toHaveTextContent('0 ₽')
   })
 
+  it('приз рулетки: вместо суммы «🎰 приз рулетки»', () => {
+    render(
+      <OrderDetails
+        order={order({
+          items: [
+            {
+              name: 'Мини-набор',
+              quantity: 1,
+              unitPriceRub: 0,
+              lineTotalRub: 0,
+              imageUrl: null,
+              isGift: true,
+              giftSource: 'roulette',
+            },
+          ],
+        })}
+      />,
+    )
+    const row = screen.getByText(/Мини-набор/).closest('li')!
+    expect(row).toHaveTextContent('🎰 приз рулетки')
+    expect(row).not.toHaveTextContent('🎁')
+    expect(row).not.toHaveTextContent('0 ₽')
+  })
+
   it('все позиции: название × количество и цена строки', () => {
     render(<OrderDetails order={order()} />)
     expect(screen.getByText('Набор юного химика × 2')).toBeInTheDocument()

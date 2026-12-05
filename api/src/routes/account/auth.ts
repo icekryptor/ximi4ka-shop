@@ -41,6 +41,7 @@ import {
   createTelegramLoginRequest,
 } from '../../lib/account/telegramLogin.js'
 import { findCustomerSession } from '../../lib/account/session.js'
+import { attachSpinOnLogin } from '../../lib/roulette/visitorSpins.js'
 import { EMAIL_CODE_TTL_MS, TG_LOGIN_TTL_MS, TG_POLL_COOKIE } from './constants.js'
 import { loginCodeEmail } from '../../lib/mail/loginCodeEmail.js'
 
@@ -212,6 +213,8 @@ export function createAccountAuthRouter(): Router {
         // если адрес в чекауте вводил чужой человек, его доступ на этом кончается.
         if (await markEmailVerified(customer.id)) await revokeAllCustomerSessions(customer.id)
         await startCustomerSession(req, res, customer.id, { remember })
+        // Спин рулетки этого браузера — к аккаунту; сбой не ломает вход.
+        await attachSpinOnLogin(req, customer.id)
         res.json({ data: { ok: true } })
       } catch (err) {
         next(err)
@@ -283,6 +286,7 @@ export function createAccountAuthRouter(): Router {
         )
         // ?remember=0 — «Запомнить меня» снята (опрос шлёт её вместе со статусом).
         await startCustomerSession(req, res, customer.id, { remember: req.query.remember !== '0' })
+        await attachSpinOnLogin(req, customer.id)
         res.json({ data: { status: 'ok' } })
       } catch (err) {
         next(err)

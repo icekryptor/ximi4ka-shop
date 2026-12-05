@@ -151,6 +151,8 @@ describe('sitemap', () => {
     expect(post?.lastModified).toBe('2026-06-02T00:00:00.000Z')
     // `home` CMS slug is NOT emitted as /home — it lives at `/`.
     expect(urls).not.toContain('https://new.ximi4ka.ru/home')
+    // Правила акции — черновик под noindex, в sitemap их нет.
+    expect(urls.some((u) => u.includes('ruletka-pravila'))).toBe(false)
   })
 
   it('emits hreflang alternates on every entry for ru + en', async () => {

@@ -19,6 +19,7 @@ import type {
 import type { DeliveryDates } from '@ximi4ka-shop/shared/types/deliveryDates'
 import type { PublicCoins } from '@ximi4ka-shop/shared/types/coins'
 import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
+import type { RouletteMe, RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
 
 // Two audiences, two origins. The browser must use the public origin
 // (NEXT_PUBLIC_API_URL, inlined at build time). Server-side rendering — build,
@@ -55,8 +56,8 @@ interface DataEnvelope<T> {
   data: T
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const url = `${API_BASE}${path}`
+async function request<T>(path: string, init?: RequestInit, base: string = API_BASE): Promise<T> {
+  const url = `${base}${path}`
   const res = await fetch(url, {
     ...init,
     headers: {
@@ -350,6 +351,7 @@ export interface PublicSettings {
   cloudPayments?: PublicCloudPayments | null
   /** Химикоины: null — программа выключена. */
   coins?: PublicCoins | null
+  rouletteEnabled?: boolean
 }
 
 // fresh — мимо HTTP-кеша браузера (у ответа max-age=60): перечитать после того, как
@@ -370,6 +372,36 @@ export async function getCloudPaymentsCheckoutPreview(): Promise<PublicCloudPaym
   const body = await request<DataEnvelope<PublicCloudPayments | null>>(
     `/api/admin/cloudpayments/checkout-preview`,
     { credentials: 'include', cache: 'no-store' },
+  )
+  return body.data
+}
+
+// ---------- Roulette (public, browser only) ----------
+
+// ТОЛЬКО из браузера: на публичный адрес api (NEXT_PUBLIC_API_URL) с cookie. Из серверных
+// компонентов, route handlers и server actions не вызывать — иначе req.ip будет адресом
+// контейнера web и лимит «3 спина в сутки с IP» ударит по всем покупателям сразу.
+export async function getRouletteMe(): Promise<RouletteMe> {
+  const body = await request<DataEnvelope<RouletteMe>>(
+    `/api/public/roulette/me`,
+    { credentials: 'include', cache: 'no-store' },
+    PUBLIC_API_BASE,
+  )
+  return body.data
+}
+
+/** Крутит рулетку. Ошибки: 404 (выключена), 409 roulette_browser_used, 429, 503 roulette_unavailable. */
+export async function spinRoulette(): Promise<RouletteSpinView> {
+  const body = await request<DataEnvelope<RouletteSpinView>>(
+    `/api/public/roulette/spin`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      // api пускает спин только с этим заголовком: чужой сайт за посетителя не крутит.
+      headers: { 'X-Roulette': '1' },
+    },
+    PUBLIC_API_BASE,
   )
   return body.data
 }

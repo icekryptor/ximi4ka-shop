@@ -28,6 +28,7 @@ import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashba
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
 import { formatRub } from '@/lib/stockLabel'
 import { METRIKA_GOALS, reachGoal, rememberPendingPurchase } from '@/lib/metrika'
+import { rememberRouletteOutcome } from '@/lib/rouletteOutcome'
 import { CdekDelivery } from '@/components/checkout/CdekDelivery'
 import { CisDelivery } from '@/components/checkout/CisDelivery'
 import { PromoCodeField } from '@/components/checkout/PromoCodeField'
@@ -332,6 +333,8 @@ export default function CheckoutPage() {
       const result = await submitCheckout(payload, getOrCreateIdempotencyKey())
       clearIdempotencyKey()
       saveCheckoutAccountNotice(result.account)
+      // Исход приза рулетки — для строки на странице заказа (имя приза — из ответа сервера).
+      rememberRouletteOutcome(result.orderNumber, result.roulette, result.rouletteName ?? null)
       // Состав заказа — для события purchase на странице заказа (корзина
       // сейчас очистится); персональных данных в снимке нет.
       rememberPendingPurchase(

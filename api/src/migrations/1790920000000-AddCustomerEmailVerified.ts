@@ -8,8 +8,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm'
 // потом гоняет миграции, и обычные запросы к customers не должны падать в эти секунды.
 // Читается и пишется она сырым SQL (lib/account/emailVerification.ts), с откатом на
 // прежнее поведение, пока колонки нет.
-export class AddCustomerEmailVerified1790910000000 implements MigrationInterface {
-  name = 'AddCustomerEmailVerified1790910000000'
+export class AddCustomerEmailVerified1790920000000 implements MigrationInterface {
+  name = 'AddCustomerEmailVerified1790920000000'
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

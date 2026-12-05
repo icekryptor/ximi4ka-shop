@@ -47,6 +47,7 @@ const UpdateSchema = z.object({
     .optional(),
   // Химикоины: рубильник и процент кэшбека от суммы товаров, целые 0–50.
   coinsEnabled: z.boolean().optional(),
+  rouletteEnabled: z.boolean().optional(),
   coinsCashbackPercent: z.number().int().min(0).max(50).optional(),
   // --- Marketing fields (homepage redesign) ---
   // Header promo strip text — null hides the strip in the header. 500 chars

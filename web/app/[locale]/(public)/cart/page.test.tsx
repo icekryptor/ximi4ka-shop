@@ -17,6 +17,7 @@ const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
   'gidroksid-natriya': 'Гидроксид натрия',
   'iodat-kaliya': 'Йодат калия',
+  'sernaya-kislota': 'Серная кислота',
 }
 
 // Реактивы-подарки отдаём, остальное — как при недоступном api (дозагрузка
@@ -33,12 +34,30 @@ vi.mock('@/lib/api', async (importActual) => ({
 }))
 
 beforeEach(() => {
+  rouletteMock.me = null
   window.localStorage.clear()
   resetPublicYandexPayCacheForTests()
   resetGiftAddonsCacheForTests()
   addonsMock.list = []
   settingsMock.yandexPay = null
 })
+
+const rouletteMock = vi.hoisted(() => ({
+  me: null as import('@ximi4ka-shop/shared/types/roulette').RouletteMe | null,
+}))
+vi.mock('@/lib/useRouletteMe', () => ({
+  useRouletteMe: () => ({ me: rouletteMock.me, setSpin: vi.fn(), refresh: vi.fn() }),
+}))
+
+const PRIZE_SPIN = {
+  reel: [],
+  winIndex: 44,
+  prize: { slug: 'tri-kisloti', name: 'Три кислоты', imageUrl: null, tier: 'rare' as const },
+  expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+  claimed: false,
+  attachedToAccount: true,
+  available: true,
+}
 
 afterEach(() => {
   cleanup()
@@ -131,7 +150,7 @@ describe('/cart page v3 calm', () => {
     expect(loadCart().find((i) => i.productId === 'a')?.quantity).toBe(3)
   })
 
-  it('показывает плашку подарка с тремя реактивами, когда на товары от 2900 ₽', async () => {
+  it('показывает плашку подарка с тремя реактивами, когда на товары от 3000 ₽', async () => {
     act(() => {
       saveCart(seed)
     })
@@ -142,13 +161,13 @@ describe('/cart page v3 calm', () => {
     expect(screen.getByRole('radio', { name: /Йодат калия/ })).toBeInTheDocument()
   })
 
-  it('ниже 2900 ₽ подсказывает, сколько добавить до подарка', () => {
+  it('ниже 3000 ₽ подсказывает, сколько добавить до подарка', () => {
     act(() => {
       saveCart([seed[0]!])
     })
     render(<CartPage />)
     expect(screen.queryByText('Вам подарок!')).not.toBeInTheDocument()
-    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/900\s*₽/)
+    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/1\s000\s*₽/)
   })
   it('под «Итого» — чип «4 платежа в Сплит» на сумму корзины, без скрипта Яндекса', async () => {
     settingsMock.yandexPay = { split: true, merchantId: 'merchant-public-id' }
@@ -213,7 +232,7 @@ describe('/cart: «Сделать подарком»', () => {
     })
     render(<CartPage />)
     await screen.findByRole('checkbox', { name: /Подарочная упаковка/ })
-    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё на\s*100\s₽/)
+    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё\s*200\s₽/)
     expect(screen.getByTestId('cart-total')).toHaveTextContent(/3[\s ]?000 ₽/)
   })
 
@@ -235,5 +254,22 @@ describe('/cart: «Сделать подарком»', () => {
     render(<CartPage />)
     await act(async () => {})
     expect(screen.queryByTestId('gift-addons')).not.toBeInTheDocument()
+  })
+})
+
+describe('/cart: строка приза рулетки', () => {
+  it('есть спин, база 4500 ₽ — «будет в заказе»', () => {
+    act(() => saveCart(seed))
+    rouletteMock.me = { rouletteEnabled: true, spin: PRIZE_SPIN }
+    render(<CartPage />)
+    expect(screen.getByTestId('roulette-prize-row')).toHaveTextContent(
+      'Приз Три кислоты будет в заказе',
+    )
+  })
+
+  it('нет спина — строки нет', () => {
+    act(() => saveCart(seed))
+    render(<CartPage />)
+    expect(screen.queryByTestId('roulette-prize-row')).not.toBeInTheDocument()
   })
 })
