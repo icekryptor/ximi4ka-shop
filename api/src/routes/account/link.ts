@@ -8,6 +8,7 @@ import { EmailStartSchema, EmailVerifySchema } from './schemas.js'
 import { sendLoginCode, setTelegramPollCookie } from './auth.js'
 import { verifyEmailCode } from '../../lib/account/emailCodes.js'
 import { attachEmail } from '../../lib/account/customers.js'
+import { isEmailVerified, markEmailVerified } from '../../lib/account/emailVerification.js'
 import { createTelegramLoginRequest } from '../../lib/account/telegramLogin.js'
 import { getLoginBot, isLoginBotUsable } from '../../lib/telegram/loginBot.js'
 
@@ -44,6 +45,8 @@ export function createAccountLinkRouter(): Router {
             : badRequest('code_expired', 'Код устарел — запросите новый')
         }
         await AppDataSource.transaction((em) => attachEmail(em, req.customer!.id, email))
+        // Адрес подтверждён кодом — в том числе у аккаунта из чекаута.
+        await markEmailVerified(req.customer!.id)
         res.json({ data: { ok: true } })
       } catch (err) {
         next(err)
@@ -56,6 +59,14 @@ export function createAccountLinkRouter(): Router {
     rateLimit({ limit: 30, windowMs: 60 * 60 * 1000 }),
     async (req, res, next) => {
       try {
+        // Аккаунт из чекаута с чужим адресом не должен обзавестись вторым способом
+        // входа, который переживёт подтверждение почты настоящим владельцем.
+        if (!(await isEmailVerified(req.customer!.id)))
+          throw new ApiError(
+            403,
+            'email_unverified',
+            'Сначала подтвердите почту: войдите по коду из письма',
+          )
         const bot = getLoginBot()
         if (!isLoginBotUsable(bot))
           throw new ApiError(503, 'telegram_login_unavailable', 'Вход через Telegram недоступен')

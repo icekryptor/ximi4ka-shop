@@ -30,6 +30,11 @@ export interface LastDelivery {
 export interface CustomerProfile {
   id: string
   email: string | null
+  /**
+   * false — аккаунт заведён галочкой в чекауте и почта ещё не подтверждена кодом:
+   * старые заказы не подтянуты, Telegram и вход на платформу недоступны до входа кодом.
+   */
+  emailVerified: boolean
   telegramUsername: string | null
   hasTelegram: boolean
   name: string | null

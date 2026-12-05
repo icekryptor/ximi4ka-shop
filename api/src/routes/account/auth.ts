@@ -31,6 +31,10 @@ import { maskEmail } from '../../lib/mail/mailer.js'
 import { Customer } from '../../entities/Customer.js'
 import { CustomerEmailCode } from '../../entities/CustomerEmailCode.js'
 import { MoreThan } from 'typeorm'
+import {
+  markEmailVerified,
+  revokeAllCustomerSessions,
+} from '../../lib/account/emailVerification.js'
 import { createLoginChallenge, verifyLoginAltcha } from '../../lib/account/altcha.js'
 import {
   consumeConfirmedRequest,
@@ -38,7 +42,8 @@ import {
 } from '../../lib/account/telegramLogin.js'
 import { findCustomerSession } from '../../lib/account/session.js'
 import { attachSpinOnLogin } from '../../lib/roulette/visitorSpins.js'
-import { TG_LOGIN_TTL_MS, TG_POLL_COOKIE } from './constants.js'
+import { EMAIL_CODE_TTL_MS, TG_LOGIN_TTL_MS, TG_POLL_COOKIE } from './constants.js'
+import { loginCodeEmail } from '../../lib/mail/loginCodeEmail.js'
 
 // Выпуск кода и письмо. Бросает ApiError: 503 — почта не настроена, 429 —
 // лимит (со Retry-After на res, если он передан), 502 — SMTP не принял
@@ -84,14 +89,15 @@ export async function sendLoginCode(email: string, res?: Response): Promise<void
     )
   }
   try {
-    await mailer.send({
-      to: email,
-      // Код — не в теме (глобальные ограничения §код в логах): тема письма
-      // может осесть в истории уведомлений почтового клиента без шифрования.
-      subject: 'Код для входа на ximi4ka.ru',
-      text: `Код для входа на ximi4ka.ru: ${issued.code}\n\nОн действует 10 минут. Если вы не запрашивали код, просто удалите это письмо.`,
-      html: `<p>Код для входа на ximi4ka.ru:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${issued.code}</p><p>Он действует 10 минут. Если вы не запрашивали код, просто удалите это письмо.</p>`,
-    })
+    await mailer.send(
+      loginCodeEmail({
+        to: email,
+        code: issued.code,
+        codeId: issued.id,
+        ttlMinutes: Math.round(EMAIL_CODE_TTL_MS / 60_000),
+        replyTo: process.env.MAIL_REPLY_TO?.trim() || null,
+      }),
+    )
     recordMailSuccess()
   } catch (err) {
     recordMailFailure(err)
@@ -190,7 +196,7 @@ export function createAccountAuthRouter(): Router {
     rateLimit({ limit: 60, windowMs: 15 * 60 * 1000 }),
     async (req, res, next) => {
       try {
-        const { email, code } = EmailVerifySchema.parse(req.body)
+        const { email, code, remember } = EmailVerifySchema.parse(req.body)
         const result = await verifyEmailCode(email, code)
         if (!result.ok) {
           throw result.reason === 'invalid_code'
@@ -203,7 +209,10 @@ export function createAccountAuthRouter(): Router {
           await em.getRepository(Customer).update({ id: c.id }, { lastLoginAt: new Date() })
           return c
         })
-        await startCustomerSession(req, res, customer.id)
+        // Аккаунт из чекаута: код доказал владение адресом. Прежние сессии гасим —
+        // если адрес в чекауте вводил чужой человек, его доступ на этом кончается.
+        if (await markEmailVerified(customer.id)) await revokeAllCustomerSessions(customer.id)
+        await startCustomerSession(req, res, customer.id, { remember })
         // Спин рулетки этого браузера — к аккаунту; сбой не ломает вход.
         await attachSpinOnLogin(req, customer.id)
         res.json({ data: { ok: true } })
@@ -275,7 +284,8 @@ export function createAccountAuthRouter(): Router {
             firstName: r.telegramFirstName,
           }),
         )
-        await startCustomerSession(req, res, customer.id)
+        // ?remember=0 — «Запомнить меня» снята (опрос шлёт её вместе со статусом).
+        await startCustomerSession(req, res, customer.id, { remember: req.query.remember !== '0' })
         await attachSpinOnLogin(req, customer.id)
         res.json({ data: { status: 'ok' } })
       } catch (err) {

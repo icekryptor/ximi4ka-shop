@@ -3,6 +3,7 @@ import { IsNull, MoreThan } from 'typeorm'
 import { AppDataSource } from '../../config/dataSource.js'
 import { CustomerEmailCode } from '../../entities/CustomerEmailCode.js'
 import {
+  EMAIL_CODE_ACTIVE_MAX,
   EMAIL_CODE_MAX_ATTEMPTS,
   EMAIL_CODE_TTL_MS,
   EMAIL_MAX_PER_HOUR,
@@ -57,26 +58,35 @@ export async function discardEmailCode(id: string): Promise<void> {
   await AppDataSource.getRepository(CustomerEmailCode).delete({ id })
 }
 
-// Проверяется только последний неиспользованный код адреса. Попытка
-// списывается атомарно ДО сравнения: параллельные подборы не обойдут лимит.
+// Действуют несколько последних неиспользованных кодов адреса (EMAIL_CODE_ACTIVE_MAX),
+// а не только самый свежий. Письма идут с задержкой и попадают в «Спам»: покупатель
+// жмёт «Отправить ещё раз», потом находит ПЕРВОЕ письмо — а Gmail к тому же склеивает
+// письма с одинаковой темой в одну цепочку и показывает сверху старое. Раньше такой
+// код отвечал «Неверный код», хотя был настоящим (жалоба 04.12.2026).
+//
+// Попытки — общие на адрес: списываются атомарно у самого свежего кода ДО сравнения,
+// так что параллельные подборы не обойдут лимит. Исчерпан лимит — гаснут все коды.
+// При успехе гаснут тоже все: ни одним из них больше не войти.
 export async function verifyEmailCode(
   email: string,
   code: string,
   now = new Date(),
 ): Promise<VerifyCodeResult> {
   const repo = AppDataSource.getRepository(CustomerEmailCode)
-  const row = await repo.findOne({
-    where: { email, consumedAt: IsNull() },
+  const active = await repo.find({
+    where: { email, consumedAt: IsNull(), expiresAt: MoreThan(now) },
     order: { createdAt: 'DESC' },
+    take: EMAIL_CODE_ACTIVE_MAX,
   })
-  if (!row) return { ok: false, reason: 'code_expired' }
+  if (active.length === 0) return { ok: false, reason: 'code_expired' }
+  const newest = active[0]
 
   const bumped = await repo
     .createQueryBuilder()
     .update(CustomerEmailCode)
     .set({ attempts: () => 'attempts + 1' })
     .where('id = :id AND attempts < :max AND consumed_at IS NULL AND expires_at > :now', {
-      id: row.id,
+      id: newest.id,
       max: EMAIL_CODE_MAX_ATTEMPTS,
       now,
     })
@@ -85,20 +95,35 @@ export async function verifyEmailCode(
   const rows = bumped.raw as Array<{ attempts: number }>
   if (rows.length !== 1) return { ok: false, reason: 'code_expired' }
 
-  const a = Buffer.from(hashCode(row.id, code))
-  const b = Buffer.from(row.codeHash)
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  const matched = active.find((row) => {
+    const a = Buffer.from(hashCode(row.id, code))
+    const b = Buffer.from(row.codeHash)
+    return a.length === b.length && timingSafeEqual(a, b)
+  })
+  if (!matched) {
     const left = EMAIL_CODE_MAX_ATTEMPTS - rows[0].attempts
-    return left > 0
-      ? { ok: false, reason: 'invalid_code', attemptsLeft: left }
-      : { ok: false, reason: 'code_expired' }
+    if (left > 0) return { ok: false, reason: 'invalid_code', attemptsLeft: left }
+    await consumeAll(email, now)
+    return { ok: false, reason: 'code_expired' }
   }
 
+  // Гонка двух вкладок с одним кодом: войдёт только та, что погасила его первой.
   const consumed = await repo
     .createQueryBuilder()
     .update(CustomerEmailCode)
     .set({ consumedAt: now })
-    .where('id = :id AND consumed_at IS NULL', { id: row.id })
+    .where('id = :id AND consumed_at IS NULL', { id: matched.id })
     .execute()
-  return consumed.affected === 1 ? { ok: true } : { ok: false, reason: 'code_expired' }
+  if (consumed.affected !== 1) return { ok: false, reason: 'code_expired' }
+  await consumeAll(email, now)
+  return { ok: true }
+}
+
+async function consumeAll(email: string, now: Date): Promise<void> {
+  await AppDataSource.getRepository(CustomerEmailCode)
+    .createQueryBuilder()
+    .update(CustomerEmailCode)
+    .set({ consumedAt: now })
+    .where('email = :email AND consumed_at IS NULL', { email })
+    .execute()
 }

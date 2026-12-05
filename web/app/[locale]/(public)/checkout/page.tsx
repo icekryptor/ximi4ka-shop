@@ -12,6 +12,7 @@ import type {
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
 import { findPromo, promoDiscountRub, type Promo } from '@ximi4ka-shop/shared/types/promo'
 import { getMeOrNull } from '@/lib/accountApi'
+import { saveCheckoutAccountNotice } from '@/lib/checkoutAccountNotice'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
 import { useCart } from '@/lib/cart'
 import { giftRemainingRub, saveGiftChoice, useGiftChoice } from '@/lib/gift'
@@ -181,6 +182,8 @@ export default function CheckoutPage() {
   // Вошедшему покупателю — контакты и доставка из профиля; гостю — подсказка
   // войти. undefined — ещё не знаем (подсказку не мигаем).
   const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined)
+  // Галочка «Создать личный кабинет» — только гостю; аккаунт заводится по почте.
+  const [createAccount, setCreateAccount] = useState(true)
   const applyLastDelivery = delivery.applyLastDelivery
   useEffect(() => {
     if (!hydrated) return
@@ -319,6 +322,7 @@ export default function CheckoutPage() {
       },
       ...(trap !== '' ? { hp_check: trap } : {}),
       ...(attribution ? { attribution } : {}),
+      ...(signedIn === false && createAccount && email !== '' ? { createAccount: true } : {}),
     }
 
     setSubmitting(true)
@@ -328,6 +332,7 @@ export default function CheckoutPage() {
       // the same one, so the server never creates a duplicate order.
       const result = await submitCheckout(payload, getOrCreateIdempotencyKey())
       clearIdempotencyKey()
+      saveCheckoutAccountNotice(result.account)
       // Исход приза рулетки — для строки на странице заказа (имя приза — из ответа сервера).
       rememberRouletteOutcome(result.orderNumber, result.roulette, result.rouletteName ?? null)
       // Состав заказа — для события purchase на странице заказа (корзина
@@ -542,6 +547,24 @@ export default function CheckoutPage() {
                     className={FIELD_CLASS}
                   />
                   {errors.email && <p className={ERROR_CLASS}>{errors.email}</p>}
+                  {signedIn === false && (
+                    <label className="flex items-start gap-3 text-sm text-[var(--color-lj-ink)] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={createAccount}
+                        onChange={(e) => setCreateAccount(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-lj-brand)]"
+                      />
+                      <span>
+                        Создать личный кабинет — заказ и его статус будут в нём
+                        {createAccount && fields.email.trim() === '' && (
+                          <span className="block opacity-60">
+                            Укажите почту — кабинет заведём на неё
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-2">

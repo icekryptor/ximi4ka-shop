@@ -16,7 +16,11 @@ export default async function AccountLoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const next = safeNext((await searchParams).next)
-  if (await fetchCurrentCustomer()) redirect(next)
+  const current = await fetchCurrentCustomer()
+  // Аккаунт из чекаута с неподтверждённой почтой сюда присылает вход на платформу
+  // (api/routes/account/sso.ts) и плашка в кабинете: показываем форму кода, а не редирект.
+  const pendingEmail = current && !current.emailVerified ? current.email : null
+  if (current && !pendingEmail) redirect(next)
   const config = await fetchAuthConfigServer()
   const ssoClient = ssoClientLabel(next)
   return (
@@ -30,7 +34,7 @@ export default async function AccountLoginPage({
             Один аккаунт ximi4ka для магазина и {ssoClient}. После входа вернём вас обратно.
           </p>
         )}
-        <LoginPanel next={next} config={config} />
+        <LoginPanel next={next} config={config} pendingEmail={pendingEmail} />
       </div>
     </section>
   )

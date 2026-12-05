@@ -14,7 +14,13 @@ import { setCdekClientForTests } from '../lib/cdek/index.js'
 import { clearCdekLocationCache } from '../lib/cdek/locations.js'
 import { setMailerForTests } from '../lib/mail/mailer.js'
 import { cashbackCoins } from '@ximi4ka-shop/shared/types/coins'
-import { loginAsCustomer, resetAccountTables, setCoinsProgram } from './testUtils.js'
+import {
+  customerAuthFrom,
+  customerHeaders,
+  loginAsCustomer,
+  resetAccountTables,
+  setCoinsProgram,
+} from './testUtils.js'
 
 // TBankProvider (когда его строит getPaymentProvider()) по умолчанию ходит
 // через tbankFetch (undici + доверие корню Минцифры), а не через глобальный
@@ -1305,6 +1311,104 @@ describe('checkout и личный кабинет', () => {
     })
     expect(order.customerId).toBe(c.id)
     expect(order.placedSignedIn).toBe(false)
+  })
+
+  describe('галочка «Создать личный кабинет»', () => {
+    const emailVerifiedOf = async (id: string) =>
+      (await AppDataSource.query('SELECT email_verified FROM customers WHERE id = $1', [id]))[0]
+        .email_verified as boolean
+
+    async function placeWithAccount(app: ReturnType<typeof createApp>, email = 'new@example.com') {
+      const product = await seedProduct()
+      const body = {
+        ...checkoutBody([{ productId: product.id, quantity: 1 }]),
+        createAccount: true,
+      }
+      body.customer.email = email
+      return request(app).post('/api/checkout').send(body)
+    }
+
+    it('новая почта — аккаунт с неподтверждённой почтой, заказ в нём, браузер вошёл', async () => {
+      const app = createApp()
+      const res = await placeWithAccount(app, 'New@Example.com')
+      expect(res.status).toBe(201)
+      expect(res.body.data.account).toBe('created')
+      const c = await AppDataSource.getRepository(Customer).findOneByOrFail({
+        email: 'new@example.com',
+      })
+      expect(c.name).toBe('Иван Иванов')
+      expect(await emailVerifiedOf(c.id)).toBe(false)
+      const order = await AppDataSource.getRepository(Order).findOneByOrFail({
+        orderNumber: res.body.data.orderNumber,
+      })
+      expect(order.customerId).toBe(c.id)
+      expect(order.placedSignedIn).toBe(true)
+
+      const auth = customerAuthFrom(res.headers['set-cookie'])
+      const me = await request(app).get('/api/account/me').set(customerHeaders(auth))
+      expect(me.status).toBe(200)
+      expect(me.body.data).toMatchObject({ email: 'new@example.com', emailVerified: false })
+      // Привязать Telegram до подтверждения почты нельзя.
+      const tg = await request(app)
+        .post('/api/account/link/telegram/start')
+        .set(customerHeaders(auth))
+      expect(tg.status).toBe(403)
+      expect(tg.body.error.code).toBe('email_unverified')
+    })
+
+    it('почта уже занята — не входим, отвечаем exists', async () => {
+      const app = createApp()
+      await AppDataSource.getRepository(Customer).save({ email: 'ivan@example.com' })
+      const res = await placeWithAccount(app, 'ivan@example.com')
+      expect(res.body.data.account).toBe('exists')
+      const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? [])
+      expect(cookies.some((c) => c.startsWith('ximi4ka_customer_session='))).toBe(false)
+      expect(await AppDataSource.getRepository(Customer).count()).toBe(1)
+    })
+
+    it('без галочки — как раньше: аккаунт не создаётся, поля account нет', async () => {
+      const app = createApp()
+      const product = await seedProduct()
+      const body = checkoutBody([{ productId: product.id, quantity: 1 }])
+      body.customer.email = 'new@example.com'
+      const res = await request(app).post('/api/checkout').send(body)
+      expect(res.body.data.account).toBeUndefined()
+      expect(await AppDataSource.getRepository(Customer).count()).toBe(0)
+    })
+
+    // Чужой человек ввёл адрес жертвы с галочкой: следующие гостевые заказы на этот
+    // адрес к его аккаунту не прилипают, а вход жертвы по коду выкидывает его.
+    it('неподтверждённый аккаунт не забирает гостевые заказы; вход кодом гасит чужую сессию', async () => {
+      const app = createApp()
+      const placed = await placeWithAccount(app, 'victim@example.com')
+      const intruder = customerAuthFrom(placed.headers['set-cookie'])
+      const c = await AppDataSource.getRepository(Customer).findOneByOrFail({
+        email: 'victim@example.com',
+      })
+
+      const product = await seedProduct()
+      const guestBody = checkoutBody([{ productId: product.id, quantity: 1 }])
+      guestBody.customer.email = 'victim@example.com'
+      const guest = await request(app).post('/api/checkout').send(guestBody)
+      const guestOrder = await AppDataSource.getRepository(Order).findOneByOrFail({
+        orderNumber: guest.body.data.orderNumber,
+      })
+      expect(guestOrder.customerId).toBeNull()
+
+      const owner = await loginAsCustomer(app, 'victim@example.com')
+      expect(await emailVerifiedOf(c.id)).toBe(true)
+      expect(
+        (await request(app).get('/api/account/me').set(customerHeaders(intruder))).status,
+      ).toBe(401)
+      expect((await request(app).get('/api/account/me').set(customerHeaders(owner))).status).toBe(
+        200,
+      )
+      // Гостевой заказ подтянулся к подтверждённому владельцу.
+      const claimed = await AppDataSource.getRepository(Order).findOneByOrFail({
+        id: guestOrder.id,
+      })
+      expect(claimed.customerId).toBe(c.id)
+    })
   })
 
   it('без сессии и с незнакомым email — гостевой заказ, аккаунт не создаётся', async () => {

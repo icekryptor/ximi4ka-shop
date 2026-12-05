@@ -100,9 +100,81 @@ describe('вход по email', () => {
     expect((await verify(code)).body.error.code).toBe('code_expired')
 
     await AppDataSource.getRepository(CustomerEmailCode).clear()
-    const issued = await issueEmailCode(EMAIL, new Date(Date.now() - 11 * 60_000))
+    const issued = await issueEmailCode(EMAIL, new Date(Date.now() - 16 * 60_000))
     if (!issued.ok) throw new Error('не выпустился')
     expect((await verify(issued.code)).body.error.code).toBe('code_expired')
+  })
+
+  // Жалоба 04.12.2026: письмо задержалось, покупатель нажал «Отправить ещё раз» и ввёл
+  // код из ПЕРВОГО письма — раньше это был «Неверный код».
+  it('после повторной отправки подходит и код из первого письма; вход гасит все коды', async () => {
+    const first = await issueEmailCode(EMAIL, new Date(Date.now() - 2 * 61_000))
+    const second = await issueEmailCode(EMAIL, new Date(Date.now() - 61_000))
+    if (!first.ok || !second.ok) throw new Error('не выпустились')
+    expect((await verify(first.code)).status).toBe(200)
+    expect((await verify(second.code)).body.error.code).toBe('code_expired')
+  })
+
+  it('принимаются только последние 3 кода; попытки общие на адрес', async () => {
+    const t0 = Date.now() - 5 * 61_000
+    const codes: string[] = []
+    for (let i = 0; i < 4; i++) {
+      const r = await issueEmailCode(EMAIL, new Date(t0 + i * 61_000))
+      if (!r.ok) throw new Error('не выпустился')
+      codes.push(r.code)
+    }
+    // Самый старый (4-й с конца) уже не действует, но попытку тратит.
+    const oldest = await verify(codes[0])
+    if (![codes[1], codes[2], codes[3]].includes(codes[0])) {
+      expect(oldest.body.error).toMatchObject({
+        code: 'invalid_code',
+        details: { attemptsLeft: 4 },
+      })
+    }
+    expect((await verify(codes[1])).status).toBe(200)
+  })
+
+  it('письмо: полноценный HTML, подвал отправителя, заголовки автописьма', async () => {
+    vi.stubEnv('MAIL_REPLY_TO', 'help@ximi4ka.ru')
+    try {
+      await start()
+      const sent = mailer.sent.at(-1)!
+      const code = mailer.lastCodeFor(EMAIL)!
+      expect(sent.html).toMatch(/^<!DOCTYPE html>/)
+      expect(sent.html).toContain(code)
+      expect(sent.text).toContain('15 минут')
+      expect(sent.text).toContain('Химичка')
+      expect(sent.replyTo).toBe('help@ximi4ka.ru')
+      expect(sent.headers).toMatchObject({ 'Auto-Submitted': 'auto-generated' })
+      expect(sent.headers?.['X-Entity-Ref-ID']).toMatch(/^[0-9a-f-]{36}$/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('«Запомнить меня» снята — cookie сессии без срока, сессия на сутки', async () => {
+    await start()
+    const res = await request(app)
+      .post('/api/account/auth/email/verify')
+      .send({ email: EMAIL, code: mailer.lastCodeFor(EMAIL)!, remember: false })
+    expect(res.status).toBe(200)
+    const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? [])
+    const session = cookies.find((c) => c.startsWith('ximi4ka_customer_session='))!
+    expect(session).not.toMatch(/Max-Age|Expires/i)
+    const [row] = await AppDataSource.query(
+      'SELECT expires_at FROM customer_sessions ORDER BY created_at DESC LIMIT 1',
+    )
+    const ttl = new Date(row.expires_at).getTime() - Date.now()
+    expect(ttl).toBeLessThanOrEqual(24 * 60 * 60 * 1000)
+    expect(ttl).toBeGreaterThan(23 * 60 * 60 * 1000)
+  })
+
+  it('по умолчанию сессию запоминаем на 60 дней', async () => {
+    await start()
+    const res = await verify(mailer.lastCodeFor(EMAIL)!)
+    const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? [])
+    const session = cookies.find((c) => c.startsWith('ximi4ka_customer_session='))!
+    expect(session).toMatch(/Max-Age=5184000/)
   })
 
   it('подтягивает старые заказы с тем же email, пустой email и чужие не трогает', async () => {

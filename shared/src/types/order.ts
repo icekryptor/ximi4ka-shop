@@ -231,6 +231,8 @@ export interface CheckoutRequest {
   giftMessage?: string
   /** Способ оплаты; не указан или tbank — как раньше. Недоступный Яндекс сервер отклоняет 400. */
   paymentMethod?: CheckoutPaymentMethod
+  /** Галочка «Создать личный кабинет»: гостю с почтой сервер заведёт аккаунт и войдёт в него. */
+  createAccount?: boolean
   customer: { name: string; phone: string; email?: string; telegram?: string }
   // Куда везём — из виджета СДЭК (см. DeliveryDestination) + комментарий.
   delivery: CheckoutDelivery
@@ -245,11 +247,19 @@ export interface CheckoutResponse {
   paymentUrl: string | null
   /** Секрет заказа для ссылки на его страницу: `/order/<номер>?t=<токен>`. */
   publicToken: string
+  /**
+   * Итог галочки «Создать личный кабинет»: created — аккаунт заведён и браузер в нём;
+   * exists — на эту почту аккаунт уже есть, заказ появится в нём после входа.
+   * Нет поля — галочки не было (или покупатель уже вошёл, или нет почты).
+   */
+  account?: CheckoutAccountOutcome
   /** Приз рулетки: только если у вошедшего покупателя был неиспользованный спин. */
   roulette?: RouletteCheckoutOutcome
   /** Имя приза из строки заказа — только при `roulette: 'applied'`. */
   rouletteName?: string
 }
+
+export type CheckoutAccountOutcome = 'created' | 'exists'
 
 /** Трек СДЭК на странице заказа; pending — заказ ещё регистрируется в СДЭК. */
 export interface PublicOrderShipment {

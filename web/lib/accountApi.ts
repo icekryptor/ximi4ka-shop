@@ -70,10 +70,12 @@ export async function startEmailLogin(email: string): Promise<void> {
   const altcha = btoa(JSON.stringify({ challenge, solution }))
   return post<void>('/api/account/auth/email/start', { email, altcha })
 }
-export const verifyEmailLogin = (email: string, code: string) =>
-  post<{ ok: true }>('/api/account/auth/email/verify', { email, code })
+// remember — галочка «Запомнить меня»: без неё сессия живёт до закрытия браузера.
+export const verifyEmailLogin = (email: string, code: string, remember = true) =>
+  post<{ ok: true }>('/api/account/auth/email/verify', { email, code, remember })
 export const startTelegramLogin = () => post<TelegramLoginStart>('/api/account/auth/telegram/start')
-export const pollTelegramLogin = () => call<TelegramLoginPoll>('/api/account/auth/telegram/status')
+export const pollTelegramLogin = (remember = true) =>
+  call<TelegramLoginPoll>(`/api/account/auth/telegram/status${remember ? '' : '?remember=0'}`)
 export const logout = () => post<void>('/api/account/auth/logout')
 
 export const getMe = () => call<CustomerProfile>('/api/account/me')

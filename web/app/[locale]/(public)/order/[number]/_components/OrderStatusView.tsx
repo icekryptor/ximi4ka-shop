@@ -5,6 +5,7 @@ import Link from 'next/link'
 import type { PaymentProvider, PublicOrderStatus } from '@ximi4ka-shop/shared'
 import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
 import { MaterialsDownloads } from '@/components/MaterialsDownloads'
+import { CheckoutAccountNotice } from './CheckoutAccountNotice'
 import { ApiError, getOrderStatus } from '@/lib/api'
 import { orderMaterialDownloadUrl } from '@/lib/materialUrls'
 import { formatRub } from '@/lib/stockLabel'
@@ -249,6 +250,7 @@ export function OrderStatusView({
                 </p>
               )}
             </div>
+            <CheckoutAccountNotice />
           </header>
         ) : (
           <header className="mb-12">
