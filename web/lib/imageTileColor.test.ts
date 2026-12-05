@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { relativeLuminance, sampleEdgeColors, tileColorFromEdges } from './imageTileColor'
+import {
+  averageEdgePatches,
+  relativeLuminance,
+  sampleEdgeColors,
+  tileColorFromEdges,
+} from './imageTileColor'
 
 describe('tileColorFromEdges', () => {
   it('градиент слева направо между пробами, каналы округлены', () => {
@@ -51,6 +56,35 @@ describe('relativeLuminance', () => {
   it('белый — 1, чёрный — 0', () => {
     expect(relativeLuminance([255, 255, 255])).toBeCloseTo(1)
     expect(relativeLuminance([0, 0, 0])).toBe(0)
+  })
+})
+
+describe('averageEdgePatches', () => {
+  // Картинка size×size: левая половина одного цвета, правая другого, белая
+  // полоса у самого правого края (как светлый угол рендера) и прозрачный
+  // угол слева внизу.
+  function picture(size: number) {
+    const data = new Uint8ClampedArray(size * size * 4)
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4
+        const color =
+          x >= size - 1 ? [255, 255, 255] : x < size / 2 ? [200, 100, 170] : [210, 112, 180]
+        data.set([...color, x === 0 && y > size * 0.8 ? 0 : 255], i)
+      }
+    }
+    return data
+  }
+
+  it('берёт цвета проб у краёв, не захватывая самый край и прозрачные углы', () => {
+    expect(averageEdgePatches(picture(32), 32)).toEqual({
+      left: [200, 100, 170],
+      right: [210, 112, 180],
+    })
+  })
+
+  it('проба целиком прозрачная — null', () => {
+    expect(averageEdgePatches(new Uint8ClampedArray(32 * 32 * 4), 32)).toBeNull()
   })
 })
 

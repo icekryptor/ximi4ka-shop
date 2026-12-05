@@ -81,28 +81,70 @@ export function tileColorFromEdges(left: Rgb, right: Rgb): TileColor {
 // бывают скруглённые прозрачные углы), по высоте 84–92%, ниже тени склянки.
 const PATCH = { inset: 0.08, width: 0.2, top: 0.84, height: 0.08 }
 
+// Картинка сжимается целиком до SAMPLE×SAMPLE, пробы усредняются вручную.
+// Сжимать сразу каждую пробу в один пиксель (drawImage с исходным
+// прямоугольником) нельзя: Chrome берёт не среднее по прямоугольнику, и правая
+// проба на проде выходила заметно светлее картинки.
+const SAMPLE = 32
+
+function averagePatch(
+  data: ArrayLike<number>,
+  size: number,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+): Rgb | null {
+  let r = 0
+  let g = 0
+  let b = 0
+  let weight = 0
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      const i = (y * size + x) * 4
+      const a = data[i + 3]
+      r += data[i] * a
+      g += data[i + 1] * a
+      b += data[i + 2] * a
+      weight += a
+    }
+  }
+  if (!weight) return null
+  return [Math.round(r / weight), Math.round(g / weight), Math.round(b / weight)]
+}
+
+/**
+ * Средний цвет проб у левого и правого краёв низа по RGBA-пикселям квадратной
+ * картинки size×size. Прозрачные пиксели не учитываются; null — проба целиком
+ * прозрачная.
+ */
+export function averageEdgePatches(
+  data: ArrayLike<number>,
+  size: number,
+): { left: Rgb; right: Rgb } | null {
+  const pw = Math.max(1, Math.round(size * PATCH.width))
+  const ph = Math.max(1, Math.round(size * PATCH.height))
+  const y = Math.round(size * PATCH.top)
+  const inset = Math.round(size * PATCH.inset)
+  const left = averagePatch(data, size, inset, y, pw, ph)
+  const right = averagePatch(data, size, size - inset - pw, y, pw, ph)
+  return left && right ? { left, right } : null
+}
+
 /**
  * Цвет фона у левого и правого краёв низа загруженной картинки. null — картинка
  * ещё не загружена, нет canvas (тесты) или пиксели читать нельзя (чужой домен).
  */
 export function sampleEdgeColors(img: HTMLImageElement): { left: Rgb; right: Rgb } | null {
-  const w = img.naturalWidth
-  const h = img.naturalHeight
-  if (!w || !h) return null
+  if (!img.naturalWidth || !img.naturalHeight) return null
   try {
     const canvas = document.createElement('canvas')
-    canvas.width = 2
-    canvas.height = 1
+    canvas.width = SAMPLE
+    canvas.height = SAMPLE
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return null
-    const pw = Math.max(1, Math.round(w * PATCH.width))
-    const ph = Math.max(1, Math.round(h * PATCH.height))
-    const y = Math.round(h * PATCH.top)
-    // Каждая проба сжимается в один пиксель — браузер усредняет сам.
-    ctx.drawImage(img, Math.round(w * PATCH.inset), y, pw, ph, 0, 0, 1, 1)
-    ctx.drawImage(img, w - Math.round(w * PATCH.inset) - pw, y, pw, ph, 1, 0, 1, 1)
-    const d = ctx.getImageData(0, 0, 2, 1).data
-    return { left: [d[0], d[1], d[2]], right: [d[4], d[5], d[6]] }
+    ctx.drawImage(img, 0, 0, SAMPLE, SAMPLE)
+    return averageEdgePatches(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data, SAMPLE)
   } catch {
     return null
   }
