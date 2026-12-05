@@ -58,36 +58,37 @@ export default function CartPage() {
                 <li
                   key={item.productId}
                   data-testid={`cart-page-item-${item.productId}`}
-                  className="grid grid-cols-[1fr_auto] gap-6 py-6 border-b border-[var(--color-lj-rule)] items-center"
+                  // Мобайл: название и цена за штуку — каждое на всю ширину, под ними
+                  // степпер, сумма и крестик. С sm — название и цена слева, управление
+                  // справа по центру обеих строк.
+                  className="grid grid-cols-[auto_1fr_auto] gap-x-4 gap-y-2 py-6 border-b border-[var(--color-lj-rule)] items-center sm:grid-cols-[1fr_auto_auto_auto] sm:gap-x-6"
                 >
-                  <div className="flex flex-col gap-2 min-w-0">
-                    <Link
-                      href={`/product/${item.slug}`}
-                      className="font-lj-display text-xl tracking-[-0.025em] text-[var(--color-lj-ink)] hover:text-[var(--color-lj-brand-deep)] truncate font-semibold"
-                    >
-                      {item.name}
-                    </Link>
-                    <p className="font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] opacity-60">
-                      {formatRub(item.priceRub)} за шт.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 flex-wrap justify-end">
+                  <Link
+                    href={`/product/${item.slug}`}
+                    className="col-span-3 min-w-0 font-lj-display text-xl tracking-[-0.025em] text-[var(--color-lj-ink)] hover:text-[var(--color-lj-brand-deep)] font-semibold sm:col-span-1 sm:col-start-1 sm:row-start-1 sm:truncate"
+                  >
+                    {item.name}
+                  </Link>
+                  <p className="col-span-3 font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] opacity-60 sm:col-span-1 sm:col-start-1 sm:row-start-2">
+                    {formatRub(item.priceRub)} за шт.
+                  </p>
+                  <div className="mt-2 sm:mt-0 sm:col-start-2 sm:row-start-1 sm:row-span-2">
                     <QuantityStepperLJ
                       value={item.quantity}
                       onChange={(qty) => setQty(item.productId, qty)}
                     />
-                    <span className="font-lj-display text-2xl tracking-[-0.04em] min-w-[7rem] text-right text-[var(--color-lj-ink)] font-semibold">
-                      {formatRub(item.priceRub * item.quantity)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => remove(item.productId)}
-                      aria-label={`Удалить ${item.name}`}
-                      className="font-lj-mono text-[var(--color-lj-ink)] opacity-60 hover:opacity-100 hover:text-[var(--color-stock-danger)] text-2xl leading-none px-2"
-                    >
-                      ×
-                    </button>
                   </div>
+                  <span className="mt-2 font-lj-display text-2xl tracking-[-0.04em] text-right whitespace-nowrap text-[var(--color-lj-ink)] font-semibold sm:mt-0 sm:min-w-[7rem] sm:col-start-3 sm:row-start-1 sm:row-span-2">
+                    {formatRub(item.priceRub * item.quantity)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => remove(item.productId)}
+                    aria-label={`Удалить ${item.name}`}
+                    className="mt-2 font-lj-mono text-[var(--color-lj-ink)] opacity-60 hover:opacity-100 hover:text-[var(--color-stock-danger)] text-2xl leading-none px-2 sm:mt-0 sm:col-start-4 sm:row-start-1 sm:row-span-2"
+                  >
+                    ×
+                  </button>
                 </li>
               ))}
             </ul>
