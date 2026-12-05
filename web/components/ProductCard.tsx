@@ -128,6 +128,12 @@ export function ProductCard({
           aria-hidden
           className="x-aurora x-aurora-calm pointer-events-none absolute inset-0 -z-10 rounded-[var(--x-radius-lg)]"
         />
+        {/* Новогодний иней: виден только в сезон (html[data-new-year]). Лежит над
+            фоном, но под набором и стеклом — набор стоит «в снегу». */}
+        <div
+          aria-hidden
+          className="x-frost-layer pointer-events-none absolute inset-0 -z-10 rounded-[var(--x-radius-lg)]"
+        />
         {!cutout && images.length === 0 ? (
           <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
         ) : (

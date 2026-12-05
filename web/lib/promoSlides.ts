@@ -27,7 +27,19 @@ export interface PromoSlide {
   /** Тройная схема дизайн-системы (data-theme из design-tokens/tokens.css):
    *  подложка баннера — её градиент --theme-gradient. */
   theme: string
+  /** Своя подложка вместо градиента схемы — когда градиент схемы выбивается из
+   *  соседних слайдов. */
+  background?: string
 }
+
+/** Подложка слайда ОГЭ. Градиент схемы «oge» (синий акцент → лаймовая середина)
+ *  выбивался из соседних фиолетовых слайдов; здесь фиолетовый, как у слайдов
+ *  «подарок» и «платформа», а цвет набора ОГЭ остаётся мягким лаймовым светом
+ *  за коробкой в правом верхнем углу. */
+export const OGE_SLIDE_BACKGROUND = [
+  'radial-gradient(70% 75% at 88% 18%, color-mix(in oklch, var(--kit-oge-bg) 55%, transparent), transparent 62%)',
+  'linear-gradient(135deg in oklch, var(--kit-himichka-30-accent), color-mix(in oklch, var(--kit-himichka-30-accent) 55%, var(--kit-elektrohimichka-accent)))',
+].join(', ')
 
 export const OGE_PRODUCT_SLUG = 'bolshoi-nabor-dlya-oge'
 export const LEARN_URL = 'https://learn.ximi4ka.ru'
@@ -59,6 +71,7 @@ export function buildPromoSlides(): PromoSlide[] {
       cta: { label: 'Подробнее', href: `/product/${OGE_PRODUCT_SLUG}` },
       visual: 'oge',
       theme: 'oge',
+      background: OGE_SLIDE_BACKGROUND,
     },
     {
       id: 'learn',
