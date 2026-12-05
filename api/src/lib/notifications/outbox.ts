@@ -7,6 +7,7 @@ import { enqueueCdekShipment } from '../cdek/queue.js'
 import { enqueueMetrikaConversion } from '../metrika/queue.js'
 import { accrueCashbackForOrder, revokeCashbackForOrder } from '../coins/cashback.js'
 import { grantMaterialsForOrder } from '../materials/grants.js'
+import { isDoublePrize, reclaimRoulettePrize, releaseRoulettePrize } from '../roulette/claim.js'
 
 // Куда сообщаем о каждом событии заказа.
 export const CHANNELS: NotificationChannel[] = ['sheets', 'telegram']
@@ -25,10 +26,12 @@ export const TELEGRAM_EVENT: OrderEventKey = 'status:paid'
 // оплата при получении и отмена оплаченного (или отправленного) заказа.
 // Сюда же — заказ, который не удалось создать в СДЭК: покупателю обещан трек
 // «от менеджера», а без сигнала о сбое менеджер о нём не знал (XM-2026-00153).
+// И заказ, оплаченный после отказа или отмены, чей приз рулетки уже не вернуть (R3).
 export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
   'ycp:on_delivery',
   'ycp:cancel_after_ship',
   'cdek:failed',
+  'roulette:double_prize',
 ]
 
 // Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
@@ -69,7 +72,8 @@ export async function enqueueOrderEvent(
 }
 
 // Пишет смену статуса заказа и, если статус изменился, ставит событие и, при
-// оплате, заказ в очередь СДЭК и выдачу материалов — внутри переданной транзакции. Пишем только
+// оплате, заказ в очередь СДЭК и выдачу материалов — внутри переданной транзакции
+// (СДЭК придерживается, если поздняя оплата дала второй приз рулетки, R3/M3). Пишем только
 // колонки, которые эти вызовы меняют (status, paid_at, status_history и
 // привязку платежа), а не всю сущность: save() записал бы и устаревший
 // telegram_message_id из памяти поверх id карточки, который обработчик
@@ -90,6 +94,7 @@ export async function writeOrderStatusEvent(
     // Привязку платежа никто не снимает — null из памяти не пишем.
     ...(order.paymentIntentId ? { paymentIntentId: order.paymentIntentId } : {}),
   })
+  const becamePaid = order.status === 'paid' && previousStatus !== 'paid'
   const key = order.status === previousStatus ? null : statusEventKey(order.status)
   if (key) await enqueueOrderEvent(em, order.id, key)
   // Кэшбек: начисляем при первом получении, отзываем при отмене полученного заказа.
@@ -97,9 +102,26 @@ export async function writeOrderStatusEvent(
   if (order.status === 'cancelled' && previousStatus === 'delivered') {
     await revokeCashbackForOrder(em, order)
   }
+  // Приз рулетки: неоплаченный заказ, который не оплатился или отменён, его возвращает
+  // (V1, R2 — только из pending: оплаченный приз мог уехать в посылке). Поздняя оплата
+  // такого заказа забирает приз снова, а если не вышло — сигнал менеджеру (R3).
+  // R3 опирается на то, что из failed/cancelled нет пути обратно в pending: заказ,
+  // вернувший приз, снова приз получает только оплатой.
+  if (previousStatus === 'pending' && (order.status === 'failed' || order.status === 'cancelled')) {
+    await releaseRoulettePrize(em, order.id)
+  }
+  // Второй приз (M3): заказ в СДЭК сам не уходит — менеджер решает, класть ли приз, и
+  // создаёт отправку кнопкой «Создать в СДЭК» в админке. Карточка status:paid уходит как обычно.
+  let holdCdek = false
+  if (becamePaid && (previousStatus === 'failed' || previousStatus === 'cancelled')) {
+    if (isDoublePrize(await reclaimRoulettePrize(em, order))) {
+      holdCdek = true
+      await enqueueOrderEvent(em, order.id, 'roulette:double_prize')
+    }
+  }
   // Оплаченный заказ — в очередь создания в СДЭК, той же транзакцией.
-  if (order.status === 'paid' && previousStatus !== 'paid') {
-    await enqueueCdekShipment(em, order)
+  if (becamePaid) {
+    if (!holdCdek) await enqueueCdekShipment(em, order)
     await enqueueMetrikaConversion(em, order)
     await grantMaterialsForOrder(em, order)
   }

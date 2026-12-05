@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm'
 import { Customer } from '../../entities/Customer.js'
 import { accrueCashbackForCustomer } from '../coins/cashback.js'
+import { lockRouletteCustomer, mergeRouletteSpins } from '../roulette/visitorSpins.js'
 
 export interface TelegramIdentity {
   id: number
@@ -80,6 +81,10 @@ export async function mergeCustomers(
 ): Promise<void> {
   if (keepId === dropId) return
   const repo = em.getRepository(Customer)
+  // Замки рулетки обоих аккаунтов — первыми и по возрастанию id: спин и привязка при
+  // входе берут замок аккаунта до того, как запись customer_id спину возьмёт KEY SHARE
+  // строки покупателя; возьми мы их после FOR UPDATE покупателей — взаимная блокировка.
+  for (const id of [keepId, dropId].sort()) await lockRouletteCustomer(em, id)
   // Порядок блокировок как у начисления/отзыва кэшбека: сначала строки заказов, потом
   // строки покупателей (по возрастанию id) — иначе взаимная блокировка с параллельной
   // сменой статуса заказа.
@@ -118,6 +123,8 @@ export async function mergeCustomers(
     keepId,
     dropId,
   ])
+  // Один приз на аккаунт: из двух спинов выживает один (использованный > живой > спин keep).
+  await mergeRouletteSpins(em, keepId, dropId)
   // Сначала удаляем, потом заполняем keep — иначе уникальные email/telegram_id столкнутся.
   await repo.delete({ id: dropId })
   if (dropCoins > 0) {

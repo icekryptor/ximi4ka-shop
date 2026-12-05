@@ -7,6 +7,7 @@ import {
   JoinColumn,
   type Relation,
 } from 'typeorm'
+import type { GiftSource, RouletteTier } from '@ximi4ka-shop/shared/types/roulette'
 import { Order } from './Order.js'
 
 @Entity({ name: 'order_items' })
@@ -27,7 +28,13 @@ export class OrderItem {
   productId!: string
 
   @Column({ type: 'jsonb', name: 'product_snapshot' })
-  productSnapshot!: { name: string; sku: string | null; priceRub: number; isAddon?: true }
+  productSnapshot!: {
+    name: string
+    sku: string | null
+    priceRub: number
+    isAddon?: true
+    rouletteTier?: RouletteTier
+  }
 
   @Column({ type: 'integer' })
   quantity!: number
@@ -43,4 +50,8 @@ export class OrderItem {
   // Подарок к заказу: строка за 0 ₽, в чек оплаты не попадает.
   @Column({ type: 'boolean', name: 'is_gift', default: false })
   isGift!: boolean
+
+  // Откуда подарок: порог заказа или рулетка. NULL у платных строк.
+  @Column({ type: 'varchar', length: 16, name: 'gift_source', nullable: true })
+  giftSource!: GiftSource | null
 }

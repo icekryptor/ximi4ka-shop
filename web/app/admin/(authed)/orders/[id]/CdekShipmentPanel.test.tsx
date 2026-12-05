@@ -7,9 +7,18 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 const retry = vi.fn(async (..._args: unknown[]) => ({}) as CdekShipmentDto)
 vi.mock('@/lib/adminApi', () => ({
   adminRetryCdekShipment: (...args: unknown[]) => retry(...args),
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    constructor(
+      public status: number,
+      public code: string,
+      message: string,
+    ) {
+      super(message)
+    }
+  },
 }))
 
+import { ApiError } from '@/lib/adminApi'
 import { CdekShipmentPanel } from './CdekShipmentPanel'
 
 const base: CdekShipmentDto = {

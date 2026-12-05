@@ -37,6 +37,7 @@ import {
   createTelegramLoginRequest,
 } from '../../lib/account/telegramLogin.js'
 import { findCustomerSession } from '../../lib/account/session.js'
+import { attachSpinOnLogin } from '../../lib/roulette/visitorSpins.js'
 import { TG_LOGIN_TTL_MS, TG_POLL_COOKIE } from './constants.js'
 
 // Выпуск кода и письмо. Бросает ApiError: 503 — почта не настроена, 429 —
@@ -203,6 +204,8 @@ export function createAccountAuthRouter(): Router {
           return c
         })
         await startCustomerSession(req, res, customer.id)
+        // Спин рулетки этого браузера — к аккаунту; сбой не ломает вход.
+        await attachSpinOnLogin(req, customer.id)
         res.json({ data: { ok: true } })
       } catch (err) {
         next(err)
@@ -273,6 +276,7 @@ export function createAccountAuthRouter(): Router {
           }),
         )
         await startCustomerSession(req, res, customer.id)
+        await attachSpinOnLogin(req, customer.id)
         res.json({ data: { status: 'ok' } })
       } catch (err) {
         next(err)

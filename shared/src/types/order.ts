@@ -3,6 +3,7 @@ import type { OrderNotificationDto } from './notifications.js'
 import type { CdekShipmentDto } from './cdek.js'
 import type { CisCountry, CisDeliveryDestination } from './cis.js'
 import type { PublicOrderMaterial } from './materials.js'
+import type { GiftSource, RouletteCheckoutOutcome, RouletteTier } from './roulette.js'
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'failed' | 'cancelled'
 
@@ -56,6 +57,8 @@ export interface OrderItemSnapshot {
   priceRub: number
   /** Добавка (открытка, упаковка): не входит в порог подарка, доставку и скидки. */
   isAddon?: true
+  /** Редкость выпавшего приза рулетки (у остальных строк нет). */
+  rouletteTier?: RouletteTier
 }
 
 export interface OrderItem {
@@ -69,6 +72,8 @@ export interface OrderItem {
   lineTotalRub: number | null
   /** Подарок к заказу: строка за 0 ₽, в чек оплаты не входит. */
   isGift?: boolean
+  /** Откуда подарок: порог заказа или рулетка; null у обычных строк и старых заказов. */
+  giftSource?: GiftSource | null
 }
 
 export interface DeliveryAddress {
@@ -240,6 +245,10 @@ export interface CheckoutResponse {
   paymentUrl: string | null
   /** Секрет заказа для ссылки на его страницу: `/order/<номер>?t=<токен>`. */
   publicToken: string
+  /** Приз рулетки: только если у вошедшего покупателя был неиспользованный спин. */
+  roulette?: RouletteCheckoutOutcome
+  /** Имя приза из строки заказа — только при `roulette: 'applied'`. */
+  rouletteName?: string
 }
 
 /** Трек СДЭК на странице заказа; pending — заказ ещё регистрируется в СДЭК. */

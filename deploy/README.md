@@ -841,7 +841,7 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 AddBlogPostAuthor1790730000000`, и:
 
 ```bash
-docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
   -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
   -c "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name='blog_posts' AND column_name LIKE 'author_%' ORDER BY 1;"
 curl -s 'https://new.ximi4ka.ru/api/public/blog?limit=1' | grep -o '"authorName":[^,]*'
@@ -898,6 +898,189 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
 правок схемы; сами колонки при необходимости снимаются `ALTER TABLE products
 DROP COLUMN is_addon` и `ALTER TABLE orders DROP COLUMN gift_message` от
 `supabase_admin`.
+
+## Новогодняя рулетка: миграция `AddRoulette1790910000000`
+
+Миграция создаёт таблицу `roulette_spins` (один спин на браузер и на аккаунт; приз живёт 7 дней и привязывается к
+заказу), добавляет `order_items.gift_source varchar(16) NULL` и `site_settings.roulette_enabled boolean NOT NULL
+DEFAULT false`, а строкам с `is_gift = true` без источника ставит `gift_source = 'threshold'` (все подарки до рулетки
+пороговые). Таблица: PK `PK_roulette_spins`, `UQ_roulette_spins_visitor` на `visitor_token_hash`, CHECK
+`CHK_roulette_spins_tier`, внешние ключи на `customers`, `products` и `orders` (все `ON DELETE SET NULL`), индексы
+`UQ_roulette_spins_customer`, `UQ_roulette_spins_claimed_order` (оба частичные), `IDX_roulette_spins_ip_created` и
+`IDX_roulette_spins_customer`. Всё `IF NOT EXISTS`, `DEFAULT false` в Postgres 11+ мгновенный.
+
+Новый код api читает `order_items.gift_source` и `site_settings.roulette_enabled` в каждом запросе к заказам и
+настройкам, а `deploy.sh` делает `up -d` раньше `migrate.js`: пока миграция не отработала, каждый такой запрос
+падает с 500 (чекаут, каталог, smoke). Поэтому шаги 2–4 ниже — **обязательные предмёржевые**. Таблицу
+`roulette_spins` и её индексы нужно создать **от владельца** `ximishop_user` (`SET ROLE` в одном сеансе с
+`supabase_admin`): созданные от `supabase_admin` они получат не того владельца, и последующие ALTER из миграций будут
+падать «must be owner» (см. `prod-db-table-ownership`). `IF NOT EXISTS` проверку владельца не обходит: Postgres
+проверяет владельца таблицы раньше, чем наличие индекса. Если рулетку выключить (по умолчанию так и есть), спины не
+выдаются, но схема должна быть на месте до выкатки кода.
+
+Каждый `psql` ниже запускается с `-v ON_ERROR_STOP=1`: без него ошибка в одной команде (например «must be owner»)
+печатается, а следующие команды и код выхода 0 идут дальше — легко не заметить, что шаг не прошёл.
+
+```bash
+# 1. кто владелец (ожидаем только ximishop_user; пустой вывод второго запроса — норма).
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename IN ('orders','products','customers','order_items','site_settings','migrations');" \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tableowner <> 'ximishop_user';"
+# 2. ОБЯЗАТЕЛЕН, если шаг 1 показал любого другого владельца. Владельцем
+#    ximishop_user должны стать ВСЕ таблицы из первого запроса шага 1: orders,
+#    products и customers — на них ссылаются внешние ключи roulette_spins
+#    (создающему нужно право REFERENCES, у владельца оно есть), order_items и
+#    site_settings — получают колонки, migrations — в неё деплой пишет отметку.
+#    ALTER OWNER на таблице, которая уже у ximishop_user, — no-op, так что строки
+#    ниже можно выполнить целиком. Прочие таблицы из второго запроса — тем же
+#    ALTER по списку.
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE orders OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE products OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE customers OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE order_items OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE site_settings OWNER TO ximishop_user;' \
+  -c 'ALTER TABLE migrations OWNER TO ximishop_user;'
+# 3. ОБЯЗАТЕЛЬНО до мёржа: колонки заранее (идемпотентно) и бэкфилл
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE order_items ADD COLUMN IF NOT EXISTS gift_source varchar(16);' \
+  -c "UPDATE order_items SET gift_source = 'threshold' WHERE is_gift = true AND gift_source IS NULL;" \
+  -c 'ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS roulette_enabled boolean NOT NULL DEFAULT false;'
+# 4. ОБЯЗАТЕЛЬНО до мёржа: таблица и все четыре индекса от имени ximishop_user
+#    (владелец = ximishop_user), одной транзакцией. DROP — на случай, если
+#    order_spins уже создали по инструкции первой версии: на прод она не
+#    доезжала и должна быть пустой. Если в ней есть строки — блок падает с
+#    ошибкой ДО удаления и ничего не меняет (ROLLBACK): остановитесь и
+#    разберитесь, чьи это спины.
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+BEGIN;
+SET ROLE ximishop_user;
+DO $$
+BEGIN
+  IF to_regclass('public.order_spins') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public.order_spins) THEN
+      RAISE EXCEPTION 'order_spins не пуста — не удаляю; разберитесь со строками вручную';
+    END IF;
+  END IF;
+END $$;
+DROP TABLE IF EXISTS order_spins;
+CREATE TABLE IF NOT EXISTS roulette_spins (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  visitor_token_hash varchar(64) NOT NULL,
+  customer_id uuid,
+  ip_hash varchar(64) NOT NULL,
+  tier varchar(16) NOT NULL,
+  prize_product_id uuid,
+  reel jsonb NOT NULL,
+  win_index smallint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  claimed_order_id uuid,
+  claimed_at timestamptz,
+  CONSTRAINT "PK_roulette_spins" PRIMARY KEY (id),
+  CONSTRAINT "UQ_roulette_spins_visitor" UNIQUE (visitor_token_hash),
+  CONSTRAINT "CHK_roulette_spins_tier" CHECK (tier IN ('common', 'uncommon', 'rare', 'epic', 'legendary')),
+  CONSTRAINT "FK_roulette_spins_customer" FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
+  CONSTRAINT "FK_roulette_spins_prize_product" FOREIGN KEY (prize_product_id) REFERENCES products(id) ON DELETE SET NULL,
+  CONSTRAINT "FK_roulette_spins_claimed_order" FOREIGN KEY (claimed_order_id) REFERENCES orders(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_roulette_spins_customer" ON roulette_spins (customer_id) WHERE customer_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_roulette_spins_claimed_order" ON roulette_spins (claimed_order_id) WHERE claimed_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "IDX_roulette_spins_ip_created" ON roulette_spins (ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS "IDX_roulette_spins_customer" ON roulette_spins (customer_id);
+RESET ROLE;
+COMMIT;
+SQL
+# 5. проверка владельца таблицы и индексов (ожидаем: у таблицы ximishop_user; индексов
+#    шесть — PK, UQ_roulette_spins_visitor и четыре из шага 4)
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE tablename='roulette_spins';" \
+  -c "SELECT indexname FROM pg_indexes WHERE tablename='roulette_spins' ORDER BY 1;"
+```
+
+Дальше обычный мёрж: деплой накатит миграцию как no-op и отметит её в таблице `migrations`. Проверка после деплоя —
+в логе деплоя строка `миграция применена: AddRoulette1790910000000`, и:
+
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT name FROM migrations ORDER BY id DESC LIMIT 1;" \
+  -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE (table_name='order_items' AND column_name='gift_source') OR (table_name='site_settings' AND column_name='roulette_enabled') OR table_name='roulette_spins' ORDER BY 1, 2;"
+```
+
+Перед включением рулетки (чек-лист владельца):
+
+- убедиться, что на проде `NEXT_PUBLIC_API_URL` (`deploy/web.env`) и `WEB_ORIGIN` (`deploy/app.env`) равны
+  `https://ximi4ka.ru`. Окно рулетки ходит в api из браузера, а `new.ximi4ka.ru` отдаёт `/api` редиректом 301 — спин
+  и привязка приза не пройдут; с другим `WEB_ORIGIN` CORS не пустит запросы с куки. Если значения менялись — нужна
+  пересборка витрины (`bash deploy/deploy.sh --no-pull`): `NEXT_PUBLIC_*` вшиваются на этапе сборки;
+- задать в `deploy/app.env` секрет `ROULETTE_IP_PEPPER` (`openssl rand -hex 32`) и перезапустить api: лимит «3
+  спина в сутки с IP» хранит не адрес, а HMAC-SHA256 от него с этим секретом. Без него берётся `ADMIN_SESSION_SECRET`,
+  а если нет и его — случайный секрет на запуск процесса (тогда лимит обнуляется при каждом перезапуске api). Секрет не
+  менять во время акции: счётчик спинов за сутки начнётся заново;
+- сигнал «Рулетка: второй приз» (`roulette:double_prize`) в рабочем чате значит: заказ оплачен после отказа или отмены,
+  а приз уже не вернуть. Такой заказ в СДЭК сам **не уходит** — решите про приз и нажмите «Создать в СДЭК» в карточке
+  заказа в админке;
+- вычитать страницу `/ruletka-pravila` — это юридический текст, черновик (`noindex`, не в меню и не в sitemap); дата
+  окончания там пока помечена «уточняется»; вычитать и тексты окна и корзины («Подарок к заказу», «Приз уже в вашем
+  заказе.», «Приз истёк», «Написать нам» и остальные);
+- только после вычитки включить рулетку в админке («Настройки»);
+- окно и значок 🎁 видят все посетители витрины, не только покупатели; спин не требует входа, но приз применяется
+  только к заказу **вошедшего** покупателя (гость и «Купить в 1 клик» приза не получают);
+- ограничения: один спин на браузер, не больше трёх спинов в сутки с одного IP (скользящие 24 часа), один приз на
+  аккаунт и один на номер телефона;
+- в дату окончания акции **выключить рулетку в админке вручную**: дата на странице правил — только текст, код по ней
+  ничего не выключает. Призы, выигранные до выключения, живут свои 7 дней и применяются к заказам;
+- неоплаченный заказ с призом, который перешёл в `failed` или `cancelled`, возвращает приз сам (в пределах его 7
+  дней). Заказ, брошенный в `pending` и так и не закрытый, приз держит: **отмените его в админке** — переход
+  `pending` → `cancelled` вернёт приз кодом. Руками `pending` не освобождать: если такой заказ потом оплатят, код
+  перепроверяет приз только для заказов из `failed`/`cancelled`, и посылка уйдёт с призом при свободном спине. SQL
+  ниже — запасной путь для заказа, который уже `failed` или `cancelled`, ни разу не оплачивался (`paid_at IS NULL`),
+  а спин всё ещё за ним числится (никогда для оплаченных: приз может лежать в посылке):
+
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+UPDATE roulette_spins s
+   SET claimed_order_id = NULL, claimed_at = NULL,
+       expires_at = CASE WHEN s.customer_id IS NULL THEN LEAST(s.expires_at, now()) ELSE s.expires_at END
+  FROM orders o
+ WHERE s.claimed_order_id = o.id
+   AND o.order_number = '<номер заказа>'
+   AND o.status IN ('failed', 'cancelled')
+   AND o.paid_at IS NULL
+RETURNING s.id, o.order_number, o.status;
+SQL
+```
+
+`UPDATE 0` — заказ оплачивался, не в `failed`/`cancelled` или приз за ним не числится. Строка приза в самом заказе
+остаётся; если заказ потом всё же оплатят, код сам снова закрепит приз (если он свободен) или пришлёт менеджеру сигнал
+«двойной приз».
+
+Найти спин покупателя (по почте: приз, срок, каким заказом занят):
+
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop <<'SQL'
+SELECT s.id, s.tier, p.name AS prize, s.created_at, s.expires_at, s.expires_at > now() AS alive,
+       o.order_number AS claimed_by, s.claimed_at
+  FROM customers c
+  JOIN roulette_spins s ON s.customer_id = c.id
+  LEFT JOIN products p ON p.id = s.prize_product_id
+  LEFT JOIN orders o ON o.id = s.claimed_order_id
+ WHERE c.email = lower('<почта>');
+SQL
+```
+
+Откат. Порядок: выключить рулетку в админке (новые спины перестают выдаваться), затем откатить мёрж-коммит (revert) или выкатить коммит до него. Старый
+код таблицу `roulette_spins` и колонку `gift_source` игнорирует, так что откат безопасен без правок схемы. Выданные и
+ещё не использованные призы старый код **не применяет** — покупателям, которые обратятся, сказать об этом вручную.
+Полное удаление (только если рулетка не вернётся) — от `supabase_admin`:
+
+```bash
+docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d ximi4ka_shop \
+  -c 'DROP TABLE IF EXISTS roulette_spins;' \
+  -c 'ALTER TABLE order_items DROP COLUMN IF EXISTS gift_source;' \
+  -c 'ALTER TABLE site_settings DROP COLUMN IF EXISTS roulette_enabled;' \
+  -c "DELETE FROM migrations WHERE name = 'AddRoulette1790910000000';"
+```
 
 ## Товар: полный заголовок H1 (миграция `AddProductH11790890000000`)
 

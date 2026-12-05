@@ -46,6 +46,8 @@ publicSettingsRouter.get('/', async (_req, res, next) => {
         // CloudPayments для блока ЕАЭС: null — недоступен; наружу — только процент надбавки.
         cloudPayments: publicCloudPayments(cloudPaymentsConfigFrom(s)),
         // Химикоины: null при выключенной программе; наружу — только процент.
+        // Новогодняя рулетка: только флаг выдачи новых спинов.
+        rouletteEnabled: s.rouletteEnabled,
         coins: s.coinsEnabled ? { cashbackPercent: s.coinsCashbackPercent } : null,
       },
     })

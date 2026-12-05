@@ -152,11 +152,13 @@ export async function altchaFor(app: Express): Promise<string> {
   return Buffer.from(JSON.stringify({ challenge, solution })).toString('base64')
 }
 
-// Настоящий вход по коду: почта в памяти, код из письма.
+// Настоящий вход по коду: почта в памяти, код из письма. opts.cookie — cookie
+// браузера, с которым входят (например «roulette_vid=…»): уходит в /email/verify.
 export async function loginAsCustomer(
   app: Express,
   email = 'buyer@test.local',
   mailer = new MemoryMailer(),
+  opts: { cookie?: string } = {},
 ): Promise<CustomerAuth> {
   setMailerForTests(mailer)
   const start = await request(app)
@@ -164,7 +166,9 @@ export async function loginAsCustomer(
     .send({ email, altcha: await altchaFor(app) })
   if (start.status !== 204) throw new Error(`loginAsCustomer: start ${start.status}`)
   const code = mailer.lastCodeFor(email)
-  const res = await request(app).post('/api/account/auth/email/verify').send({ email, code })
+  const verify = request(app).post('/api/account/auth/email/verify')
+  if (opts.cookie) verify.set('Cookie', opts.cookie)
+  const res = await verify.send({ email, code })
   if (res.status !== 200) throw new Error(`loginAsCustomer: verify ${res.status}`)
   return customerAuthFrom(res.headers['set-cookie'])
 }

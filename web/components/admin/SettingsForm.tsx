@@ -80,6 +80,7 @@ export function SettingsForm({ initial }: Props) {
   const [cloudpaymentsSurchargePercent, setCloudpaymentsSurchargePercent] = useState(
     String(initial.cloudpaymentsSurchargePercent),
   )
+  const [rouletteEnabled, setRouletteEnabled] = useState(initial.rouletteEnabled ?? false)
   const [coinsEnabled, setCoinsEnabled] = useState(initial.coinsEnabled ?? false)
   const [coinsCashbackPercent, setCoinsCashbackPercent] = useState(
     String(initial.coinsCashbackPercent ?? 10),
@@ -144,6 +145,7 @@ export function SettingsForm({ initial }: Props) {
       cloudpaymentsMode,
       cloudpaymentsSurchargePercent: Number(cloudpaymentsSurchargePercent),
       coinsEnabled,
+      rouletteEnabled,
       coinsCashbackPercent: Number(coinsCashbackPercent),
       headerPromoText: nullifyBlank(headerPromoText),
       trustStripItems,
@@ -451,6 +453,24 @@ export function SettingsForm({ initial }: Props) {
             От суммы товаров, целое число от 0 до 50.
           </p>
         </Field>
+      </Section>
+
+      <Section title="Новогодняя рулетка">
+        <p className="text-xs text-brand-text-secondary">
+          Окно рулетки для всех посетителей витрины. Выключение прячет окно и запрещает новые спины;
+          выпавшие призы можно забрать 7 дней.
+        </p>
+        <div className="flex items-center gap-3">
+          <input
+            id="roulette-enabled"
+            type="checkbox"
+            checked={rouletteEnabled}
+            onChange={(e) => setRouletteEnabled(e.target.checked)}
+          />
+          <label htmlFor="roulette-enabled" className="text-sm text-brand-text">
+            Новогодняя рулетка
+          </label>
+        </div>
       </Section>
 
       <Section title="Маркетинг">

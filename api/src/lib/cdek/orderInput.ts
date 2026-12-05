@@ -1,4 +1,4 @@
-import { In } from 'typeorm'
+import { In, type EntityManager } from 'typeorm'
 import type { ShippingPackage } from '@ximi4ka-shop/shared'
 import { AppDataSource } from '../../config/dataSource.js'
 import type { Order } from '../../entities/Order.js'
@@ -42,17 +42,32 @@ export async function loadShipmentInput(
 
   const saved = order.deliveryAddress.packages
   if (saved && saved.length > 0) return { packages: saved, lines }
+  return { packages: await packOrderItems(AppDataSource.manager, order.items), lines }
+}
 
-  const packLines: PackLine[] = order.items.map((i) => {
-    const p = byId.get(i.productId)
+// Места по строкам заказа и текущим карточкам товаров — тот же packCart, что
+// в чекауте. Строки одного товара (купленный реактив, подарок, приз рулетки)
+// суммируются в одну, как withGiftUnit в чекауте: productId в местах не
+// двоится. Порядок — по первому появлению товара.
+export async function packOrderItems(
+  em: EntityManager,
+  items: Pick<OrderItem, 'productId' | 'quantity'>[],
+): Promise<ShippingPackage[]> {
+  const qty = new Map<string, number>()
+  for (const i of items) qty.set(i.productId, (qty.get(i.productId) ?? 0) + i.quantity)
+  const ids = [...qty.keys()]
+  const products = ids.length > 0 ? await em.getRepository(Product).findBy({ id: In(ids) }) : []
+  const byId = new Map(products.map((p) => [p.id, p]))
+  const packLines: PackLine[] = ids.map((productId) => {
+    const p = byId.get(productId)
     return {
-      productId: i.productId,
-      quantity: i.quantity,
+      productId,
+      quantity: qty.get(productId)!,
       weightG: p?.weightG ?? null,
       shipBoxes: p?.shipBoxes ?? [],
       looseUnits: p?.looseUnits ?? 1,
       minBox: p?.minBox ?? null,
     }
   })
-  return { packages: packCart(packLines), lines }
+  return packCart(packLines)
 }

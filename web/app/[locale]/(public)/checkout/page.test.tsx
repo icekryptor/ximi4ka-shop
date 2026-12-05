@@ -18,6 +18,7 @@ import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
 import { loadCart, saveCart, type CartItem } from '@/lib/cart'
 import { reportPurchaseOnce, setMetrikaCounterId } from '@/lib/metrika'
 import { ApiError } from '@/lib/api'
+import { readRouletteOutcome } from '@/lib/rouletteOutcome'
 
 const mockPush = vi.fn<(path: string) => void>()
 
@@ -266,9 +267,13 @@ function submit() {
   fireEvent.click(screen.getByRole('button', { name: /оформить заказ/i }))
 }
 
-function okCheckoutResponse(orderNumber = 'XM-2026-00042', paymentUrl: string | null = null) {
+function okCheckoutResponse(
+  orderNumber = 'XM-2026-00042',
+  paymentUrl: string | null = null,
+  extra: Record<string, unknown> = {},
+) {
   return new Response(
-    JSON.stringify({ data: { orderNumber, paymentUrl, publicToken: 'tok123' } }),
+    JSON.stringify({ data: { orderNumber, paymentUrl, publicToken: 'tok123', ...extra } }),
     {
       status: 201,
     },
@@ -772,6 +777,47 @@ describe('/checkout page', () => {
       expect(mockPush).toHaveBeenCalledWith('/order/XM-2026-00042?new=1#t=tok123')
     })
     expect(loadCart()).toEqual([])
+  })
+
+  describe('исход приза рулетки — для строки на странице заказа', () => {
+    async function placeWith(extra: Record<string, unknown>, paymentUrl: string | null = null) {
+      mapMock.available = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => okCheckoutResponse('XM-2026-00042', paymentUrl, extra)),
+      )
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+      submit()
+    }
+
+    it('applied — в sessionStorage исход и имя приза из ответа сервера', async () => {
+      await placeWith({ roulette: 'applied', rouletteName: 'Три кислоты' })
+
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toEqual({
+        outcome: 'applied',
+        prizeName: 'Три кислоты',
+      })
+    })
+
+    it('уход на оплату — исход тоже сохранён (страница заказа откроется после банка)', async () => {
+      await placeWith({ roulette: 'phone_used' }, 'https://securepay.tinkoff.ru/x')
+
+      await vi.waitFor(() => expect(mockRedirectTo).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toEqual({
+        outcome: 'phone_used',
+        prizeName: null,
+      })
+    })
+
+    it('спина не было (поля roulette нет) — ничего не сохраняется', async () => {
+      await placeWith({})
+
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(readRouletteOutcome('XM-2026-00042')).toBeNull()
+    })
   })
 
   describe('ловушка для ботов', () => {

@@ -3,7 +3,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { AppDataSource } from '../../config/dataSource.js'
 import type { Order } from '../../entities/Order.js'
 import type { OrderItem } from '../../entities/OrderItem.js'
-import { loadShipmentInput } from './orderInput.js'
+import { Product } from '../../entities/Product.js'
+import { resetMaterialTables, seedProduct } from '../materials/testUtils.js'
+import { loadShipmentInput, packOrderItems } from './orderInput.js'
 
 const PRODUCT_ID = '00000000-0000-4000-8000-000000000001'
 const OTHER_ID = '00000000-0000-4000-8000-000000000002'
@@ -61,6 +63,81 @@ describe('loadShipmentInput', () => {
     expect(lines.map((l) => [l.productId, l.unitPriceRub])).toEqual([
       [PRODUCT_ID, 199],
       [OTHER_ID, 0],
+    ])
+  })
+})
+
+describe('packOrderItems', () => {
+  let reagent: Product
+  let kit: Product
+
+  beforeAll(async () => {
+    if (!AppDataSource.isInitialized) await AppDataSource.initialize()
+    await resetMaterialTables()
+    const repo = AppDataSource.getRepository(Product)
+    reagent = await seedProduct('khlorid-natriya', 100)
+    await repo.update(reagent.id, { weightG: 150 })
+    kit = await seedProduct('himichka-30', 8400)
+    await repo.update(kit.id, { weightG: 1200, shipBoxes: ['medium'] })
+  })
+
+  afterAll(async () => {
+    await resetMaterialTables()
+    if (AppDataSource.isInitialized) await AppDataSource.destroy()
+  })
+
+  it('две строки одного товара раскладываются так же, как одна строка с суммой', async () => {
+    const split = await packOrderItems(AppDataSource.manager, [
+      { productId: reagent.id, quantity: 1 },
+      { productId: kit.id, quantity: 1 },
+      { productId: reagent.id, quantity: 2 },
+    ])
+    const summed = await packOrderItems(AppDataSource.manager, [
+      { productId: reagent.id, quantity: 3 },
+      { productId: kit.id, quantity: 1 },
+    ])
+
+    expect(split).toEqual(summed)
+    expect(split).toEqual([
+      {
+        box: 'medium',
+        weightG: 1200 + 3 * 150,
+        lengthCm: 17,
+        widthCm: 15,
+        heightCm: 12,
+        estimated: false,
+        items: [
+          { productId: kit.id, quantity: 1 },
+          { productId: reagent.id, quantity: 3 },
+        ],
+      },
+    ])
+  })
+
+  it('удалённый из каталога товар — вес по умолчанию, место помечено оценочным', async () => {
+    const packages = await packOrderItems(AppDataSource.manager, [
+      { productId: OTHER_ID, quantity: 1 },
+    ])
+    expect(packages).toMatchObject([{ box: 'small', weightG: 100 + 30, estimated: true }])
+  })
+
+  it('заказ без сохранённых мест: loadShipmentInput раскладывает по ним же, подарок того же товара сливается', async () => {
+    const { packages } = await loadShipmentInput(
+      order([
+        item({ productId: reagent.id }),
+        item({ productId: reagent.id, isGift: true, unitPriceRub: 0, lineTotalRub: 0 }),
+      ]),
+    )
+    expect(packages).toEqual([
+      {
+        box: 'small',
+        weightG: 2 * 150 + 30,
+        lengthCm: 10,
+        widthCm: 10,
+        heightCm: 4,
+        estimated: false,
+        items: [{ productId: reagent.id, quantity: 2 }],
+      },
     ])
   })
 })

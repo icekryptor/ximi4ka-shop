@@ -4,8 +4,11 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 // Подарок к заказу: один реактив на выбор, если за товары (после скидок)
 // платят не меньше порога. Порог и список — зеркало api/src/lib/gift.ts; сервер
-// перепроверяет выбор, здесь они нужны для плашки.
-export const GIFT_THRESHOLD_RUB = 3000
+// перепроверяет выбор, здесь они нужны для плашки. Порог живёт в giftThreshold.ts (без
+// 'use client', его читают серверные страницы), здесь — реэкспорт для прежних импортов.
+import { GIFT_THRESHOLD_RUB } from './giftThreshold'
+
+export { GIFT_THRESHOLD_RUB }
 
 export const GIFT_SLUGS: readonly string[] = [
   'iodat-kaliya',

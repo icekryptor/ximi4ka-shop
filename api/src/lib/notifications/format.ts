@@ -6,6 +6,11 @@ import type {
 } from '@ximi4ka-shop/shared'
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
 import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
+import {
+  ROULETTE_TIER_LABELS,
+  type GiftSource,
+  type RouletteTier,
+} from '@ximi4ka-shop/shared/types/roulette'
 
 // Что показываем людям в таблице и в чате. Чистые функции без сети — вся
 // логика вида уведомлений тестируется здесь.
@@ -33,13 +38,22 @@ export interface NotifiableOrder {
   /** Надбавка за оплату через CloudPayments, уже в totalRub. */
   paymentSurchargeRub?: number
   items: {
-    productSnapshot: { name: string; sku: string | null; priceRub: number }
+    productId?: string
+    productSnapshot: {
+      name: string
+      sku: string | null
+      priceRub: number
+      /** Редкость приза рулетки на момент спина. */
+      rouletteTier?: RouletteTier
+    }
     quantity: number
     unitPriceRub: number
     /** Сумма строки; нет у заказов до оптовых партий. */
     lineTotalRub?: number | null
     /** Подарок к заказу: строка за 0 ₽. */
     isGift?: boolean
+    /** Откуда подарок: порог заказа или рулетка. */
+    giftSource?: GiftSource | null
   }[]
 }
 
@@ -147,12 +161,19 @@ function pluralPositions(n: number): string {
 
 // Подарок — в конце списка: при обрезке по лимиту Telegram скрываться должен он, а не оплаченная позиция.
 function giftLast(items: NotifiableOrder['items']): NotifiableOrder['items'] {
-  return [...items].sort((a, b) => Number(!!a.isGift) - Number(!!b.isGift))
+  const rank = (i: NotifiableOrder['items'][number]) =>
+    i.giftSource === 'roulette' ? 2 : i.isGift ? 1 : 0
+  return [...items].sort((a, b) => rank(a) - rank(b))
 }
 
 function itemLine(item: NotifiableOrder['items'][number]): string {
   const parts = [item.productSnapshot.name]
   if (item.productSnapshot.sku) parts.push(item.productSnapshot.sku)
+  if (item.giftSource === 'roulette') {
+    const tier = item.productSnapshot.rouletteTier
+    const head = tier ? `🎰 приз рулетки (${ROULETTE_TIER_LABELS[tier]})` : '🎰 приз рулетки'
+    return `${head}: ${parts.join(' · ')}`
+  }
   if (item.isGift) return [...parts, '🎁 подарок'].join(' · ')
   // Цена партии не делится на целые рубли за штуку: тогда честнее назвать сумму.
   const exact = item.lineTotalRub != null && item.lineTotalRub !== item.unitPriceRub * item.quantity
@@ -281,20 +302,10 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
       : ''
   const totals = `${goods.join(' · ')} · ${shipping}${surcharge} · итого ${rub(order.totalRub)}`
 
-  // Позиции добавляем, пока влезает в лимит, оставляя место на хвост и на
-  // строку «…и ещё N позиций».
-  const reserve = 40
-  let length = [title, ...client, 'Товары:', totals].join('\n').length + 4 + reserve
-  const lines: string[] = []
-  let shown = 0
-  for (const item of giftLast(order.items)) {
-    const line = escapeHtml(itemLine(item))
-    if (length + line.length + 1 > TELEGRAM_TEXT_LIMIT) break
-    lines.push(line)
-    length += line.length + 1
-    shown += 1
+  // Строка позиции и состав под ней (реактивы каталога для комплектов «все
+  // реактивы», компоненты — для мини-комплектов).
+  const blockOf = (item: NotifiableOrder['items'][number]) => {
     const perSet = allReagentsPerSet(item.productSnapshot.sku)
-    // Состав: реактивы каталога для комплектов «все реактивы», компоненты — для мини-комплектов.
     const kitNames = miniKitBySku(item.productSnapshot.sku)?.components?.map((c) => c.name)
     const composition =
       perSet !== null && reagentNames.length > 0
@@ -302,9 +313,38 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
         : kitNames
           ? compositionLines(kitNames, 1, item.quantity)
           : null
-    if (composition) {
+    return { line: escapeHtml(itemLine(item)), parts: (composition ?? []).map(escapeHtml) }
+  }
+  // Приз рулетки склад кладёт в посылку по этой карточке — его строку и состав
+  // резервируем в бюджете заранее и показываем всегда; при нехватке места
+  // обрезаются оплаченные строки и обычный подарок.
+  const sorted = giftLast(order.items)
+  const prizeLines = sorted
+    .filter((i) => i.giftSource === 'roulette')
+    .flatMap((i) => {
+      const { line, parts } = blockOf(i)
+      return [line, ...parts]
+    })
+  const rest = sorted.filter((i) => i.giftSource !== 'roulette')
+
+  // Позиции добавляем, пока влезает в лимит, оставляя место на хвост, на
+  // строку «…и ещё N позиций» и на строки приза.
+  const reserve = 40
+  let length =
+    [title, ...client, 'Товары:', totals].join('\n').length +
+    4 +
+    reserve +
+    prizeLines.reduce((n, l) => n + l.length + 1, 0)
+  const lines: string[] = []
+  let shown = 0
+  for (const item of rest) {
+    const { line, parts } = blockOf(item)
+    if (length + line.length + 1 > TELEGRAM_TEXT_LIMIT) break
+    lines.push(line)
+    length += line.length + 1
+    shown += 1
+    if (parts.length > 0) {
       // Состав — сколько влезет: хвост, который не поместился, считаем строкой.
-      const parts = composition.map(escapeHtml)
       let added = 0
       for (const part of parts) {
         if (length + part.length + 1 > TELEGRAM_TEXT_LIMIT) break
@@ -315,8 +355,9 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
       if (added < parts.length) lines.push(`…и ещё ${parts.length - added} реактивов`)
     }
   }
-  const hidden = order.items.length - shown
+  const hidden = rest.length - shown
   if (hidden > 0) lines.push(`…и ещё ${hidden} ${pluralPositions(hidden)}`)
+  lines.push(...prizeLines)
 
   return [title, client.join('\n'), ['Товары:', ...lines].join('\n'), totals].join('\n\n')
 }
@@ -343,6 +384,15 @@ export function managerAlertText(
     ]
       .filter(Boolean)
       .join('\n')
+  }
+  if (eventKey === 'roulette:double_prize') {
+    return [
+      `<b>Внимание: заказ ${escapeHtml(order.orderNumber)} — второй приз рулетки</b>`,
+      'Заказ оплачен после неудачной оплаты или отмены, а в нём строка приза рулетки. Приз, который он тогда вернул, уже ушёл в другой заказ или истёк — или на этот номер телефона приз уже есть в другом заказе. Решите, класть ли приз в посылку, и предупредите покупателя, если нет.',
+      'Заказ придержан: в СДЭК он сам не уйдёт. Когда решите — нажмите «Создать в СДЭК» в админке.',
+      `Покупатель: ${escapeHtml(order.customerName)}, ${escapeHtml(order.customerPhone)}`,
+      `Сумма: ${rub(order.totalRub)}`,
+    ].join('\n')
   }
   const reason =
     eventKey === 'ycp:on_delivery'
