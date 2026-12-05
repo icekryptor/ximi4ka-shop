@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { buildPromoSlides, LEARN_URL, OGE_PRODUCT_SLUG, slideTitle } from './promoSlides'
+import {
+  buildPromoSlides,
+  LEARN_URL,
+  OGE_PRODUCT_SLUG,
+  OGE_SLIDE_BACKGROUND,
+  slideTitle,
+} from './promoSlides'
 
 describe('buildPromoSlides', () => {
   it('returns the three banners from Figma in order: gift, ОГЭ, learn', () => {
@@ -31,5 +37,15 @@ describe('buildPromoSlides', () => {
       'oge',
       'learn',
     ])
+  })
+
+  it('у слайда ОГЭ своя фиолетовая подложка, у остальных — градиент схемы', () => {
+    const [gift, oge, learn] = buildPromoSlides()
+    expect(oge.background).toBe(OGE_SLIDE_BACKGROUND)
+    // синий акцент схемы «oge» и выбивался из соседних слайдов
+    expect(OGE_SLIDE_BACKGROUND).not.toContain('--kit-oge-accent')
+    expect(OGE_SLIDE_BACKGROUND).toContain('--kit-himichka-30-accent')
+    expect(gift.background).toBeUndefined()
+    expect(learn.background).toBeUndefined()
   })
 })

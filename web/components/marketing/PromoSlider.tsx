@@ -141,7 +141,7 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   : 'invisible z-[1] opacity-0 transition-[opacity,visibility] delay-500 duration-0'
               }`}
               data-theme={slide.theme}
-              style={{ background: 'var(--theme-gradient)' }}
+              style={{ background: slide.background ?? 'var(--theme-gradient)' }}
             >
               <div
                 className="relative z-[2] flex flex-col items-start gap-[30px] xl:absolute xl:left-[calc(var(--u)*80)] xl:top-1/2 xl:w-[calc(var(--u)*680)] xl:-translate-y-1/2 xl:gap-[calc(var(--u)*30)]"
