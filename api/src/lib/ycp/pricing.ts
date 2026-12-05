@@ -59,7 +59,13 @@ export async function loadYcpLines(
   const ids = [...qty.keys()].filter((id) => UUID_RE.test(id))
   if (ids.length === 0) return new Map()
   const products = await AppDataSource.getRepository(Product).find({
-    where: { id: In(ids), isPublished: true, ycpEnabled: true, deletedAt: IsNull() },
+    where: {
+      id: In(ids),
+      isPublished: true,
+      isAddon: false,
+      ycpEnabled: true,
+      deletedAt: IsNull(),
+    },
     relations: { categories: true, images: true },
   })
   const byId = new Map(products.map((p) => [p.id, p]))

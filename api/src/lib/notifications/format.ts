@@ -5,6 +5,7 @@ import type {
   PaymentProvider,
 } from '@ximi4ka-shop/shared'
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
+import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
 
 // Что показываем людям в таблице и в чате. Чистые функции без сети — вся
 // логика вида уведомлений тестируется здесь.
@@ -24,6 +25,8 @@ export interface NotifiableOrder {
   /** Промокод и его скидка; нет у заказов до промокодов. */
   promoCode?: string | null
   promoDiscountRub?: number
+  /** Текст на открытке; нет у заказов без открытки. */
+  giftMessage?: string | null
   shippingRub: number
   totalRub: number
   paymentProvider?: PaymentProvider
@@ -209,7 +212,12 @@ export function sheetRow(order: NotifiableOrder): (string | number)[] {
     order.customerEmail,
     order.customerTelegram ?? '',
     deliveryCell(order),
-    giftLast(order.items).map(itemLine).join('\n'),
+    [
+      giftLast(order.items).map(itemLine).join('\n'),
+      order.giftMessage ? `Текст открытки: ${order.giftMessage}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
     // Колонки таблицы не менялись, Товары + Доставка = Итого: «Товары» — со всеми
     // скидками, «Доставка» — вместе с надбавкой за оплату картой (CloudPayments).
     order.subtotalRub - order.discountRub - (order.promoDiscountRub ?? 0),
@@ -253,7 +261,14 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
   if (order.paymentProvider === 'cloudpayments') {
     client.push('Оплата: карта банка другой страны (CloudPayments)')
   }
-  if (comment) client.push(`Комментарий: ${escapeHtml(comment)}`)
+  // Ввод покупателя — в цитате, чтобы его строки нельзя было выдать за поля карточки.
+  if (comment) client.push('Комментарий:', `<blockquote>${escapeHtml(comment)}</blockquote>`)
+  if (order.giftMessage) {
+    client.push(
+      'Текст открытки:',
+      `<blockquote>${escapeHtml(clip(order.giftMessage, CARD_TEXT_LIMIT))}</blockquote>`,
+    )
+  }
 
   const goods = [`Товары ${rub(order.subtotalRub)}`]
   if (order.discountRub > 0) goods.push(`оптовая скидка −${rub(order.discountRub)}`)
@@ -279,9 +294,17 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
     length += line.length + 1
     shown += 1
     const perSet = allReagentsPerSet(item.productSnapshot.sku)
-    if (perSet !== null && reagentNames.length > 0) {
+    // Состав: реактивы каталога для комплектов «все реактивы», компоненты — для мини-комплектов.
+    const kitNames = miniKitBySku(item.productSnapshot.sku)?.components?.map((c) => c.name)
+    const composition =
+      perSet !== null && reagentNames.length > 0
+        ? compositionLines(reagentNames, perSet, item.quantity)
+        : kitNames
+          ? compositionLines(kitNames, 1, item.quantity)
+          : null
+    if (composition) {
       // Состав — сколько влезет: хвост, который не поместился, считаем строкой.
-      const parts = compositionLines(reagentNames, perSet, item.quantity).map(escapeHtml)
+      const parts = composition.map(escapeHtml)
       let added = 0
       for (const part of parts) {
         if (length + part.length + 1 > TELEGRAM_TEXT_LIMIT) break

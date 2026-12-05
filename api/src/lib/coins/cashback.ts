@@ -7,6 +7,9 @@ import { applyCoinTransaction } from './ledger.js'
 // Кэшбек, обещанный покупателю при оформлении: процент от суммы товаров после оптовых
 // скидок и промокода. Доставка и надбавка за способ оплаты в базу не входят. 0, если
 // программа выключена.
+// ВАЖНО: `subtotalRub` здесь должен быть суммой ТОВАРОВ без добавок. `Order.subtotalRub`
+// теперь включает открытку и упаковку, поэтому заказ целиком сюда передавать нельзя —
+// собирай аргумент из товарной суммы (см. вызовы в checkout).
 export function promisedCashback(
   order: Pick<Order, 'subtotalRub' | 'discountRub' | 'promoDiscountRub'>,
   settings: Pick<SiteSettings, 'coinsEnabled' | 'coinsCashbackPercent'>,

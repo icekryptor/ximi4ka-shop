@@ -1074,7 +1074,12 @@ describe('POST /api/checkout', () => {
     expect(get).not.toHaveBeenCalled()
   })
   describe('подарок: реактив на выбор от 3000 ₽', () => {
-    const GIFT_SLUGS = ['iodat-kaliya', 'gidroksid-natriya', 'azotnaya-kislota-10']
+    const GIFT_SLUGS = [
+      'iodat-kaliya',
+      'gidroksid-natriya',
+      'azotnaya-kislota-10',
+      'sernaya-kislota',
+    ]
 
     async function seedGift(overrides: Partial<Product> = {}): Promise<Product> {
       return seedProduct({ slug: 'iodat-kaliya', name: 'Йодат калия', priceRub: 249, ...overrides })

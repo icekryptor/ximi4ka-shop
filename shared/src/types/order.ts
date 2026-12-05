@@ -54,6 +54,8 @@ export interface OrderItemSnapshot {
   name: string
   sku: string | null
   priceRub: number
+  /** Добавка (открытка, упаковка): не входит в порог подарка, доставку и скидки. */
+  isAddon?: true
 }
 
 export interface OrderItem {
@@ -168,6 +170,8 @@ export interface OrderDto {
   /** Промокод заказа (null — без промокода) и его скидка; totalRub = subtotalRub − discountRub − promoDiscountRub + shippingRub + paymentSurchargeRub. */
   promoCode?: string | null
   promoDiscountRub?: number
+  /** Текст открытки; null или нет поля — открытки в заказе нет. */
+  giftMessage?: string | null
   shippingRub: number
   /** Надбавка за оплату через CloudPayments; 0 — у остальных способов и при проценте 0. */
   paymentSurchargeRub: number
@@ -218,6 +222,8 @@ export interface CheckoutRequest {
   giftProductId?: string
   /** Промокод; сервер сверяет его сам и отвечает 400 promo_invalid на неизвестный. */
   promoCode?: string
+  /** Текст открытки; сервер чистит его (normalizeGiftMessage) и сохраняет только вместе с открыткой в корзине. */
+  giftMessage?: string
   /** Способ оплаты; не указан или tbank — как раньше. Недоступный Яндекс сервер отклоняет 400. */
   paymentMethod?: CheckoutPaymentMethod
   customer: { name: string; phone: string; email?: string; telegram?: string }

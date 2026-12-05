@@ -154,6 +154,92 @@ describe('POST /api/public/shipping/quote', () => {
   })
 })
 
+describe('POST /api/public/shipping/quote — добавки', () => {
+  let app: ReturnType<typeof createApp>
+
+  beforeAll(async () => {
+    if (!AppDataSource.isInitialized) await AppDataSource.initialize()
+    app = createApp()
+  })
+  afterAll(async () => {
+    if (AppDataSource.isInitialized) await AppDataSource.destroy()
+  })
+  beforeEach(async () => {
+    await AppDataSource.query('TRUNCATE orders, order_items, products RESTART IDENTITY CASCADE')
+  })
+
+  const quote = (items: { productId: string; quantity: number }[]) =>
+    request(app).post('/api/public/shipping/quote').send({ items })
+
+  const seedAddon = (slug: string, priceRub: number) =>
+    seedProduct({ slug, priceRub, isAddon: true, weightG: 20, shipBoxes: [], looseUnits: 1 })
+
+  it('открытка не меняет сумму и места расчёта', async () => {
+    const p = await seedProduct({ priceRub: 1000 })
+    const card = await seedAddon('otkrytka', 50)
+    const withCard = await quote([
+      { productId: p.id, quantity: 1 },
+      { productId: card.id, quantity: 1 },
+    ])
+    const without = await quote([{ productId: p.id, quantity: 1 }])
+    expect(withCard.status).toBe(200)
+    expect(withCard.body.data.subtotalRub).toBe(1000)
+    expect(withCard.body.data.packages).toEqual(without.body.data.packages)
+  })
+
+  it('400 addon_invalid: количество 2', async () => {
+    const p = await seedProduct()
+    const card = await seedAddon('otkrytka', 50)
+    const res = await quote([
+      { productId: p.id, quantity: 1 },
+      { productId: card.id, quantity: 2 },
+    ])
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('addon_invalid')
+  })
+
+  it('400 addon_invalid: две строки по 1 складываются в 2', async () => {
+    const p = await seedProduct()
+    const card = await seedAddon('otkrytka', 50)
+    const res = await quote([
+      { productId: p.id, quantity: 1 },
+      { productId: card.id, quantity: 1 },
+      { productId: card.id, quantity: 1 },
+    ])
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('addon_invalid')
+  })
+
+  it('400 addon_invalid: флаг с чужим слагом', async () => {
+    const p = await seedProduct()
+    const foreign = await seedAddon('chuzhaya-dobavka', 10)
+    const res = await quote([
+      { productId: p.id, quantity: 1 },
+      { productId: foreign.id, quantity: 1 },
+    ])
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('addon_invalid')
+  })
+
+  it('400 addon_invalid раньше addons_only: одна неверная добавка', async () => {
+    const card = await seedAddon('otkrytka', 50)
+    const res = await quote([{ productId: card.id, quantity: 2 }])
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('addon_invalid')
+  })
+
+  it('400 addons_only: в корзине одни добавки', async () => {
+    const card = await seedAddon('otkrytka', 50)
+    const wrap = await seedAddon('podarochnaya-upakovka', 200)
+    const res = await quote([
+      { productId: card.id, quantity: 1 },
+      { productId: wrap.id, quantity: 1 },
+    ])
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('addons_only')
+  })
+})
+
 describe('GET /api/public/shipping/eta', () => {
   let app: ReturnType<typeof createApp>
 

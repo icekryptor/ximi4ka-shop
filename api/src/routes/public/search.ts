@@ -51,6 +51,7 @@ publicSearchRouter.get('/', async (req, res, next) => {
       // fields a shopper is most likely to search by.
       .where('product.isPublished = true')
       .andWhere('product.deletedAt IS NULL')
+      .andWhere('product.isAddon = false')
       .andWhere(
         '(product.name ILIKE :pattern OR product.sku ILIKE :pattern OR product.shortDescription ILIKE :pattern)',
         { pattern },

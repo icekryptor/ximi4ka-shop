@@ -95,6 +95,11 @@ export class Product {
   @Column({ type: 'boolean', name: 'ycp_enabled', default: false })
   ycpEnabled!: boolean
 
+  // Добавка к заказу (открытка, подарочная упаковка): не показывается в каталоге,
+  // берётся только в корзине и не входит в порог подарка, доставки и скидки.
+  @Column({ type: 'boolean', name: 'is_addon', default: false })
+  isAddon!: boolean
+
   @OneToMany(() => ProductImage, (img) => img.product)
   images!: ProductImage[]
 

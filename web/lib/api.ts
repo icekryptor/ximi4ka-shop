@@ -18,6 +18,7 @@ import type {
 } from '@ximi4ka-shop/shared'
 import type { DeliveryDates } from '@ximi4ka-shop/shared/types/deliveryDates'
 import type { PublicCoins } from '@ximi4ka-shop/shared/types/coins'
+import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
 
 // Two audiences, two origins. The browser must use the public origin
 // (NEXT_PUBLIC_API_URL, inlined at build time). Server-side rendering — build,
@@ -116,6 +117,12 @@ export async function getPublishedProduct(slug: string): Promise<Product> {
   const body = await request<DataEnvelope<Product>>(
     `/api/public/products/${encodeURIComponent(slug)}`,
   )
+  return body.data
+}
+
+/** Добавки к заказу (открытка, упаковка): только опубликованные и в наличии. */
+export async function getGiftAddons(): Promise<GiftAddon[]> {
+  const body = await request<DataEnvelope<GiftAddon[]>>('/api/public/gift-addons')
   return body.data
 }
 

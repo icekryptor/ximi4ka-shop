@@ -10,6 +10,7 @@ import { OrderNotifications } from './OrderNotifications'
 import { CdekShipmentPanel } from './CdekShipmentPanel'
 import { OrderAttribution } from './OrderAttribution'
 import { OrderCoinsPanel } from './OrderCoinsPanel'
+import { GiftMessagePanel } from './GiftMessagePanel'
 import {
   DELIVERY_METHOD_LABELS,
   HISTORY_ACTOR_LABELS,
@@ -316,6 +317,8 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
               </div>
             )}
           </section>
+
+          <GiftMessagePanel message={order.giftMessage} />
 
           {/* Оплата */}
           <section className="bg-white rounded-2xl border border-brand-border p-4 text-sm">

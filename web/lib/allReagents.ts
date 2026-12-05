@@ -1,5 +1,6 @@
 import type { Product } from '@ximi4ka-shop/shared'
 import { isBlock } from '@ximi4ka-shop/shared/types/blocks'
+import { REAGENT_COMBO_SLUGS } from '@ximi4ka-shop/shared/types/miniKits'
 import { listProductsByCategory } from './api'
 import { pluralizeRu } from './i18n'
 
@@ -8,7 +9,7 @@ import { pluralizeRu } from './i18n'
 // «Запаса» стояло «Полный состав:» без списка, так и импортировалось. Список
 // собираем из категории «Реактивы» по тем же правилам, что и бот заказов
 // (api/src/lib/notifications/format.ts, worker.ts): опубликованные товары
-// категории без комбо «Три кислоты». Артикулы и количества — зеркало format.ts.
+// категории без мини-комплектов (комбо из реактивов). Артикулы и количества — зеркало format.ts.
 export const ALL_REAGENTS_SKU = 'RRR'
 export const ALL_REAGENTS_ONE_SKU = 'RRR1'
 const ALL_REAGENTS_PER_SET: Readonly<Record<string, number>> = {
@@ -21,7 +22,6 @@ export function allReagentsPerSet(sku: string | null | undefined): number | null
   return sku ? (ALL_REAGENTS_PER_SET[sku] ?? null) : null
 }
 const REAGENTS_CATEGORY_SLUG = 'reagents'
-const REAGENT_COMBO_SLUGS: readonly string[] = ['tri-kisloti']
 
 export type ReagentForContents = Pick<Product, 'slug' | 'name' | 'sortOrder'>
 

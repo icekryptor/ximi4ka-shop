@@ -8,11 +8,14 @@ import { formatRub } from '@/lib/stockLabel'
 import { pluralizeRu } from '@/lib/i18n'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { GiftBanner } from '@/components/cart/GiftBanner'
+import { GiftAddonsBlock } from '@/components/cart/GiftAddonsBlock'
+import { useSelectedGiftAddons } from '@/lib/giftAddons'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 export default function CartPage() {
   const { items, setQty, remove, totals, itemCount } = useCart()
+  const { addonsRub } = useSelectedGiftAddons()
   const [hydrated, setHydrated] = useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setHydrated(true), [])
@@ -93,6 +96,10 @@ export default function CartPage() {
               <GiftBanner totalRub={totals.totalRub} />
             </div>
 
+            <div className="mb-8 empty:hidden">
+              <GiftAddonsBlock />
+            </div>
+
             <div className="flex flex-col gap-3 mb-8 max-w-md ml-auto">
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />
               {/* Цена доставки зависит от города и пункта — её считает чекаут. */}
@@ -102,9 +109,9 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between border-t border-[var(--color-lj-rule)] pt-4 font-lj-display text-2xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold">
                 <span>Итого</span>
-                <span data-testid="cart-total">{formatRub(totals.totalRub)}</span>
+                <span data-testid="cart-total">{formatRub(totals.totalRub + addonsRub)}</span>
               </div>
-              <SplitInstallmentLineAuto priceRub={totals.totalRub} />
+              <SplitInstallmentLineAuto priceRub={totals.totalRub + addonsRub} />
               <DeliveryEtaChip caption />
             </div>
 

@@ -16,7 +16,7 @@ publicProductsRouter.get('/', async (req, res, next) => {
     const wantsCategories = include.includes('categories')
     const wantsShipping = include.includes('shipping')
     const [items, total] = await repo.findAndCount({
-      where: { isPublished: true, deletedAt: IsNull() },
+      where: { isPublished: true, isAddon: false, deletedAt: IsNull() },
       order: { sortOrder: 'ASC', createdAt: 'DESC' },
       skip: offset,
       take: limit,
@@ -52,6 +52,7 @@ publicProductsRouter.get('/:slug', async (req, res, next) => {
       where: {
         slug: req.params.slug,
         isPublished: true,
+        isAddon: false,
         deletedAt: IsNull(),
       },
       relations: { images: true, categories: true },

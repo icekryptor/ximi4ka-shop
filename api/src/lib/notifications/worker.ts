@@ -1,4 +1,5 @@
 import type { NotificationChannel } from '@ximi4ka-shop/shared'
+import { REAGENT_COMBO_SLUGS } from '@ximi4ka-shop/shared/types/miniKits'
 import { AppDataSource } from '../../config/dataSource.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
@@ -139,9 +140,8 @@ function shipmentOf(orderId: string): Promise<CdekShipment | null> {
 }
 
 // Реактивы, из которых собирается «Запас всех реактивов»: опубликованные товары
-// категории «Реагенты». Комбо «Три кислоты» — те же кислоты, второй раз не считаем.
+// категории «Реагенты». Мини-комплекты («Три кислоты» и др.) — те же кислоты, второй раз не считаем.
 const REAGENTS_CATEGORY_SLUG = 'reagents'
-const REAGENT_COMBO_SLUGS = ['tri-kisloti']
 
 async function loadReagentNames(): Promise<string[]> {
   const products = await AppDataSource.getRepository(Product)
@@ -149,7 +149,7 @@ async function loadReagentNames(): Promise<string[]> {
     .innerJoin('p.categories', 'c')
     .where('c.slug = :category', { category: REAGENTS_CATEGORY_SLUG })
     .andWhere('p.isPublished = true')
-    .andWhere('p.slug NOT IN (:...combos)', { combos: REAGENT_COMBO_SLUGS })
+    .andWhere('p.slug NOT IN (:...combos)', { combos: [...REAGENT_COMBO_SLUGS] })
     .orderBy('p.sortOrder', 'ASC')
     .addOrderBy('p.name', 'ASC')
     .select(['p.name'])
