@@ -35,7 +35,12 @@ describe('gift constants mirror the api', () => {
   })
 
   it('три реактива на выбор', () => {
-    expect([...GIFT_SLUGS]).toEqual(['iodat-kaliya', 'gidroksid-natriya', 'azotnaya-kislota-10'])
+    expect([...GIFT_SLUGS]).toEqual([
+      'iodat-kaliya',
+      'gidroksid-natriya',
+      'azotnaya-kislota-10',
+      'sernaya-kislota',
+    ])
   })
 })
 

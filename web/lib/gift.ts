@@ -11,6 +11,7 @@ export const GIFT_SLUGS: readonly string[] = [
   'iodat-kaliya',
   'gidroksid-natriya',
   'azotnaya-kislota-10',
+  'sernaya-kislota',
 ]
 
 /** Выбранный подарок: название храним сразу, чтобы чекаут показал строку без запроса. */
