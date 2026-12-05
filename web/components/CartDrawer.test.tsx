@@ -18,6 +18,7 @@ const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
   'gidroksid-natriya': 'Гидроксид натрия',
   'iodat-kaliya': 'Йодат калия',
+  'sernaya-kislota': 'Серная кислота',
 }
 
 // Реактивы-подарки отдаём, остальное — как при недоступном api.

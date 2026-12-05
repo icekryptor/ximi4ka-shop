@@ -17,6 +17,7 @@ const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
   'gidroksid-natriya': 'Гидроксид натрия',
   'iodat-kaliya': 'Йодат калия',
+  'sernaya-kislota': 'Серная кислота',
 }
 
 // Реактивы-подарки отдаём, остальное — как при недоступном api (дозагрузка
@@ -231,7 +232,7 @@ describe('/cart: «Сделать подарком»', () => {
     })
     render(<CartPage />)
     await screen.findByRole('checkbox', { name: /Подарочная упаковка/ })
-    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё на\s*200\s₽/)
+    expect(screen.getByTestId('gift-banner')).toHaveTextContent(/ещё\s*200\s₽/)
     expect(screen.getByTestId('cart-total')).toHaveTextContent(/3[\s ]?000 ₽/)
   })
 

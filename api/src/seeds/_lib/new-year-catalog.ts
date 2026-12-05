@@ -66,7 +66,7 @@ export const NEW_ADDONS: readonly AddonSpec[] = [
     slug: GIFT_WRAP_SLUG,
     sku: 'WRAP26',
     name: 'Подарочная упаковка',
-    priceRub: 200,
+    priceRub: 250,
     weightG: 150,
     shortDescription: 'Упакуем заказ в подарочную упаковку',
   },

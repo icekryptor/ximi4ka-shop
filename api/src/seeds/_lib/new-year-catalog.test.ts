@@ -119,7 +119,7 @@ describe('applyNewYearCatalog на настоящем Postgres', () => {
       ['OVR26', 666, false, ['reagents']],
       ['CVET26', 777, false, ['reagents']],
       ['CARD26', 50, true, []],
-      ['WRAP26', 200, true, []],
+      ['WRAP26', 250, true, []],
     ])
     expect(await price('tri-kisloti')).toEqual({ priceRub: 555, compareAtPriceRub: null })
     const mini = await loadOne('mini-nabor')
