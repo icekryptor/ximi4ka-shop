@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import Image from 'next/image'
 import { Check, Gift } from 'lucide-react'
 import { getPublishedProduct } from '@/lib/api'
@@ -13,6 +13,7 @@ import {
   type GiftChoice,
 } from '@/lib/gift'
 import { formatRub } from '@/lib/stockLabel'
+import { sampleEdgeColors, tileColorFromEdges, type TileColor } from '@/lib/imageTileColor'
 
 /** Подарок в плашке: выбор для хранилища плюс фото для мини-карточки. */
 interface GiftOption extends GiftChoice {
@@ -77,6 +78,20 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
   const [choice, setChoice] = useGiftChoice()
   // Страница и drawer показывают по плашке: общее name склеило бы их радиогруппы.
   const groupName = useId()
+  // Подпись плитки продолжает фон своей картинки. next/image зовёт onLoad и для
+  // ленивой картинки, которая ещё не загрузилась (drawer открыт за краем экрана),
+  // и второй раз не зовёт — тогда ждём её собственный load.
+  const [tileColors, setTileColors] = useState<Record<string, TileColor>>({})
+  const paintTile = useCallback((productId: string, img: HTMLImageElement) => {
+    const apply = () => {
+      const edges = sampleEdgeColors(img)
+      if (!edges) return
+      const color = tileColorFromEdges(edges.left, edges.right)
+      setTileColors((prev) => ({ ...prev, [productId]: color }))
+    }
+    if (img.complete && img.naturalWidth > 0) apply()
+    else img.addEventListener('load', apply, { once: true })
+  }, [])
 
   // Выбор живёт, пока подарок открыт и реактив есть в наличии; иначе чекаут
   // не должен отправлять устаревший id.
@@ -96,12 +111,12 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
       <div
         data-testid="gift-banner"
         title={`Подарок — реактив на выбор при заказе от ${formatRub(GIFT_THRESHOLD_RUB)}`}
-        className="flex items-center gap-2.5 rounded-[var(--x-radius-field)] bg-[linear-gradient(135deg_in_oklch,var(--theme-accent),color-mix(in_oklch,var(--theme-accent)_78%,var(--x-magenta)))] text-[var(--theme-on-accent)] px-3 py-2 font-sans text-[length:var(--x-text-small)] leading-snug"
+        className="flex items-center gap-2.5 rounded-[var(--x-radius-field)] bg-[var(--x-white)] px-3 py-2 font-sans text-[length:var(--x-text-small)] leading-snug text-[var(--x-ink-2)]"
       >
-        <Gift aria-hidden="true" className="size-4 shrink-0 text-[var(--theme-counter)]" />
+        <Gift aria-hidden="true" className="size-4 shrink-0 text-[var(--theme-accent)]" />
         <span>
           Реактив в подарок: ещё{' '}
-          <span className="font-bold whitespace-nowrap">
+          <span className="font-bold whitespace-nowrap text-[var(--x-ink)]">
             {formatRub(giftRemainingRub(totalRub))}
           </span>
         </span>
@@ -112,20 +127,20 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
   return (
     <fieldset
       data-testid="gift-banner"
-      className="m-0 w-full min-w-0 max-w-[34rem] rounded-[var(--x-radius-card)] border-0 bg-[linear-gradient(135deg_in_oklch,var(--theme-accent),color-mix(in_oklch,var(--theme-accent)_78%,var(--x-magenta)))] text-[var(--theme-on-accent)] p-3 font-sans"
+      className="m-0 w-full min-w-0 max-w-[34rem] rounded-[var(--x-radius-card)] border-0 bg-[var(--x-white)] p-3 font-sans text-[var(--x-ink)]"
     >
       {/* float выносит legend с рамки внутрь плашки, скругление не рвётся. */}
       <legend className="float-left mb-2 flex w-full min-w-0 items-baseline gap-2 p-0">
         <Gift
           aria-hidden="true"
-          className="size-4 shrink-0 self-center text-[var(--theme-counter)]"
+          className="size-4 shrink-0 self-center text-[var(--theme-accent)]"
         />
         <span className="shrink-0 font-display text-[length:var(--x-text-small)] font-semibold tracking-[var(--x-tracking-display)]">
           Вам подарок!
         </span>
         <span
           data-testid="gift-hint"
-          className="min-w-0 truncate text-[length:var(--x-text-micro)] opacity-85"
+          className="min-w-0 truncate text-[length:var(--x-text-micro)] text-[var(--x-ink-3)]"
         >
           {choice ? `${choice.name} — бесплатно в заказе` : 'Выберите реактив'}
         </span>
@@ -137,12 +152,16 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
       >
         {(options ?? []).map((option) => {
           const checked = choice?.productId === option.productId
+          const color = tileColors[option.productId]
           return (
             <label
               key={option.productId}
               title={option.name}
               data-checked={checked || undefined}
-              className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[var(--x-radius-field)] bg-[var(--x-white)] text-center text-[var(--x-ink)] transition-transform duration-[var(--x-dur-fast)] hover:-translate-y-0.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[var(--x-white)]"
+              style={color ? { background: color.background } : undefined}
+              className={`group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[var(--x-radius-field)] text-center transition-[transform,background-color] duration-[var(--x-dur-fast)] hover:-translate-y-0.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[var(--theme-accent)] ${
+                color?.dark ? 'text-[var(--x-white)]' : 'bg-[var(--x-paper-2)] text-[var(--x-ink)]'
+              }`}
             >
               <input
                 type="radio"
@@ -152,7 +171,7 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
                 className="sr-only"
               />
               {/* Фото вплотную к краям: верхние углы берёт скругление плитки. */}
-              <span className="relative block aspect-square w-full overflow-hidden bg-[var(--x-paper-2)]">
+              <span className="relative block aspect-square w-full overflow-hidden">
                 {option.image && (
                   <Image
                     src={option.image.url}
@@ -160,6 +179,7 @@ export function GiftBanner({ totalRub }: { totalRub: number }) {
                     fill
                     sizes="(max-width: 768px) 22vw, 128px"
                     className="object-cover transition-transform duration-[var(--x-dur)] group-hover:scale-[1.04]"
+                    onLoad={(event) => paintTile(option.productId, event.currentTarget)}
                   />
                 )}
               </span>

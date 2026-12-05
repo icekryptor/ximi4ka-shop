@@ -7,6 +7,13 @@ import { loadGiftChoice, saveGiftChoice } from '@/lib/gift'
 const getPublishedProduct = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/api', () => ({ getPublishedProduct }))
 
+// В jsdom нет canvas: цвет угла картинки подставляем, остальное — настоящее.
+const sampleEdgeColors = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/imageTileColor', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/imageTileColor')>()),
+  sampleEdgeColors,
+}))
+
 function product(slug: string, name: string, overrides: Partial<Product> = {}): Product {
   return {
     id: `id-${slug}`,
@@ -120,6 +127,68 @@ describe('GiftBanner', () => {
       expect(screen.getByTestId('gift-hint')).toHaveTextContent('Гидроксид натрия 10%, 65 мл')
     } finally {
       CATALOG['gidroksid-natriya'] = product('gidroksid-natriya', 'Гидроксид натрия')
+    }
+  })
+
+  it('плашка белая, плитка после загрузки фото — в цвет его фона', async () => {
+    CATALOG['iodat-kaliya'] = product('iodat-kaliya', 'Йодат калия', {
+      images: [
+        { id: 'i1', productId: 'id-iodat-kaliya', url: '/iodat.png', alt: 'Йодат', sortOrder: 0 },
+      ],
+    })
+    sampleEdgeColors.mockReturnValue({ left: [120, 40, 110], right: [130, 50, 120] })
+    try {
+      render(<GiftBanner totalRub={3000} />)
+      expect(screen.getByTestId('gift-banner').className).toContain('bg-[var(--x-white)]')
+
+      const img = await screen.findByAltText('Йодат')
+      const tile = img.closest('label')!
+      // До загрузки — нейтральная подложка.
+      expect(tile.className).toContain('bg-[var(--x-paper-2)]')
+
+      // jsdom не грузит картинки: делаем вид, что она загрузилась.
+      Object.defineProperty(img, 'naturalWidth', { value: 128 })
+      Object.defineProperty(img, 'complete', { value: true })
+      fireEvent.load(img)
+      await waitFor(() =>
+        expect(tile.style.background).toBe(
+          'linear-gradient(90deg, rgb(120, 40, 110), rgb(130, 50, 120))',
+        ),
+      )
+      // Сиреневый фон тёмный — подпись белая.
+      expect(tile.className).toContain('text-[var(--x-white)]')
+    } finally {
+      CATALOG['iodat-kaliya'] = product('iodat-kaliya', 'Йодат калия')
+      sampleEdgeColors.mockReset()
+    }
+  })
+
+  it('ленивая картинка, догрузившаяся позже, всё равно красит плитку', async () => {
+    CATALOG['iodat-kaliya'] = product('iodat-kaliya', 'Йодат калия', {
+      images: [
+        { id: 'i1', productId: 'id-iodat-kaliya', url: '/iodat.png', alt: 'Йодат', sortOrder: 0 },
+      ],
+    })
+    sampleEdgeColors.mockReturnValue({ left: [250, 157, 82], right: [243, 131, 31] })
+    try {
+      render(<GiftBanner totalRub={3000} />)
+      const img = await screen.findByAltText('Йодат')
+      const tile = img.closest('label')!
+
+      // next/image уже позвал onLoad, а картинка ещё пустая.
+      fireEvent.load(img)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(tile.style.background).toBe('')
+
+      Object.defineProperty(img, 'naturalWidth', { value: 128 })
+      Object.defineProperty(img, 'complete', { value: true })
+      fireEvent.load(img)
+      await waitFor(() => expect(tile.style.background).toContain('rgb(250, 157, 82)'))
+      // Оранжевый светлый — подпись чернилами.
+      expect(tile.className).not.toContain('text-[var(--x-white)]')
+    } finally {
+      CATALOG['iodat-kaliya'] = product('iodat-kaliya', 'Йодат калия')
+      sampleEdgeColors.mockReset()
     }
   })
 
