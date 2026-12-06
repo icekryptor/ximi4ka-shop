@@ -32,12 +32,15 @@ afterEach(() => {
 const LEGACY_MARKUP = /lj-|#[0-9a-f]{3,8}\b|rounded-\[\d|z-\[\d/i
 
 describe('<RouletteReel>', () => {
-  it('лента — декоративная (aria-hidden), без выигрыша — заглушки с колбой и без картинок', () => {
+  it('лента — декоративная (aria-hidden), без выигрыша — подарки по редкостям и без картинок', () => {
     render(<RouletteReel won={null} animating={false} onDone={vi.fn()} />)
 
     const el = screen.getByTestId('roulette-reel')
     expect(el).toHaveAttribute('aria-hidden', 'true')
-    expect(el.querySelectorAll('svg.lucide-flask-conical').length).toBeGreaterThan(3)
+    const gifts = [...el.querySelectorAll<SVGElement>('svg.x-gift')].map((g) => g.dataset.gift)
+    expect(gifts).toEqual(['common', 'uncommon', 'rare', 'mystery', 'epic', 'legendary', 'common'])
+    // заглушки до прокрутки качаются
+    el.querySelectorAll('svg.x-gift').forEach((g) => expect(g).toHaveClass('x-gift-animated'))
     expect(el.querySelectorAll('img')).toHaveLength(0)
   })
 
@@ -192,13 +195,24 @@ describe('<WinCard>', () => {
     expect(win).toHaveTextContent('редкий')
   })
 
-  it('без картинки и коллажа — иконка колбы, скрытая от скринридеров', () => {
+  it('без картинки и коллажа — подарок цвета редкости, скрытый от скринридеров и качается', () => {
     render(<WinCard prize={card(2, { imageUrl: null, tier: 'rare', name: 'Три кислоты' })} />)
 
     const win = screen.getByTestId('roulette-win')
     expect(win.querySelectorAll('img')).toHaveLength(0)
-    const flask = win.querySelector('svg.lucide-flask-conical')
-    expect(flask).not.toBeNull()
-    expect(flask).toHaveAttribute('aria-hidden', 'true')
+    const gift = win.querySelector('svg.x-gift')
+    expect(gift).not.toBeNull()
+    expect(gift).toHaveAttribute('data-gift', 'rare')
+    expect(gift).toHaveAttribute('aria-hidden', 'true')
+    expect(gift).toHaveClass('x-gift-animated')
+  })
+
+  it('в ленте прокрутки подарок без картинки стоит — 50 анимаций на ходу не крутятся', () => {
+    const plain = Array.from({ length: 50 }, (_, i) => card(i, { imageUrl: null, collage: [] }))
+    render(<RouletteReel won={{ reel: plain, winIndex: 44 }} animating={false} onDone={vi.fn()} />)
+
+    const gifts = screen.getByTestId('roulette-reel').querySelectorAll('svg.x-gift')
+    expect(gifts).toHaveLength(50)
+    gifts.forEach((g) => expect(g).not.toHaveClass('x-gift-animated'))
   })
 })
