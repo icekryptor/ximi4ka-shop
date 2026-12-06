@@ -149,7 +149,8 @@ export async function applyAfterBlackFriday(
 
       await writeFile(path.join(outDir, path.basename(file.url)), file.content)
       if (main) {
-        await em.update(ProductImage, main.id, { url: file.url })
+        // Новый файл — прежняя отметка «без фона» к нему не относится (null — не проверено).
+        await em.update(ProductImage, main.id, { url: file.url, transparent: null })
       } else {
         await em.insert(ProductImage, {
           productId: p.id,
@@ -167,7 +168,7 @@ export async function applyAfterBlackFriday(
         if (!to) continue
         report.images.push({ slug, before: { url: img.url, sortOrder: img.sortOrder }, after: to })
         await setOgImage(p, img.url, to)
-        if (!dryRun) await em.update(ProductImage, img.id, { url: to })
+        if (!dryRun) await em.update(ProductImage, img.id, { url: to, transparent: null })
       }
     }
     return report

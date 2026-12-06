@@ -8,6 +8,7 @@ import { CreateProductSchema, UpdateProductSchema, ListQuerySchema } from './pro
 import { badRequest, conflict, notFound } from '../errors.js'
 import { requireAdminAuth, requireCsrfToken } from '../middleware/requireAdminAuth.js'
 import { writeRevision } from '../../lib/revisions.js'
+import { detectUploadTransparency } from '../../lib/images/transparency.js'
 
 export const adminProductsRouter: Router = Router()
 
@@ -43,6 +44,11 @@ async function saveWithRelations(
   images: ImageInput[] | undefined,
   categoryIds: string[] | undefined,
 ): Promise<Product> {
+  // Прозрачность читаем с диска до транзакции, чтобы не держать её открытой.
+  const transparency =
+    images === undefined
+      ? []
+      : await Promise.all(images.map((img) => detectUploadTransparency(img.url)))
   return AppDataSource.transaction(async (manager) => {
     const saved = await manager.getRepository(Product).save(entity)
     if (categoryIds !== undefined) {
@@ -64,6 +70,7 @@ async function saveWithRelations(
             url: img.url,
             alt: img.alt,
             sortOrder: i,
+            transparent: transparency[i],
           })),
         )
       }

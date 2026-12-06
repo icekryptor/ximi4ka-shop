@@ -22,6 +22,7 @@
 | `apply:heo-combo`               | `node api/dist/seeds/apply-heo-combo.js --publish`        | `himichka-elektro-oge` (новый товар)             | **создаёт** комбо «Химичка 3.0 + Электро + ОГЭ» в «Комбо»: цена, фото, тексты, FAQ; существующий не трогает |
 | `apply:after-black-friday`      | `node api/dist/seeds/apply-after-black-friday.js`         | 4 набора, 4 комбо наборов, 2 комбо реактивов     | **цены** без зачёркнутых и **главное фото** наборов и комбо — откат «Чёрной пятницы» 30.11.2026             |
 | `apply:new-year-catalog`        | `node api/dist/seeds/apply-new-year-catalog.js --publish` | 7 новых товаров + `tri-kisloti`                  | **создаёт** проволоку, раствор иодата, три мини-комплекта, открытку и упаковку; `tri-kisloti` → 555 ₽       |
+| `apply:image-transparency`      | `node api/dist/seeds/apply-image-transparency.js`         | все фото товаров (`product_images`)              | **помечает фото без фона** — карточка ставит их «как набор»; после выкатки и после сидов, меняющих фото     |
 
 Исходники — `api/src/seeds/apply-*.ts`, данные наборов — `api/src/seeds/_lib/*-card.ts`.
 Что нового в составе набора — правится там, затем мёрж, затем повторный запуск скрипта.
