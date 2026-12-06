@@ -59,6 +59,8 @@ export interface OrderItemSnapshot {
   isAddon?: true
   /** Редкость выпавшего приза рулетки (у остальных строк нет). */
   rouletteTier?: RouletteTier
+  /** Нефизический приз рулетки (доступ к платформе): не едет в посылке, выдаёт менеджер. */
+  digital?: true
 }
 
 export interface OrderItem {

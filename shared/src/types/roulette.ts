@@ -28,11 +28,27 @@ export const ROULETTE_WEIGHT_TOTAL = 1000
 /** Реактив до этой цены включительно — серый пул, дороже — зелёный. */
 export const ROULETTE_GREY_MAX_PRICE_RUB = 119
 
+/** Приз «Месяц полного доступа к обучающей платформе» (learn.ximi4ka.ru), редкий пул. */
+export const ROULETTE_LEARN_PRIZE_SLUG = 'learn-platform-month'
+
+/**
+ * Нефизические призы: товар-заглушка не опубликован (в каталог, поиск, sitemap и фиды не
+ * попадает), но пулы, чекаут и показ спина его принимают — проверки наличия и «не добавка»
+ * остаются. В посылку не кладётся: чекаут не считает его в местах, СДЭК его не видит.
+ * Доступ выдаёт менеджер вручную после оплаты заказа.
+ */
+export const ROULETTE_DIGITAL_PRIZE_SLUGS: readonly string[] = [ROULETTE_LEARN_PRIZE_SLUG]
+
+export function isRouletteDigitalPrize(slug: string): boolean {
+  return ROULETTE_DIGITAL_PRIZE_SLUGS.includes(slug)
+}
+
 export const ROULETTE_RARE_SLUGS: readonly string[] = [
   'tri-kisloti',
   'mini-nabor',
   'ovr-nabor',
   'cvetnye-reaktivy',
+  ROULETTE_LEARN_PRIZE_SLUG,
 ]
 export const ROULETTE_EPIC_SLUGS: readonly string[] = ['mini-himichka']
 export const ROULETTE_LEGENDARY_SLUGS: readonly string[] = [
@@ -53,7 +69,7 @@ export const ROULETTE_TIER_LABELS: Record<RouletteTier, string> = {
 export const ROULETTE_POOL_RULES: Record<RouletteTier, string> = {
   common: `Любой одиночный реактив из каталога ценой до ${ROULETTE_GREY_MAX_PRICE_RUB} ₽ включительно, который есть в наличии.`,
   uncommon: `Любой одиночный реактив из каталога ценой дороже ${ROULETTE_GREY_MAX_PRICE_RUB} ₽, который есть в наличии.`,
-  rare: 'Один из мини-комплектов: «Три кислоты», «Мини-набор», «ОВР-набор» или «Цветные реактивы».',
+  rare: 'Один из мини-комплектов: «Три кислоты», «Мини-набор», «ОВР-набор» или «Цветные реактивы» — либо месяц полного доступа к обучающей платформе learn.ximi4ka.ru.',
   epic: 'Набор «Мини-химичка».',
   legendary:
     'Один из больших наборов: «Химичка 3.0», «Электрохимичка» или «Большой набор для ОГЭ».',

@@ -35,6 +35,8 @@
     "apply:heo-combo": "tsx src/seeds/apply-heo-combo.ts",
     "apply:after-black-friday": "tsx src/seeds/apply-after-black-friday.ts",
     "apply:new-year-catalog": "tsx src/seeds/apply-new-year-catalog.ts",
+    "apply:new-year-prices": "tsx src/seeds/apply-new-year-prices.ts",
+    "apply:roulette-learn-prize": "tsx src/seeds/apply-roulette-learn-prize.ts",
     "audit:images": "tsx src/scripts/audit-images.ts",
     "migrate:tilda-images": "tsx src/scripts/migrate-tilda-images.ts",
     "import:tilda-shipping": "tsx src/seeds/import-tilda-shipping.ts",

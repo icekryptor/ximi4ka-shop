@@ -335,6 +335,22 @@ describe('спин посетителя рулетки', () => {
     expect((await toSpinView(spin, customer.id)).available).toBe(false)
   })
 
+  it('toSpinView: неопубликованный месяц платформы — available=true; наличие и «не допа» проверяются', async () => {
+    const customer = await seedCustomer('a@test.local')
+    const spin = expectOk(await spinForVisitor(visitor({ customerId: customer.id })))
+    const products = AppDataSource.getRepository(Product)
+    await products.update(reagent.id, { slug: 'learn-platform-month', isPublished: false })
+    expect((await toSpinView(spin, customer.id)).available).toBe(true)
+
+    await products.update(reagent.id, { stockStatus: 'out_of_stock' })
+    expect((await toSpinView(spin, customer.id)).available).toBe(false)
+    await products.update(reagent.id, { stockStatus: 'in_stock', isAddon: true })
+    expect((await toSpinView(spin, customer.id)).available).toBe(false)
+    await products.update(reagent.id, { isAddon: false })
+    await products.softDelete(reagent.id)
+    expect((await toSpinView(spin, customer.id)).available).toBe(false)
+  })
+
   it('toSpinView: лишние поля карточек из jsonb не уходят наружу; claimed по заказу', async () => {
     const spin = expectOk(await spinForVisitor(visitor()))
     const dirty = spin.reel.map((c) => ({ ...c, id: 'leak-id', priceRub: 100, sku: 'X' }))

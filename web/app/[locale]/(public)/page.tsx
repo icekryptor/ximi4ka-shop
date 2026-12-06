@@ -26,6 +26,7 @@ import { OrderProcessSection } from '@/components/marketing/OrderProcessSection'
 import { orderProcessPath } from '@/lib/orderProcess'
 import { TestimonialQuoteLJ } from '@/components/marketing/TestimonialQuoteLJ'
 import { buildPromoSlides } from '@/lib/promoSlides'
+import { isNewYearDecorOn } from '@/lib/newYearDecor'
 import { DEFAULT_LOCALE, isLocale, pickField, type Locale } from '@/lib/i18n'
 
 export const revalidate = 60
@@ -230,14 +231,17 @@ export default async function HomePage({ params }: Props) {
     }),
   )
 
-  const promoSlides = buildPromoSlides()
+  // В новогодний сезон первым идёт слайд распродажи (выключается вместе с декором).
+  const newYear = isNewYearDecorOn()
+  const promoSlides = buildPromoSlides({ newYearSale: newYear })
 
   return (
     <>
       {products.length > 0 ? <JsonLd data={itemListJsonLd(products)} /> : null}
 
-      {/* Маркиз-тикер фактов — чёрный и над hero, как в макете (17:234). */}
-      <Ticker items={FACTS_TICKER} surface="ink" />
+      {/* Маркиз-тикер фактов — чёрный и над hero, как в макете (17:234);
+          в новогодний сезон — морозный сине-фиолетовый. */}
+      <Ticker items={FACTS_TICKER} surface={newYear ? 'frost' : 'ink'} />
 
       {/* 1. Hero — промо-слайдер из трёх баннеров, по макету Figma (баннеры, 144:4627…) */}
       <Hero title="ХИМИЧКА" subtitle="Наборы для опытов" slides={promoSlides} />

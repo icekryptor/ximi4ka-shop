@@ -34,6 +34,8 @@ export class OrderItem {
     priceRub: number
     isAddon?: true
     rouletteTier?: RouletteTier
+    // Нефизический приз рулетки (доступ к платформе): не едет в посылке и в СДЭК.
+    digital?: true
   }
 
   @Column({ type: 'integer' })

@@ -279,4 +279,21 @@ describe('<PromoSlider>', () => {
     rerender(<PromoSlider slides={[SLIDES[0]]} autoPlayMs={0} />)
     expect(screen.queryByRole('button', { name: 'Следующий слайд' })).toBeNull()
   })
+
+  it('светлый новогодний слайд: тёмные переключатели и фиолетовая кнопка, у соседей — белая', () => {
+    render(<PromoSlider slides={buildPromoSlides({ newYearSale: true })} autoPlayMs={0} />)
+    expect(screen.getByRole('heading', { name: 'Новогодняя распродажа' })).toBeInTheDocument()
+    expect(screen.getByText('1 / 4')).toBeInTheDocument()
+    const cta = screen.getByRole('link', { name: /В каталог/ })
+    expect(cta).toHaveClass('lj-btn-primary')
+    expect(cta).not.toHaveClass('lj-btn-white')
+    const counter = screen.getByText('1 / 4').parentElement!
+    expect(counter.style.getPropertyValue('--color-lj-on-bright')).toBe('var(--x-ink)')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Следующий слайд' }))
+    expect(screen.getByRole('link', { name: /В каталог/ })).toHaveClass('lj-btn-white')
+    expect(
+      screen.getByText('2 / 4').parentElement!.style.getPropertyValue('--color-lj-on-bright'),
+    ).toBe('')
+  })
 })

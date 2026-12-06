@@ -45,7 +45,7 @@ vi.mock('framer-motion', async (importOriginal) => ({
 const TIERS: RouletteTier[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 /** 9 декабря 2026, полдень по Москве. */
 const EXPIRES = '2026-12-09T09:00:00.000Z'
-const LEAD = 'Крутите — что выпадет, то положим в посылку бесплатно к заказу от 3000 ₽'
+const LEAD = 'Крутите — что выпадет, то подарим бесплатно к заказу от 3000 ₽'
 const FAIL = 'Не получилось — попробуйте ещё раз'
 
 function card(i: number, over: Partial<RouletteReelCard> = {}): RouletteReelCard {
@@ -315,6 +315,37 @@ describe('<RouletteModal>', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
     expect(opened).toHaveBeenCalledTimes(1)
     window.removeEventListener(OPEN_CART_EVENT, opened)
+  })
+
+  it('вошёл, выпал месяц платформы: не про посылку, а про доступ после оплаты', async () => {
+    signIn()
+    const learn = card(44, {
+      slug: 'learn-platform-month',
+      name: 'Месяц полного доступа к обучающей платформе',
+      tier: 'rare',
+    })
+    const s = spin({ attachedToAccount: true })
+    s.reel[44] = learn
+    s.prize = learn
+    await renderModal(s)
+
+    const win = await screen.findByTestId('roulette-win')
+    expect(win).toHaveTextContent(
+      'Приз закреплён за вами до 9 декабря. Оформите заказ от 3000 ₽ — после оплаты менеджер откроет вам доступ к платформе',
+    )
+    expect(win).not.toHaveTextContent(/посылк/)
+  })
+
+  it('месяц платформы недоступен — «Приз сейчас недоступен», без слов про склад', async () => {
+    const learn = card(44, { slug: 'learn-platform-month', name: 'Месяц платформы', tier: 'rare' })
+    const s = spin({ available: false, attachedToAccount: true })
+    s.reel[44] = learn
+    s.prize = learn
+    await renderModal(s)
+
+    const win = await screen.findByTestId('roulette-win')
+    expect(win).toHaveTextContent('Приз сейчас недоступен — напишите нам')
+    expect(win).not.toHaveTextContent(/склад/)
   })
 
   it('CSRF-cookie есть, но спин не на аккаунте — всё равно «Войти и забрать» (R9)', async () => {

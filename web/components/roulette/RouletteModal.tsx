@@ -6,7 +6,11 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { ROULETTE_TIER_LABELS, type RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
+import {
+  ROULETTE_TIER_LABELS,
+  isRouletteDigitalPrize,
+  type RouletteSpinView,
+} from '@ximi4ka-shop/shared/types/roulette'
 import { ApiError, spinRoulette } from '@/lib/api'
 import { openCartDrawer } from '@/lib/cart'
 import { SUPPORT_URL } from '@/lib/contacts'
@@ -55,10 +59,12 @@ function isExpired(spin: RouletteSpinView): boolean {
 
 /**
  * Текст под карточкой выигрыша и в aria-live — по состоянию приза. «Закреплён» решает
- * только attachedToAccount (R9), не CSRF-cookie: она бывает устаревшей.
+ * только attachedToAccount (R9), не CSRF-cookie: она бывает устаревшей. Нефизический приз
+ * (доступ к платформе) не едет в посылке — доступ открывает менеджер после оплаты.
  */
 function prizeTexts(spin: RouletteSpinView) {
   const date = formatPrizeDeadline(spin.expiresAt)
+  const digital = isRouletteDigitalPrize(spin.prize.slug)
   const won = `Выпало: ${spin.prize.name} · ${ROULETTE_TIER_LABELS[spin.prize.tier]}.`
   if (spin.claimed) {
     const text = 'Приз уже в вашем заказе.'
@@ -69,11 +75,16 @@ function prizeTexts(spin: RouletteSpinView) {
     return { kind: 'expired', text, live: `${won} ${text}` } as const
   }
   if (!spin.available) {
-    const text = 'Приз закончился на складе — напишите нам.'
+    const text = digital
+      ? 'Приз сейчас недоступен — напишите нам.'
+      : 'Приз закончился на складе — напишите нам.'
     return { kind: 'unavailable', text, live: `${won} ${text}` } as const
   }
   if (spin.attachedToAccount) {
-    const text = `Приз закреплён за вами до ${date}. Оформите заказ от ${THRESHOLD} — и он поедет с посылкой.`
+    const tail = digital
+      ? 'после оплаты менеджер откроет вам доступ к платформе.'
+      : 'и он поедет с посылкой.'
+    const text = `Приз закреплён за вами до ${date}. Оформите заказ от ${THRESHOLD} — ${tail}`
     return { kind: 'attached', text, live: `${won} ${text}` } as const
   }
   const text = `Приз ваш, если до ${date} оформите заказ от ${THRESHOLD}. Войдите или зарегистрируйтесь, чтобы закрепить приз.`
@@ -237,7 +248,7 @@ export function RouletteModal({ onClose }: { onClose: () => void }) {
             </h2>
             {!revealed && (
               <p className={BODY_TEXT}>
-                Крутите — что выпадет, то положим в посылку бесплатно к заказу от {THRESHOLD}
+                Крутите — что выпадет, то подарим бесплатно к заказу от {THRESHOLD}
               </p>
             )}
           </div>

@@ -358,6 +358,51 @@ describe('POST /api/checkout: приз рулетки', () => {
     expect(sentWeight(withPrize)).toBeGreaterThan(sentWeight(withoutSpin))
   })
 
+  it('месяц платформы: неопубликованный приз применяется, в снимке digital, в местах для СДЭК его нет', async () => {
+    const learn = await seedProduct({
+      slug: 'learn-platform-month',
+      name: 'Месяц полного доступа к обучающей платформе',
+      sku: 'LEARN1M',
+      priceRub: 990,
+      weightG: 0,
+      looseUnits: 0,
+      isPublished: false,
+    })
+    const plain = await checkout(auth)
+    expect(plain.status).toBe(201)
+    const withoutPrize = await loadOrder(plain.body.data.orderNumber)
+    await seedSpin(customerId, learn, { tier: 'rare' })
+
+    const res = await checkout(auth)
+
+    expect(res.status).toBe(201)
+    expect(res.body.data.roulette).toBe('applied')
+    const order = await loadOrder(res.body.data.orderNumber)
+    const [prizeLine] = prizeLines(order)
+    expect(prizeLine).toMatchObject({ productId: learn.id, unitPriceRub: 0, isGift: true })
+    expect(prizeLine.productSnapshot).toEqual({
+      name: 'Месяц полного доступа к обучающей платформе',
+      sku: 'LEARN1M',
+      priceRub: 990,
+      rouletteTier: 'rare',
+      digital: true,
+    })
+    const sent = order.deliveryAddress.packages!.flatMap((p) => p.items.map((i) => i.productId))
+    expect(sent).not.toContain(learn.id)
+    expect(order.deliveryAddress.packages).toEqual(withoutPrize.deliveryAddress.packages)
+    expect(order.totalRub).toBe(withoutPrize.totalRub)
+  })
+
+  it('неопубликованный физический товар приза — out_of_stock', async () => {
+    const spin = await seedSpin(customerId, prize)
+    await AppDataSource.getRepository(Product).update(prize.id, { isPublished: false })
+
+    const res = await checkout(auth)
+
+    expect(res.body.data.roulette).toBe('out_of_stock')
+    expect((await spinById(spin.id)).claimedOrderId).toBeNull()
+  })
+
   it('товары 2999 ₽ — без приза, below_threshold, спин не использован', async () => {
     const cheap = await seedProduct({ priceRub: 2999 })
     const spin = await seedSpin(customerId, prize)

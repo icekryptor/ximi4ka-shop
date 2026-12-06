@@ -45,6 +45,8 @@ export interface NotifiableOrder {
       priceRub: number
       /** Редкость приза рулетки на момент спина. */
       rouletteTier?: RouletteTier
+      /** Нефизический приз рулетки (доступ к платформе): выдаёт менеджер, не склад. */
+      digital?: true
     }
     quantity: number
     unitPriceRub: number
@@ -172,7 +174,10 @@ function itemLine(item: NotifiableOrder['items'][number]): string {
   if (item.giftSource === 'roulette') {
     const tier = item.productSnapshot.rouletteTier
     const head = tier ? `🎰 приз рулетки (${ROULETTE_TIER_LABELS[tier]})` : '🎰 приз рулетки'
-    return `${head}: ${parts.join(' · ')}`
+    const hint = item.productSnapshot.digital
+      ? ' — выдать доступ к платформе вручную, в посылку не класть'
+      : ''
+    return `${head}: ${parts.join(' · ')}${hint}`
   }
   if (item.isGift) return [...parts, '🎁 подарок'].join(' · ')
   // Цена партии не делится на целые рубли за штуку: тогда честнее назвать сумму.

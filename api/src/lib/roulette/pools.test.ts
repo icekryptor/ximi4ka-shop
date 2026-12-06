@@ -117,6 +117,27 @@ describe('пулы рулетки из каталога', () => {
     expect(pools.uncommon).toEqual([])
   })
 
+  it('месяц платформы не опубликован, но в редком пуле; наличие и «не допа» проверяются', async () => {
+    await seedProduct('tri-kisloti', 555)
+    const learn = await seedProduct('learn-platform-month', 990)
+    await products().update(learn.id, { isPublished: false })
+    await addImage(learn, '/img/promo/learn-tablet-2.webp', 0)
+    // чужой неопубликованный товар с другим слагом по-прежнему не проходит
+    await products().update({ slug: 'tri-kisloti' }, { isPublished: false })
+
+    let pools = await loadRoulettePools(AppDataSource.manager)
+    expect(slugs(pools.rare)).toEqual(['learn-platform-month'])
+    expect(pools.rare[0].imageUrl).toBe('/img/promo/learn-tablet-2.webp')
+
+    await products().update(learn.id, { stockStatus: 'out_of_stock' })
+    pools = await loadRoulettePools(AppDataSource.manager)
+    expect(pools.rare).toEqual([])
+
+    await products().update(learn.id, { stockStatus: 'in_stock', isAddon: true })
+    pools = await loadRoulettePools(AppDataSource.manager)
+    expect(pools.rare).toEqual([])
+  })
+
   it('imageUrl — картинка с наименьшим sortOrder; поля товара переносятся', async () => {
     const p = await seedReagent('with-images', 90, { sku: 'WI1' })
     await addImage(p, '/img/second.jpg', 5)

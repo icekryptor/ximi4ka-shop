@@ -1,4 +1,4 @@
-type TickerSurface = 'bright' | 'dark' | 'ink' | 'soft'
+type TickerSurface = 'bright' | 'dark' | 'ink' | 'soft' | 'frost'
 
 interface Props {
   items: string[]
@@ -14,6 +14,9 @@ const surfaceClass: Record<TickerSurface, string> = {
   // Полоса фактов над hero по макету Figma (17:234): чёрная, белые текст и точки.
   ink: 'bg-[var(--color-lj-ink)] text-[var(--color-lj-on-bright)]',
   soft: 'bg-[var(--color-lj-cream-shade)] text-[var(--color-lj-ink)]',
+  // Новогодний сезон: лёгкий морозный градиент голубой → лавандовый → сиреневый
+  // вместо чёрного, тёмно-фиолетовый текст (.x-ticker-frost в globals.css).
+  frost: 'x-ticker-frost text-[oklch(0.34_0.14_288)]',
 }
 
 const dotClass: Record<TickerSurface, string> = {
@@ -21,6 +24,7 @@ const dotClass: Record<TickerSurface, string> = {
   dark: 'bg-[var(--color-lj-brand)]',
   ink: 'bg-[var(--color-lj-on-bright)]',
   soft: 'bg-[var(--color-lj-brand)]',
+  frost: 'bg-[oklch(0.58_0.18_275)]',
 }
 
 export function Ticker({ items, surface = 'bright', className = '' }: Props) {
