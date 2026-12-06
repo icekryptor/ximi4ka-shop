@@ -649,6 +649,34 @@ describe('приз рулетки', () => {
     expect(cell).toContain('Йодат калия · KIO3 · 🎁 подарок')
   })
 
+  it('месяц платформы: подсказка менеджеру выдать доступ вручную — в карточке и таблице', () => {
+    const digital = {
+      ...order,
+      items: [
+        {
+          productSnapshot: {
+            name: 'Месяц полного доступа к обучающей платформе',
+            sku: 'LEARN1M',
+            priceRub: 990,
+            rouletteTier: 'rare' as const,
+            digital: true as const,
+          },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette' as const,
+        },
+      ],
+    }
+    const line =
+      '🎰 приз рулетки (редкий): Месяц полного доступа к обучающей платформе · LEARN1M — выдать доступ к платформе вручную, в посылку не класть'
+    expect(telegramCard(digital)).toContain(line)
+    expect(String(sheetRow(digital)[7])).toContain(line)
+    // у физического приза подсказки нет
+    expect(telegramCard(base)).not.toContain('выдать доступ')
+  })
+
   it('без редкости в снимке — без скобок', () => {
     const card = telegramCard({
       ...order,

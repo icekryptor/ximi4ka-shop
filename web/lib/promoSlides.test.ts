@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   buildPromoSlides,
   LEARN_URL,
+  NEW_YEAR_SALE_SLIDE,
+  NEW_YEAR_SLIDE_BACKGROUND,
   OGE_PRODUCT_SLUG,
   OGE_SLIDE_BACKGROUND,
   slideTitle,
@@ -47,5 +49,25 @@ describe('buildPromoSlides', () => {
     expect(OGE_SLIDE_BACKGROUND).toContain('--kit-himichka-30-accent')
     expect(gift.background).toBeUndefined()
     expect(learn.background).toBeUndefined()
+  })
+
+  it('новогодний слайд распродажи — только по флагу и первым', () => {
+    expect(buildPromoSlides().map((s) => s.id)).not.toContain('new-year-sale')
+    const slides = buildPromoSlides({ newYearSale: true })
+    expect(slides.map((s) => s.id)).toEqual(['new-year-sale', 'gift', 'oge', 'learn'])
+    expect(slides[0]).toBe(NEW_YEAR_SALE_SLIDE)
+  })
+
+  it('новогодний слайд: текст акции, ссылка в каталог, своя подложка', () => {
+    expect(slideTitle(NEW_YEAR_SALE_SLIDE)).toBe('Новогодняя распродажа')
+    expect(NEW_YEAR_SALE_SLIDE.leadLines.join(' ')).toBe(
+      'Выбирайте заказы по самым выгодным ценам и собирайте подарки!',
+    )
+    expect(NEW_YEAR_SALE_SLIDE.cta).toEqual({ label: 'В каталог', href: '/catalog' })
+    expect(NEW_YEAR_SALE_SLIDE.visual).toBe('new-year')
+    expect(NEW_YEAR_SALE_SLIDE.background).toBe(NEW_YEAR_SLIDE_BACKGROUND)
+    // визуал светлый, снежный — текст и переключатели тёмные
+    expect(NEW_YEAR_SALE_SLIDE.surface).toBe('light')
+    expect(buildPromoSlides().some((s) => s.surface)).toBe(false)
   })
 })

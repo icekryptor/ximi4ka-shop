@@ -7,8 +7,8 @@ import {
   type RouletteSpinView,
 } from '@ximi4ka-shop/shared/types/roulette'
 import { AppDataSource } from '../../config/dataSource.js'
-import { Product } from '../../entities/Product.js'
 import { RouletteSpin } from '../../entities/RouletteSpin.js'
+import { findPrizeProduct } from './claim.js'
 import { cryptoRng, pickPrize, type Rng } from './pick.js'
 import { loadRoulettePools } from './pools.js'
 import { readVisitorTokenHash } from './visitor.js'
@@ -152,15 +152,10 @@ export async function toSpinView(
   viewerCustomerId: string | null,
 ): Promise<RouletteSpinView> {
   const reel = spin.reel.map(publicCard)
-  // Те же условия, что у чекаута (findRoulettePrizeForCheckout): опубликован, в наличии,
-  // не добавка. softDelete скрывает удалённый товар из findOneBy — он тоже недоступен.
+  // Те же условия, что у чекаута (findRoulettePrizeForCheckout): в наличии, не добавка,
+  // опубликован (нефизический приз — без публикации), не удалён.
   const product = spin.prizeProductId
-    ? await AppDataSource.getRepository(Product).findOneBy({
-        id: spin.prizeProductId,
-        isPublished: true,
-        stockStatus: 'in_stock',
-        isAddon: false,
-      })
+    ? await findPrizeProduct(AppDataSource.manager, spin.prizeProductId)
     : null
   return {
     reel,

@@ -13,6 +13,8 @@ import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
 import { AddToCartButton } from '@/components/AddToCartButton'
+import { HolidayTag } from '@/components/decor/HolidayTag'
+import { hasHolidayTag } from '@/lib/holidayTag'
 
 interface Stats {
   reagents: number
@@ -136,6 +138,12 @@ export function ProductCard({
           aria-hidden
           className="x-frost-layer pointer-events-none absolute inset-0 -z-10 rounded-[var(--x-radius-lg)]"
         />
+        {/* Плашка «Новый год» — у наборов и комбо (lib/holidayTag.ts), только в
+            сезон: показ решает html[data-new-year] в CSS. Над фото набора,
+            которое выступает за верх карточки. */}
+        {hasHolidayTag(product) ? (
+          <HolidayTag className="absolute right-3 top-3 z-20 md:right-4 md:top-4" />
+        ) : null}
         {!cutout && images.length === 0 ? (
           <SpecimenCard sku={product.sku ?? product.slug} size="card" className="border-0" />
         ) : (
