@@ -12,6 +12,10 @@ interface Props {
   verify: (email: string, code: string) => Promise<unknown>
   onDone: () => void
   submitLabel?: string
+  /** Подставить адрес (подтверждение почты аккаунта из чекаута). */
+  initialEmail?: string
+  /** Есть — на шаге кода показываем «Войти через Telegram» (письмо не дошло). */
+  onUseTelegram?: () => void
 }
 
 function messageFor(err: unknown): string {
@@ -26,9 +30,16 @@ function messageFor(err: unknown): string {
 }
 
 // Шаги «email → код». Общая для входа и привязки email в профиле.
-export function EmailCodeForm({ start, verify, onDone, submitLabel = 'Войти' }: Props) {
+export function EmailCodeForm({
+  start,
+  verify,
+  onDone,
+  submitLabel = 'Войти',
+  initialEmail = '',
+  onUseTelegram,
+}: Props) {
   const [step, setStep] = useState<'email' | 'code'>('email')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +116,7 @@ export function EmailCodeForm({ start, verify, onDone, submitLabel = 'Войти
     <form onSubmit={submitCode} className="flex flex-col gap-3">
       <p className="text-[var(--color-lj-ink)] opacity-80">
         Отправили код на <b>{email}</b>. Письмо может идти пару минут — загляните и в «Спам».
+        Подойдёт код из любого из последних писем.
       </p>
       <label htmlFor="account-code" className={LABEL_CLASS}>
         Код из письма
@@ -148,6 +160,19 @@ export function EmailCodeForm({ start, verify, onDone, submitLabel = 'Войти
           Изменить email
         </Button>
       </div>
+      {onUseTelegram && (
+        <p className="m-0 text-[var(--color-lj-ink)] opacity-80">
+          Письмо не приходит?{' '}
+          <button
+            type="button"
+            onClick={onUseTelegram}
+            className="underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer text-inherit font-semibold"
+          >
+            Войти через Telegram
+          </button>{' '}
+          — без писем и кодов.
+        </p>
+      )}
     </form>
   )
 }
