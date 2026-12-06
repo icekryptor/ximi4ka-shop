@@ -1114,6 +1114,43 @@ curl -s 'https://ximi4ka.ru/api/public/products/himichka-30' | grep -o '"h1":[^,
 
 Откат: старый код колонку игнорирует, откат кода безопасен без отката схемы.
 
+## Фото без фона в карточках (миграция `AddProductImageTransparency1790920000000`)
+
+Карточка каталога ставит фото «как набор» (коробка выступает над карточкой, без белой
+рамки), если первое фото товара из админки — без фона. Прозрачность api определяет по
+самому файлу при сохранении товара и пишет в новую колонку `product_images.transparent`
+(`null` — не проверено). Пока у первого фото не `true`, карточка как раньше: у наборов и
+комбо — статичные фото из `web/public/img/kits`, у остальных — фото в белой рамке.
+
+Как и с H1: новый код api читает колонку сразу, а `deploy.sh` гоняет миграции после
+переключения контейнеров. Колонку добавить **до** мёржа (мгновенно, без блокировки):
+
+```bash
+# 1. владелец product_images (ожидаем ximishop_user; иначе — ALTER TABLE product_images OWNER TO ximishop_user)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname='public' AND tablename='product_images';"
+# 2. колонка заранее, от superuser (идемпотентно)
+docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
+  -c 'ALTER TABLE product_images ADD COLUMN IF NOT EXISTS transparent boolean;'
+```
+
+После деплоя — один раз пометить уже загруженные фото (из `/opt/ximishop/app`):
+
+```bash
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+# 1. Dry-run: в итоговой строке cutouts ждём all-4-kits, himichka-elektro-oge, zapas-reaktivov-1
+$C exec -T ximishop-api node api/dist/seeds/apply-image-transparency.js --dry-run
+# 2. Запись (только фото с transparent = null; --all — пересчитать все)
+$C exec -T ximishop-api node api/dist/seeds/apply-image-transparency.js
+# 3. Проверка: у первого фото комбо "transparent":true
+curl -s 'https://ximi4ka.ru/api/public/products/all-4-kits' | grep -o '"transparent":[a-z]*' | head -1
+```
+
+Вместо шага 2 можно открыть товар в админке и нажать «Сохранить» — сохранение тоже
+проверяет фото. Новые фото помечаются сами при сохранении товара.
+
+Откат: старый код колонку игнорирует, откат кода безопасен без отката схемы.
+
 ## ximi4ka ID: вход в XimiLearn аккаунтом магазина
 
 Спека — `docs/superpowers/specs/2026-09-29-ximi4ka-id-sso-design.md`. Магазин

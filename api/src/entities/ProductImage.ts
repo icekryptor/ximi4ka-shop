@@ -34,4 +34,10 @@ export class ProductImage {
 
   @Column({ type: 'integer', name: 'sort_order', default: 0 })
   sortOrder!: number
+
+  // Фото без фона (lib/images/transparency.ts): api ставит при сохранении товара.
+  // null — не проверено: файл не из /uploads или фото старше колонки до пересчёта
+  // (npm run apply:image-transparency).
+  @Column({ type: 'boolean', nullable: true })
+  transparent!: boolean | null
 }
