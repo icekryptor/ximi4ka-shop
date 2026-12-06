@@ -1,0 +1,16 @@
+import { kitCutout } from './kitCutouts'
+
+/**
+ * Какие карточки получают новогоднюю плашку: наборы и комбо. Категорий товара
+ * публичное API в карточку не отдаёт, поэтому признаки — фото набора без фона
+ * (4 набора и 4 комбо из наборов, lib/kitCutouts.ts) и артикулы комбо
+ * «Запас всех реактивов» (по 2 и по 1 шт). Артикулы — зеркало ALL_REAGENTS_SKU
+ * и ALL_REAGENTS_ONE_SKU из lib/allReagents.ts: тот модуль тянет API-клиент, а
+ * карточка рендерится и на клиенте (стенд /design-lab). Сверку держит тест.
+ */
+export const REAGENT_STOCK_COMBO_SKUS: ReadonlySet<string> = new Set(['RRR', 'RRR1'])
+
+export function hasHolidayTag(product: { slug: string; sku?: string | null }): boolean {
+  if (kitCutout(product.slug)) return true
+  return product.sku ? REAGENT_STOCK_COMBO_SKUS.has(product.sku) : false
+}

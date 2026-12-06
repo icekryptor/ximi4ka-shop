@@ -8,6 +8,12 @@ export interface ProductImage {
   url: string
   alt: string
   sortOrder: number
+  /**
+   * Фото без фона (заметная доля прозрачных пикселей) — api определяет по файлу
+   * при сохранении товара. null — ещё не проверено (старое фото до пересчёта
+   * или файл не из /uploads). Карточка каталога ставит такое фото «как набор».
+   */
+  transparent?: boolean | null
 }
 
 export interface Product {

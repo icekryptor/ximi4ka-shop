@@ -216,6 +216,34 @@ function LearnArt() {
   )
 }
 
+/** Новогодний слайд — готовый визуал владельца (наборы на снегу под ёлкой).
+ *  От xl блок арта — весь баннер 1440×760, и картинка ложится на него целиком:
+ *  левая часть картинки — пустой снег под текст. Уже — блок арта стоит под
+ *  текстом, картинка заполняет его со сдвигом кадра к наборам, а края
+ *  (кроме правого) растворяются в подложке слайда того же цвета (NEW_YEAR_SLIDE_BACKGROUND). */
+// Уже xl арт прижат к правому краю карточки (artBleed) и там его обрезает сама
+// карточка, как на десктопе, — растворяются только верх, низ и левый край.
+const NEW_YEAR_MOBILE_MASK = [
+  'max-xl:[mask-image:linear-gradient(to_bottom,transparent,black_22%,black_80%,transparent),linear-gradient(to_right,transparent,black_18%)]',
+  'max-xl:[mask-composite:intersect]',
+].join(' ')
+
+function NewYearArt() {
+  return (
+    <div className={`pointer-events-none absolute inset-0 ${NEW_YEAR_MOBILE_MASK}`}>
+      <Image
+        src="/img/promo/new-year-sale.webp"
+        alt=""
+        fill
+        // Новогодний слайд первый — картинка кандидат в LCP (см. GiftArt).
+        {...imageLoadingProps('priority')}
+        sizes="(min-width: 1280px) 100vw, 160vw"
+        className="max-w-none object-cover object-[100%_45%] xl:object-[50%_40%]"
+      />
+    </div>
+  )
+}
+
 /** Иллюстрации баннера — чисто декоративные (aria-hidden), как фон в макете. */
 export function PromoSlideArt({ visual }: { visual: PromoVisual }) {
   return (
@@ -223,7 +251,15 @@ export function PromoSlideArt({ visual }: { visual: PromoVisual }) {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden [container-type:inline-size]"
     >
-      {visual === 'gift' ? <GiftArt /> : visual === 'oge' ? <OgeArt /> : <LearnArt />}
+      {visual === 'new-year' ? (
+        <NewYearArt />
+      ) : visual === 'gift' ? (
+        <GiftArt />
+      ) : visual === 'oge' ? (
+        <OgeArt />
+      ) : (
+        <LearnArt />
+      )}
     </div>
   )
 }

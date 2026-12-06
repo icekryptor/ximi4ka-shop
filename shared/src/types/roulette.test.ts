@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { findKidsPositioning } from '../content/kidsPositioning.js'
 import {
+  ROULETTE_DIGITAL_PRIZE_SLUGS,
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_IP_DAILY_LIMIT,
+  ROULETTE_LEARN_PRIZE_SLUG,
   ROULETTE_LEGENDARY_SLUGS,
   ROULETTE_POOL_RULES,
   ROULETTE_PRIZE_TTL_DAYS,
@@ -14,6 +16,7 @@ import {
   ROULETTE_TIER_WEIGHTS,
   ROULETTE_WEIGHT_TOTAL,
   ROULETTE_WIN_INDEX,
+  isRouletteDigitalPrize,
 } from './roulette.js'
 
 describe('контракт рулетки', () => {
@@ -41,6 +44,7 @@ describe('контракт рулетки', () => {
       'mini-nabor',
       'ovr-nabor',
       'cvetnye-reaktivy',
+      'learn-platform-month',
     ])
     expect(ROULETTE_EPIC_SLUGS).toEqual(['mini-himichka'])
     expect(ROULETTE_LEGENDARY_SLUGS).toEqual([
@@ -48,6 +52,17 @@ describe('контракт рулетки', () => {
       'elektrohimichka',
       'bolshoi-nabor-dlya-oge',
     ])
+  })
+
+  it('месяц обучающей платформы — нефизический приз редкого пула', () => {
+    expect(ROULETTE_LEARN_PRIZE_SLUG).toBe('learn-platform-month')
+    expect(ROULETTE_DIGITAL_PRIZE_SLUGS).toEqual([ROULETTE_LEARN_PRIZE_SLUG])
+    expect(ROULETTE_RARE_SLUGS).toContain(ROULETTE_LEARN_PRIZE_SLUG)
+    expect(isRouletteDigitalPrize('learn-platform-month')).toBe(true)
+    expect(isRouletteDigitalPrize('tri-kisloti')).toBe(false)
+    expect(isRouletteDigitalPrize('')).toBe(false)
+    expect(ROULETTE_POOL_RULES.rare).toContain('месяц полного доступа к обучающей платформе')
+    expect(ROULETTE_POOL_RULES.rare).toContain('learn.ximi4ka.ru')
   })
 
   it('порог серого пула', () => {

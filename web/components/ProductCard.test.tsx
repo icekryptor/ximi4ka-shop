@@ -410,6 +410,62 @@ describe('ProductCard images behavior', () => {
     expect(photo.parentElement).not.toHaveClass('bg-white')
   })
 
+  describe('фото без фона из админки', () => {
+    const renderWith = (slug: string, image: { url: string; transparent: boolean | null }) =>
+      render(
+        <ProductCard
+          product={{ ...baseProduct, slug }}
+          stats={stats}
+          statMaxes={statMaxes}
+          images={[{ id: 'i1', productId: 'p1', alt: '', sortOrder: 0, ...image }]}
+        />,
+      )
+    const photoOf = (container: HTMLElement) =>
+      container.querySelector('a[href^="/product/"] img') as HTMLImageElement
+    const srcOf = (photo: HTMLImageElement) => decodeURIComponent(photo.getAttribute('src') ?? '')
+
+    it('прозрачное фото из админки важнее статичного: замена фото в админке видна в каталоге', () => {
+      const { container } = renderWith('all-4-kits', {
+        url: '/uploads/2026/12/4-new.png',
+        transparent: true,
+      })
+      const photo = photoOf(container)
+      expect(srcOf(photo)).toContain('/uploads/2026/12/4-new.png')
+      expect(photo).toHaveClass('object-contain')
+      expect(photo.parentElement).not.toHaveClass('x-cut')
+    })
+
+    it('комбо без статичного фото, но с прозрачным фото — карточка по правилам набора', () => {
+      const { container } = renderWith('zapas-reaktivov-1', {
+        url: '/uploads/2026/12/vse.png',
+        transparent: true,
+      })
+      const photo = photoOf(container)
+      expect(srcOf(photo)).toContain('/uploads/2026/12/vse.png')
+      expect(photo).toHaveClass('object-contain')
+      expect(photo.parentElement).not.toHaveClass('bg-white')
+    })
+
+    it('фото из админки с фоном — у набора остаётся статичное фото без фона', () => {
+      const { container } = renderWith('vse-tri-nabora', {
+        url: '/uploads/kits/vse-tri.webp',
+        transparent: false,
+      })
+      expect(srcOf(photoOf(container))).toContain('/img/kits/vse-tri-nabora.webp')
+    })
+
+    it('фото с фоном и статичного нет — фото в белой рамке', () => {
+      const { container } = renderWith('zapas-vseh-reaktivov', {
+        url: '/uploads/2026/11/reg2.png',
+        transparent: false,
+      })
+      const photo = photoOf(container)
+      expect(srcOf(photo)).toContain('/uploads/2026/11/reg2.png')
+      expect(photo).toHaveClass('object-cover')
+      expect(photo.parentElement).toHaveClass('x-cut', 'bg-white')
+    })
+  })
+
   it('does not render a corner-mark label on the image', () => {
     const images = [{ id: 'i1', productId: 'p1', url: '/a.png', alt: 'a', sortOrder: 0 }]
     const { container } = render(

@@ -4,6 +4,7 @@ import { fontVariables } from './fonts'
 import { getPublicSettings, type PublicSettings } from '@/lib/api'
 import { MetrikaScript, VarioqubScript, Ga4Script, VkPixelScript } from '@/lib/analytics'
 import { WebVitalsReporter } from '@/components/WebVitalsReporter'
+import { isNewYearDecorOn } from '@/lib/newYearDecor'
 import { DEFAULT_SITE_DESCRIPTION, siteUrl } from '@/lib/metadata'
 
 export const metadata: Metadata = {
@@ -39,7 +40,13 @@ export default async function RootLayout({
 }>) {
   const settings = await loadPublicSettings()
   return (
-    <html lang="ru" suppressHydrationWarning className={`${fontVariables} h-full antialiased`}>
+    <html
+      lang="ru"
+      suppressHydrationWarning
+      className={`${fontVariables} h-full antialiased`}
+      // Новогодний сезон: по этому флагу CSS рисует иней на карточках товаров.
+      data-new-year={isNewYearDecorOn() ? '' : undefined}
+    >
       <head>
         {/* Подтверждение сайта в Яндекс Мерчантах (merchants.yandex.ru). Не зависит от БД. */}
         <meta name="yandex-verification" content="02c1ec697bf7da58" />

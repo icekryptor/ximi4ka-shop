@@ -65,6 +65,30 @@ describe('loadShipmentInput', () => {
       [OTHER_ID, 0],
     ])
   })
+
+  it('нефизический приз рулетки (снимок digital) в позиции СДЭК не попадает', async () => {
+    const { lines } = await loadShipmentInput(
+      order([
+        item({}),
+        item({
+          productId: OTHER_ID,
+          productSnapshot: {
+            name: 'Месяц полного доступа к обучающей платформе',
+            sku: 'LEARN1M',
+            priceRub: 990,
+            rouletteTier: 'rare',
+            digital: true,
+          },
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette',
+        }),
+      ]),
+    )
+
+    expect(lines.map((l) => l.productId)).toEqual([PRODUCT_ID])
+  })
 })
 
 describe('packOrderItems', () => {
@@ -139,5 +163,29 @@ describe('packOrderItems', () => {
         items: [{ productId: reagent.id, quantity: 2 }],
       },
     ])
+  })
+
+  it('заказ без сохранённых мест: нефизический приз рулетки в места не попадает', async () => {
+    const { packages, lines } = await loadShipmentInput(
+      order([
+        item({ productId: reagent.id }),
+        item({
+          productId: OTHER_ID,
+          productSnapshot: {
+            name: 'Месяц платформы',
+            sku: 'LEARN1M',
+            priceRub: 990,
+            digital: true,
+          },
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette',
+        }),
+      ]),
+    )
+    expect(packages.flatMap((p) => p.items)).toEqual([{ productId: reagent.id, quantity: 1 }])
+    expect(packages).toMatchObject([{ weightG: 150 + 30, estimated: false }])
+    expect(lines.map((l) => l.productId)).toEqual([reagent.id])
   })
 })

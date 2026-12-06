@@ -36,7 +36,7 @@ export function CompactProductCard({ product, images, imageLoading = 'lazy' }: P
 
   return (
     <article
-      className="@container group/compact lj-lift x-glass x-glass-frost x-glass-lite flex flex-col rounded-[var(--x-radius-md)] p-1"
+      className="@container group/compact lj-lift x-glass x-glass-frost x-glass-lite x-frost flex flex-col rounded-[var(--x-radius-md)] p-1"
       data-density="compact"
     >
       <Link href={`/product/${product.slug}`} className="block">

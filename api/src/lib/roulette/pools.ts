@@ -1,6 +1,7 @@
 import { In, type EntityManager } from 'typeorm'
 import { MINI_KIT_COMPOSITIONS, REAGENT_COMBO_SLUGS } from '@ximi4ka-shop/shared/types/miniKits'
 import {
+  ROULETTE_DIGITAL_PRIZE_SLUGS,
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_LEGENDARY_SLUGS,
@@ -18,6 +19,8 @@ const REAGENTS_CATEGORY_SLUG = 'reagents'
  * Пулы призов из каталога. В призы попадают только опубликованные, в наличии,
  * не удалённые и не допы. Серый/зелёный — одиночные реактивы категории `reagents`
  * (без комбо, комплектов и сборок RRR/RRR1), остальные редкости — фиксированные слаги.
+ * Нефизические призы (ROULETTE_DIGITAL_PRIZE_SLUGS) не опубликованы — их пускаем без
+ * публикации, остальные условия те же.
  */
 export async function loadRoulettePools(em: EntityManager): Promise<RoulettePools> {
   const repo = em.getRepository(Product)
@@ -45,7 +48,14 @@ export async function loadRoulettePools(em: EntityManager): Promise<RoulettePool
 
   const fixedSlugs = [...ROULETTE_RARE_SLUGS, ...ROULETTE_EPIC_SLUGS, ...ROULETTE_LEGENDARY_SLUGS]
   const fixed = await repo.find({
-    where: { slug: In(fixedSlugs), isPublished: true, stockStatus: 'in_stock', isAddon: false },
+    where: [
+      { slug: In(fixedSlugs), isPublished: true, stockStatus: 'in_stock', isAddon: false },
+      {
+        slug: In(fixedSlugs.filter((s) => ROULETTE_DIGITAL_PRIZE_SLUGS.includes(s))),
+        stockStatus: 'in_stock',
+        isAddon: false,
+      },
+    ],
     order: { slug: 'ASC' },
   })
   const fixedBySlug = new Map(fixed.map((p) => [p.slug, p]))

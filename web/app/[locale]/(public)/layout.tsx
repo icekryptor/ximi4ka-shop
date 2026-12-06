@@ -5,6 +5,8 @@ import { Footer } from '@/components/Footer'
 import { CartDrawer } from '@/components/CartDrawer'
 import { RouletteLauncher } from '@/components/roulette/RouletteLauncher'
 import { AttributionTracker } from '@/components/AttributionTracker'
+import { Snowfall } from '@/components/decor/Snowfall'
+import { isNewYearDecorOn } from '@/lib/newYearDecor'
 import { getPublicSettings } from '@/lib/api'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonLd'
@@ -36,6 +38,8 @@ export default async function PublicLayout({ children }: Readonly<{ children: Re
       {/* Новогодняя рулетка: значок 🎁 и окно; выключатель выключен — ничего. */}
       <RouletteLauncher enabled={settings?.rouletteEnabled === true} />
       <AttributionTracker />
+      {/* Новогодний сезон (1 декабря — 14 января): снегопад поверх страницы. */}
+      {isNewYearDecorOn() && <Snowfall />}
     </>
   )
 }

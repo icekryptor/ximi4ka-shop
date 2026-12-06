@@ -13,7 +13,16 @@ interface Props {
   autoPlayMs?: number
 }
 
-const CTA_CLASS = 'lj-btn x-btn lj-btn-white rounded-[4px] px-7 py-4 max-sm:w-full'
+const CTA_BASE = 'lj-btn x-btn rounded-[4px] px-7 py-4 max-sm:w-full'
+/** На светлой подложке белая кнопка теряется — там фиолетовая. */
+const ctaClass = (slide: PromoSlide) =>
+  `${CTA_BASE} ${slide.surface === 'light' ? 'lj-btn-primary' : 'lj-btn-white'}`
+
+/** Тёмный текст и переключатели поверх светлого слайда. */
+const LIGHT_SURFACE_STYLE = {
+  color: 'var(--x-ink)',
+  '--color-lj-on-bright': 'var(--x-ink)',
+} as CSSProperties
 
 /**
  * Промо-слайдер первого экрана: три баннера из Figma («баннеры», 1440×760).
@@ -141,7 +150,10 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   : 'invisible z-[1] opacity-0 transition-[opacity,visibility] delay-500 duration-0'
               }`}
               data-theme={slide.theme}
-              style={{ background: 'var(--theme-gradient)' }}
+              style={{
+                background: slide.background ?? 'var(--theme-gradient)',
+                ...(slide.surface === 'light' ? { color: 'var(--x-ink)' } : null),
+              }}
             >
               <div
                 className="relative z-[2] flex flex-col items-start gap-[30px] xl:absolute xl:left-[calc(var(--u)*80)] xl:top-1/2 xl:w-[calc(var(--u)*680)] xl:-translate-y-1/2 xl:gap-[calc(var(--u)*30)]"
@@ -173,13 +185,13 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                       href={slide.cta.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={CTA_CLASS}
+                      className={ctaClass(slide)}
                     >
                       {slide.cta.label}
                       <ArrowIcon />
                     </a>
                   ) : (
-                    <Link href={slide.cta.href} className={CTA_CLASS}>
+                    <Link href={slide.cta.href} className={ctaClass(slide)}>
                       {slide.cta.label}
                       <ArrowIcon />
                     </Link>
@@ -187,7 +199,11 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                 </div>
               </div>
 
-              <div className="relative z-[1] mx-auto mt-10 aspect-[900/760] w-full max-w-[640px] xl:absolute xl:inset-0 xl:mt-0 xl:aspect-auto xl:max-w-none">
+              <div
+                className={`relative z-[1] mx-auto mt-10 aspect-[900/760] w-full max-w-[640px] xl:absolute xl:inset-0 xl:mt-0 xl:aspect-auto xl:max-w-none ${
+                  slide.artBleed ? 'max-xl:-mr-6 max-xl:ml-auto max-xl:w-[calc(100%+1.5rem)]' : ''
+                }`}
+              >
                 {active || artReady ? <PromoSlideArt visual={slide.visual} /> : null}
               </div>
             </div>
@@ -195,12 +211,15 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
         })}
 
         {count > 1 && (
-          <div className="relative z-[3] col-start-1 row-start-1 flex items-center gap-5 self-end justify-self-start px-6 pb-8 xl:pb-[calc(var(--u)*48)] xl:pl-[calc(var(--u)*80)]">
+          <div
+            className="relative z-[3] col-start-1 row-start-1 flex items-center gap-5 self-end justify-self-start px-6 pb-8 xl:pb-[calc(var(--u)*48)] xl:pl-[calc(var(--u)*80)]"
+            style={slides[index]?.surface === 'light' ? LIGHT_SURFACE_STYLE : undefined}
+          >
             <button
               type="button"
               onClick={prev}
               aria-label="Предыдущий слайд"
-              className="-mx-2 inline-flex h-8 items-center px-2 text-xl leading-none transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-white"
+              className="-mx-2 inline-flex h-8 items-center px-2 text-xl leading-none transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-current"
             >
               ‹
             </button>
@@ -220,7 +239,7 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
                   aria-selected={i === index}
                   aria-label={`Слайд ${i + 1}: ${slideTitle(s)}`}
                   onClick={() => setIndex(i)}
-                  className="group/dot flex size-6 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
+                  className="group/dot flex size-6 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-current"
                 >
                   <span
                     aria-hidden="true"
@@ -235,7 +254,7 @@ export function PromoSlider({ slides, autoPlayMs = 7000 }: Props) {
               type="button"
               onClick={next}
               aria-label="Следующий слайд"
-              className="-mx-2 inline-flex h-8 items-center px-2 text-xl leading-none transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-white"
+              className="-mx-2 inline-flex h-8 items-center px-2 text-xl leading-none transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-current"
             >
               ›
             </button>

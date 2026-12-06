@@ -1,5 +1,9 @@
-import type { EntityManager } from 'typeorm'
-import type { RouletteCheckoutOutcome, RouletteTier } from '@ximi4ka-shop/shared/types/roulette'
+import { In, type EntityManager } from 'typeorm'
+import {
+  ROULETTE_DIGITAL_PRIZE_SLUGS,
+  type RouletteCheckoutOutcome,
+  type RouletteTier,
+} from '@ximi4ka-shop/shared/types/roulette'
 import { AppDataSource } from '../../config/dataSource.js'
 import type { Order } from '../../entities/Order.js'
 import { Product } from '../../entities/Product.js'
@@ -68,6 +72,24 @@ async function lockPhone(em: EntityManager, key: string): Promise<void> {
 }
 
 /**
+ * Товар приза, если его можно выдать: в наличии, не добавка и опубликован — кроме
+ * нефизических призов (ROULETTE_DIGITAL_PRIZE_SLUGS), они без публикации. softDelete
+ * скрывает удалённый товар из findOneBy — он тоже недоступен. Те же условия у показа
+ * спина (toSpinView) и у пулов.
+ */
+export function findPrizeProduct(em: EntityManager, productId: string): Promise<Product | null> {
+  return em.getRepository(Product).findOneBy([
+    { id: productId, isPublished: true, stockStatus: 'in_stock', isAddon: false },
+    {
+      id: productId,
+      slug: In([...ROULETTE_DIGITAL_PRIZE_SLUGS]),
+      stockStatus: 'in_stock',
+      isAddon: false,
+    },
+  ])
+}
+
+/**
  * Предварительная проверка до транзакции чекаута. null — у аккаунта нет
  * неиспользованного спина (поля roulette в ответе нет). Порядок причин: срок, порог,
  * наличие товара, телефон.
@@ -86,15 +108,7 @@ export async function findRoulettePrizeForCheckout(
   if (!spin) return null
   if (spin.expired) return { kind: 'skip', outcome: 'expired' }
   if (goodsRub < GIFT_THRESHOLD_RUB) return { kind: 'skip', outcome: 'below_threshold' }
-  // softDelete скрывает удалённый товар из findOneBy — он тоже недоступен.
-  const product = spin.prize_product_id
-    ? await em.getRepository(Product).findOneBy({
-        id: spin.prize_product_id,
-        isPublished: true,
-        stockStatus: 'in_stock',
-        isAddon: false,
-      })
-    : null
+  const product = spin.prize_product_id ? await findPrizeProduct(em, spin.prize_product_id) : null
   if (!product) return { kind: 'skip', outcome: 'out_of_stock' }
   if (await phoneHoldsPrize(em, phoneKey(phone), spin.id)) {
     return { kind: 'skip', outcome: 'phone_used' }

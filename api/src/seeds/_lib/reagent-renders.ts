@@ -111,7 +111,8 @@ export async function applyReagentRenders(
 
       await writeFile(path.join(outDir, file.name), file.content)
       if (main) {
-        await em.update(ProductImage, main.id, { url })
+        // Новый файл — прежняя отметка «без фона» к нему не относится (null — не проверено).
+        await em.update(ProductImage, main.id, { url, transparent: null })
       } else {
         await em.insert(ProductImage, {
           productId: product.id,

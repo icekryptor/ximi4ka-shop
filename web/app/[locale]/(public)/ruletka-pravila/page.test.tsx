@@ -144,6 +144,10 @@ describe('RouletteRulesPage', () => {
     expect(text).toMatch(/денежной замены нет/i)
     expect(text).toMatch(/за счёт магазина/i)
     expect(text).toMatch(/в той же посылке/i)
+    // нефизический приз — не посылкой: доступ к платформе после оплаты
+    expect(text).toMatch(/learn\.ximi4ka\.ru в посылку не кладётся/)
+    expect(text).toMatch(/доступ открывает менеджер после оплаты заказа/)
+    expect(text).not.toMatch(/только товаром/)
     expect(text).toMatch(/не входит[^.]*кассовый чек/i)
     expect(text).toContain('31 января 2027 года')
     expect(text).toContain(AGE_FORMULA)

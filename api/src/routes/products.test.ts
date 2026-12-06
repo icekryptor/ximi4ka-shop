@@ -1,8 +1,12 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import request from 'supertest'
+import sharp from 'sharp'
 import { AppDataSource } from '../config/dataSource.js'
+import { UPLOADS_DIR } from '../lib/storage/index.js'
 import { createApp } from '../app.js'
 import { authHeaders, loginAsAdmin, type AdminAuth } from './testUtils.js'
 
@@ -64,6 +68,30 @@ describe('Product routes', () => {
   })
 
   describe('GET /api/public/products', () => {
+    it('фото в списке идут по sortOrder: карточка каталога берёт первое', async () => {
+      const created = await request(app)
+        .post('/api/admin/products')
+        .set(authHeaders(auth))
+        .send({ slug: 'img-order', name: 'Порядок фото', priceRub: 100 })
+      const productId = created.body.data.id as string
+      await request(app)
+        .post(`/api/admin/products/${productId}/publish`)
+        .set(authHeaders(auth))
+        .send()
+      // Строки вставлены «вторым первым» — без сортировки база отдала бы их так.
+      await AppDataSource.query(
+        `INSERT INTO product_images (product_id, url, alt, sort_order) VALUES
+          ($1, '/uploads/second.png', '', 1), ($1, '/uploads/first.png', '', 0)`,
+        [productId],
+      )
+      const res = await request(app).get('/api/public/products?limit=10')
+      const listed = res.body.data.find((p: { slug: string }) => p.slug === 'img-order')
+      expect(listed.images.map((i: { url: string }) => i.url)).toEqual([
+        '/uploads/first.png',
+        '/uploads/second.png',
+      ])
+    })
+
     it('returns only published products', async () => {
       await request(app)
         .post('/api/admin/products')
@@ -411,6 +439,62 @@ describe('Product routes', () => {
         '/uploads/a.jpg',
         '/uploads/b.jpg',
       ])
+    })
+
+    it('помечает фото без фона по самому файлу: витрина видит transparent', async () => {
+      const dir = path.join(UPLOADS_DIR, `test-transparency-${randomUUID()}`)
+      await mkdir(dir, { recursive: true })
+      try {
+        const box = await sharp({
+          create: { width: 120, height: 120, channels: 4, background: '#ff3399' },
+        })
+          .png()
+          .toBuffer()
+        await writeFile(
+          path.join(dir, 'cut.png'),
+          await sharp({
+            create: {
+              width: 200,
+              height: 200,
+              channels: 4,
+              background: { r: 0, g: 0, b: 0, alpha: 0 },
+            },
+          })
+            .composite([{ input: box, gravity: 'center' }])
+            .png()
+            .toBuffer(),
+        )
+        await writeFile(
+          path.join(dir, 'bg.png'),
+          await sharp({ create: { width: 200, height: 200, channels: 4, background: '#7744cc' } })
+            .png()
+            .toBuffer(),
+        )
+        const rel = `/uploads/${path.basename(dir)}`
+        const id = await createPublished('img-transparency')
+
+        const res = await request(app)
+          .patch(`/api/admin/products/${id}`)
+          .set(authHeaders(auth))
+          .send({
+            images: [
+              { url: `${rel}/cut.png`, alt: '' },
+              { url: `${rel}/bg.png`, alt: '' },
+              { url: `${rel}/missing.png`, alt: '' },
+            ],
+          })
+        expect(res.status).toBe(200)
+
+        const pub = await request(app).get('/api/public/products/img-transparency')
+        expect(
+          pub.body.data.images.map((i: { transparent: boolean | null }) => i.transparent),
+        ).toEqual([true, false, null])
+        const combo = await request(app).get('/api/public/products?limit=10')
+        const listed = combo.body.data.find((p: { slug: string }) => p.slug === 'img-transparency')
+        expect(listed.images[0].transparent).toBe(true)
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
     })
 
     it('отклоняет images с пустым url', async () => {

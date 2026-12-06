@@ -5,7 +5,10 @@ import type {
   DeliveryQuote,
   OrderAttribution,
 } from '@ximi4ka-shop/shared'
-import type { RouletteCheckoutOutcome } from '@ximi4ka-shop/shared/types/roulette'
+import {
+  isRouletteDigitalPrize,
+  type RouletteCheckoutOutcome,
+} from '@ximi4ka-shop/shared/types/roulette'
 import {
   CIS_TAX_ID,
   cisShippingRub,
@@ -282,11 +285,13 @@ checkoutRouter.post('/', async (req, res, next) => {
       : null
     // Добавки так же: едут в посылке, но цену доставки не меняют. Места считаем в двух
     // вариантах: приз может не достаться заказу (его забрал параллельный чекаут).
+    // Нефизический приз (доступ к платформе) в посылку не идёт — места как без приза.
     const quotePackages = packCart(cart.packLines)
     const giftPackLines = gift ? withGiftUnit(cart.packLines, gift) : cart.packLines
     const packages = packCart([...giftPackLines, ...cart.addonPackLines])
+    const digitalPrize = prize?.kind === 'apply' && isRouletteDigitalPrize(prize.product.slug)
     const packagesWithPrize =
-      prize?.kind === 'apply'
+      prize?.kind === 'apply' && !digitalPrize
         ? packCart([...withGiftUnit(giftPackLines, prize.product), ...cart.addonPackLines])
         : packages
 
@@ -500,6 +505,8 @@ checkoutRouter.post('/', async (req, res, next) => {
                   sku: p.sku,
                   priceRub: p.priceRub,
                   rouletteTier: prizeProduct.tier,
+                  // По снимку СДЭК и карточка менеджера узнают приз без посылки.
+                  ...(digitalPrize ? { digital: true as const } : {}),
                 },
                 quantity: 1,
                 unitPriceRub: 0,

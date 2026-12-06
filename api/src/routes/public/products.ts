@@ -33,6 +33,9 @@ publicProductsRouter.get('/', async (req, res, next) => {
     // товаров с реальным весом: расчётные значения в фид не выдумываем.
     const data = items.map((p) => ({
       ...p,
+      // Порядок фото — как в админке: карточка каталога берёт первое (и по нему
+      // решает, ставить ли фото без фона). findAndCount relation не сортирует.
+      images: [...(p.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
       ...(wantsCategories
         ? { categoryIds: (p.categories ?? []).map((c) => c.id), categories: undefined }
         : {}),
