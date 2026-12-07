@@ -13,6 +13,8 @@ import { BlogToc } from '@/components/BlogToc'
 import { RelatedPosts } from '@/components/RelatedPosts'
 import { ArticleSidebar, toKitSlides } from '@/components/blog/ArticleSidebar'
 import type { KitSlide } from '@/components/blog/KitsCarousel'
+import { ReactionSceneCard } from '@/components/reactionScene/ReactionSceneCard'
+import { REACTION_SCENES } from '@/lib/reactionScene/catalog'
 import { ArticleDiagram } from '@/components/articleDiagrams/ArticleDiagram'
 import { ARTICLE_DIAGRAMS, placeArticleDiagrams } from '@/lib/articleDiagrams'
 import { buildMetadata } from '@/lib/metadata'
@@ -217,6 +219,13 @@ export default async function BlogPostPage({ params }: Props) {
                 {segments.map((segment, i) =>
                   segment.kind === 'blocks' ? (
                     <BlockRenderer key={i} blocks={segment.blocks} />
+                  ) : segment.kind === 'scenes' ? (
+                    <div key={i} className="py-3">
+                      <ReactionSceneCard
+                        title={segment.title}
+                        items={segment.ids.map((id) => REACTION_SCENES[id])}
+                      />
+                    </div>
                   ) : (
                     <div key={i} className="py-3">
                       <ArticleDiagram name={segment.name} />
