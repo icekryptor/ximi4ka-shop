@@ -244,7 +244,7 @@ describe('telegramCard', () => {
     expect(card).toContain('Реактив · 10 × 80 ₽')
   })
 
-  it('подарок помечен «🎁 подарок» вместо «1 × 0 ₽»', () => {
+  it('подарок — в блоке «В посылку, подарки»: название, количество и 0 ₽ вместо «1 × 0 ₽»', () => {
     const card = telegramCard({
       ...order,
       items: [
@@ -257,8 +257,27 @@ describe('telegramCard', () => {
         },
       ],
     })
-    expect(card).toContain('Йодат калия · KIO3 · 🎁 подарок')
+    expect(card).toContain('В посылку, подарки:\n🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽')
     expect(card).not.toContain('1 × 0 ₽')
+    // строк за деньги нет — пустого раздела «Товары:» тоже
+    expect(card).not.toContain('Товары:')
+  })
+
+  it('несколько штук подарка — количество в строке', () => {
+    const card = telegramCard({
+      ...order,
+      items: [
+        ...order.items,
+        {
+          productSnapshot: { name: 'Йодат калия', sku: 'KIO3', priceRub: 249 },
+          quantity: 2,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+        },
+      ],
+    })
+    expect(card).toContain('🎁 подарок: Йодат калия · KIO3 · 2 шт · 0 ₽')
   })
 
   it('подарок стоит в списке последним, даже если лежит первым в заказе', () => {
@@ -634,19 +653,29 @@ describe('приз рулетки', () => {
     ],
   }
 
-  it('карточка: приз отдельной строкой в конце, подарок по порогу — по-прежнему «🎁 подарок»', () => {
-    const card = telegramCard(base)
-    expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MN-1')
-    expect(card).not.toContain('Мини-набор · MN-1 · 🎁')
-    expect(card).toContain('Йодат калия · KIO3 · 🎁 подарок')
-    expect(card.indexOf('Набор\n')).toBeLessThan(card.indexOf('Йодат калия'))
-    expect(card.indexOf('Йодат калия')).toBeLessThan(card.indexOf('🎰 приз'))
+  it('карточка: оплаченное — в «Товары», подарок по порогу и приз — отдельным блоком «В посылку, подарки»', () => {
+    expect(telegramCard(base)).toContain(
+      [
+        'Товары:',
+        'Набор · 1 × 3 000 ₽',
+        '',
+        'В посылку, подарки:',
+        '🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽',
+        '🎰 приз рулетки (редкий): Мини-набор · MN-1 · 1 шт · 0 ₽',
+        '',
+        'Товары ',
+      ].join('\n'),
+    )
   })
 
-  it('таблица: то же', () => {
-    const cell = String(sheetRow(base)[7])
-    expect(cell).toContain('🎰 приз рулетки (редкий): Мини-набор · MN-1')
-    expect(cell).toContain('Йодат калия · KIO3 · 🎁 подарок')
+  it('таблица: подарки в той же ячейке «Состав», после оплаченного', () => {
+    expect(String(sheetRow(base)[7])).toBe(
+      [
+        'Набор · 1 × 3 000 ₽',
+        '🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽',
+        '🎰 приз рулетки (редкий): Мини-набор · MN-1 · 1 шт · 0 ₽',
+      ].join('\n'),
+    )
   })
 
   it('месяц платформы: подсказка менеджеру выдать доступ вручную — в карточке и таблице', () => {
@@ -670,11 +699,46 @@ describe('приз рулетки', () => {
       ],
     }
     const line =
-      '🎰 приз рулетки (редкий): Месяц полного доступа к обучающей платформе · LEARN1M — выдать доступ к платформе вручную, в посылку не класть'
-    expect(telegramCard(digital)).toContain(line)
+      '🎰 приз рулетки (редкий): Месяц полного доступа к обучающей платформе · LEARN1M · 1 шт · 0 ₽ — выдать доступ к платформе вручную, в посылку не класть'
+    const card = telegramCard(digital)
+    // отдельным блоком, а не строкой сборки
+    expect(card).toContain(`Выдать вручную, не в посылку:\n${line}`)
+    expect(card).not.toContain('В посылку, подарки:')
     expect(String(sheetRow(digital)[7])).toContain(line)
     // у физического приза подсказки нет
     expect(telegramCard(base)).not.toContain('выдать доступ')
+    expect(telegramCard(base)).not.toContain('Выдать вручную')
+  })
+
+  it('все виды подарков сразу: порог и физический приз — в посылку, месяц платформы — отдельно', () => {
+    const card = telegramCard({
+      ...base,
+      items: [
+        ...base.items,
+        {
+          productSnapshot: {
+            name: 'Месяц полного доступа к обучающей платформе',
+            sku: 'LEARN1M',
+            priceRub: 990,
+            rouletteTier: 'rare' as const,
+            digital: true as const,
+          },
+          quantity: 1,
+          unitPriceRub: 0,
+          lineTotalRub: 0,
+          isGift: true,
+          giftSource: 'roulette' as const,
+        },
+      ],
+    })
+    const parcel = card.indexOf('В посылку, подарки:')
+    const manual = card.indexOf('Выдать вручную, не в посылку:')
+    expect(parcel).toBeGreaterThan(card.indexOf('Товары:'))
+    expect(manual).toBeGreaterThan(parcel)
+    expect(card.indexOf('🎁 подарок: Йодат калия')).toBeGreaterThan(parcel)
+    expect(card.indexOf('Мини-набор · MN-1 · 1 шт · 0 ₽')).toBeGreaterThan(parcel)
+    expect(card.indexOf('Мини-набор · MN-1 · 1 шт · 0 ₽')).toBeLessThan(manual)
+    expect(card.indexOf('LEARN1M')).toBeGreaterThan(manual)
   })
 
   it('без редкости в снимке — без скобок', () => {
@@ -690,7 +754,7 @@ describe('приз рулетки', () => {
         },
       ],
     })
-    expect(card).toContain('🎰 приз рулетки: Колба · F1')
+    expect(card).toContain('🎰 приз рулетки: Колба · F1 · 1 шт · 0 ₽')
   })
 
   it('выигранный комплект раскрыт составом так же, как купленный', () => {
@@ -714,7 +778,7 @@ describe('приз рулетки', () => {
     })
     expect(card).toContain(
       [
-        '🎰 приз рулетки (редкий): Мини-набор · MINI26',
+        '🎰 приз рулетки (редкий): Мини-набор · MINI26 · 1 шт · 0 ₽',
         '— Набор для электролиза — 1 шт',
         '— Хлорид олова (II) — 1 шт',
         '— Медная проволока — 1 шт',
@@ -723,7 +787,7 @@ describe('приз рулетки', () => {
     )
   })
 
-  it('длинная карточка: приз и его состав видны всегда, обрезаются оплаченные строки', () => {
+  it('длинная карточка: все подарки и состав приза видны всегда, обрезаются только оплаченные строки', () => {
     const long = 'Очень длинный текст покупателя & ещё '.repeat(20)
     const paid = Array.from({ length: 120 }, (_, i) => ({
       productSnapshot: {
@@ -765,7 +829,9 @@ describe('приз рулетки', () => {
       ],
     })
     expect(card.length).toBeLessThanOrEqual(TELEGRAM_TEXT_LIMIT)
-    expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MINI26')
+    expect(card).toContain('🎰 приз рулетки (редкий): Мини-набор · MINI26 · 1 шт · 0 ₽')
+    // подарок по порогу раньше срезался первым — сборщик его не видел
+    expect(card).toContain('🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽')
     expect(card).toContain('— Набор для электролиза — 1 шт')
     expect(card).toContain('— Гидросульфат натрия — 1 шт')
     expect(card).toMatch(/…и ещё \d+ позици/)
