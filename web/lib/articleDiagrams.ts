@@ -10,6 +10,8 @@
  * статья при этом не ломается.
  */
 
+import type { ReactionSceneId } from './reactionScene/catalog'
+
 export const ARTICLE_DIAGRAM_NAMES = [
   'activity-series',
   'sulfuric-dilute-vs-concentrated',
@@ -30,17 +32,33 @@ export const ARTICLE_DIAGRAM_NAMES = [
 
 export type ArticleDiagramName = (typeof ARTICLE_DIAGRAM_NAMES)[number]
 
-export interface DiagramPlacement {
-  /** Начало текста заголовка раздела (без учёта регистра и лишних пробелов). */
-  heading: string
-  diagram: ArticleDiagramName
+/** Карточка опыта: заголовок и 1–3 сцены из `REACTION_SCENES`. */
+export interface ScenesPlacement {
+  title: string
+  ids: ReactionSceneId[]
 }
+
+/**
+ * Что поставить в конец раздела: схему или карточку опыта со сценами реакций.
+ * `heading` — начало текста заголовка раздела (без учёта регистра и лишних пробелов).
+ * Если в разделе есть и схема, и сцены, схема идёт первой.
+ */
+export type DiagramPlacement =
+  | { heading: string; diagram: ArticleDiagramName }
+  | { heading: string; scenes: ScenesPlacement }
 
 export const ARTICLE_DIAGRAMS: Record<string, DiagramPlacement[]> = {
   's-chem-reagiruet-sernaya-kislota': [
     { heading: 'Разбавленная и концентрированная', diagram: 'sulfuric-dilute-vs-concentrated' },
     { heading: 'Ряд активности', diagram: 'activity-series' },
     { heading: 'Уравнения реакций', diagram: 'sulfuric-equations' },
+    {
+      heading: 'Как увидеть реакции в пробирке',
+      scenes: {
+        title: 'Кислота с цинком, содой и солью бария',
+        ids: ['h2so4-zn', 'h2so4-soda', 'h2so4-barium'],
+      },
+    },
   ],
   'dlya-chego-ispolzuetsya-sernaya-kislota': [
     {
@@ -49,17 +67,79 @@ export const ARTICLE_DIAGRAMS: Record<string, DiagramPlacement[]> = {
     },
   ],
   's-chem-reagiruet-azotnaya-kislota': [
+    {
+      heading: 'Реакции, как у обычной сильной кислоты',
+      scenes: {
+        title: 'Азотная кислота с индикаторами и карбонатом',
+        ids: ['hno3-litmus', 'hno3-phenolphthalein', 'hno3-carbonate'],
+      },
+    },
     { heading: 'Реакции с металлами', diagram: 'nitric-metals' },
     { heading: 'Уравнения реакций', diagram: 'nitric-equations' },
   ],
   'gidroksid-natriya-chto-eto': [
     { heading: 'Что делает щёлочь', diagram: 'indicators' },
+    {
+      heading: 'Что делает щёлочь',
+      scenes: {
+        title: 'Щёлочь с индикатором и солями металлов',
+        ids: ['naoh-phenolphthalein', 'copper-salt-naoh', 'iron3-salt-naoh'],
+      },
+    },
     { heading: 'Уравнения реакций', diagram: 'naoh-equations' },
   ],
   'fenolftalein-chto-eto': [
     { heading: 'Как цвет меняют другие индикаторы', diagram: 'indicators' },
+    {
+      heading: 'Что можно проверить фенолфталеином',
+      scenes: {
+        title: 'Фенолфталеин в щёлочи, в кислоте и при нейтрализации',
+        ids: ['alkali-phenolphthalein', 'acid-phenolphthalein', 'crimson-neutralization'],
+      },
+    },
   ],
-  'permanganat-kaliya-chto-eto': [{ heading: 'Три среды', diagram: 'permanganate-media' }],
+  'permanganat-kaliya-chto-eto': [
+    { heading: 'Три среды', diagram: 'permanganate-media' },
+    {
+      heading: 'Что можно показать в школьных опытах',
+      scenes: { title: 'Обесцвечивание перманганата', ids: ['permanganate-decolorize'] },
+    },
+  ],
+  // Обучающие черновики со сценами реакций (план 2026-12-07-blog-reaction-scenes).
+  'nitrat-serebra-chto-eto': [
+    {
+      heading: 'Какой осадок даёт нитрат серебра',
+      scenes: { title: 'Осадки нитрата серебра', ids: ['agno3-nacl', 'agno3-k3po4'] },
+    },
+    {
+      heading: 'Медь и нитрат серебра',
+      scenes: { title: '«Серебряное дерево»', ids: ['cu-agno3'] },
+    },
+  ],
+  'sulfat-medi-chto-eto': [
+    {
+      heading: 'С чем реагирует сульфат меди',
+      scenes: { title: 'Сульфат меди со щёлочью и железом', ids: ['cuso4-naoh', 'fe-cuso4'] },
+    },
+  ],
+  'kak-raspoznat-sernuyu-kislotu': [
+    {
+      heading: 'Как отличить серную кислоту от соляной',
+      scenes: {
+        title: 'Серная или соляная: две пробирки, два реактива',
+        ids: ['h2so4-bacl2-test', 'hcl-bacl2', 'hcl-agno3'],
+      },
+    },
+  ],
+  'karbonat-ammoniya-chto-eto': [
+    {
+      heading: 'С чем реагирует карбонат аммония',
+      scenes: {
+        title: 'Карбонат аммония с кислотой и щёлочью',
+        ids: ['nh4-carbonate-hcl', 'nh4-carbonate-naoh-heat'],
+      },
+    },
+  ],
   'kak-opredelit-valentnost-po-tablice-mendeleeva': [
     { heading: 'Как найти валентность по номеру группы', diagram: 'valence-by-group' },
     { heading: 'Как определить валентность по формуле', diagram: 'valence-by-formula' },
@@ -75,6 +155,7 @@ export const ARTICLE_DIAGRAMS: Record<string, DiagramPlacement[]> = {
 export type ArticleSegment =
   | { kind: 'blocks'; blocks: unknown[] }
   | { kind: 'diagram'; name: ArticleDiagramName }
+  | { kind: 'scenes'; title: string; ids: ReactionSceneId[] }
 
 const HEADING_TEXT_RE = /<h[23](?:\s[^>]*)?>([\s\S]*?)<\/h[23]>/gi
 
@@ -114,8 +195,8 @@ export function placeArticleDiagrams(
   const pending = placements.map((p) => ({ ...p, key: normalize(p.heading) }))
   const segments: ArticleSegment[] = []
   let chunk: unknown[] = []
-  // Схемы раздела, который сейчас открыт: выводятся, когда он закончится.
-  let open: ArticleDiagramName[] = []
+  // Схемы и сцены раздела, который сейчас открыт: выводятся, когда он закончится.
+  let open: DiagramPlacement[] = []
 
   const flushChunk = () => {
     if (chunk.length) segments.push({ kind: 'blocks', blocks: chunk })
@@ -124,7 +205,15 @@ export function placeArticleDiagrams(
   const closeSection = () => {
     if (!open.length) return
     flushChunk()
-    for (const name of open) segments.push({ kind: 'diagram', name })
+    // Сначала схемы, потом опыты: схема объясняет, опыт показывает.
+    const ordered = [...open.filter((p) => 'diagram' in p), ...open.filter((p) => 'scenes' in p)]
+    for (const p of ordered) {
+      segments.push(
+        'diagram' in p
+          ? { kind: 'diagram', name: p.diagram }
+          : { kind: 'scenes', title: p.scenes.title, ids: p.scenes.ids },
+      )
+    }
     open = []
   }
 
@@ -137,7 +226,7 @@ export function placeArticleDiagrams(
       const last = headings[headings.length - 1]
       for (let i = pending.length - 1; i >= 0; i--) {
         if (last.startsWith(pending[i].key)) {
-          open.unshift(pending[i].diagram)
+          open.unshift(pending[i])
           pending.splice(i, 1)
         }
       }

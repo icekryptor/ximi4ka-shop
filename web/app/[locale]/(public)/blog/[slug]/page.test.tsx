@@ -491,6 +491,30 @@ describe('BlogPostPage', () => {
         ).toBeTruthy()
       })
 
+      it('опыт со сценами реакций встаёт в конец своего раздела', async () => {
+        vi.mocked(getBlogPostBySlug).mockResolvedValue(
+          makePost({
+            slug: 's-chem-reagiruet-sernaya-kislota',
+            blocks: [
+              { type: 'paragraph', html: '<h2>Как увидеть реакции в пробирке</h2>' },
+              { type: 'paragraph', html: '<p>Кислота и цинк.</p>' },
+              { type: 'paragraph', html: '<h2>Безопасность</h2>' },
+            ],
+          }),
+        )
+        const { container } = render(await BlogPostPage(props))
+        const card = container.querySelector('[data-reaction-scene]')
+        expect(card).not.toBeNull()
+        expect(card!.textContent).toContain('Гранула цинка покрывается пузырьками водорода.')
+        expect(card!.querySelectorAll('svg[role="img"]')).toHaveLength(3)
+        const text = screen.getByText('Кислота и цинк.')
+        const safety = screen.getByRole('heading', { level: 2, name: 'Безопасность' })
+        expect(text.compareDocumentPosition(card!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(
+          card!.compareDocumentPosition(safety) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      })
+
       it('у остальных статей схем нет', async () => {
         vi.mocked(getBlogPostBySlug).mockResolvedValue(makePost())
         const { container } = render(await BlogPostPage(props))

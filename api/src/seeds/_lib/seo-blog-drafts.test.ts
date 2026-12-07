@@ -1,5 +1,6 @@
-// Контракт данных api/data/seo-blog-drafts.json: 13 черновиков SEO-статей
-// (8 спринта + 5 по листам «Инф» и «Ком» СЯ: 3 информационные, 2 коммерческие).
+// Контракт данных api/data/seo-blog-drafts.json: 17 черновиков SEO-статей
+// (8 спринта + 5 по листам «Инф» и «Ком» СЯ: 3 информационные, 2 коммерческие;
+// + 4 обучающие со сценами реакций, план 2026-12-07-blog-reaction-scenes).
 // Две детские статьи спринта убраны при переходе на 14+ (решение Р6 плана
 // docs/superpowers/plans/2026-10-22-reposition-14-plus.md).
 // Тесты фиксируют требования плана и редакционные запреты (обещания «без
@@ -77,11 +78,11 @@ function h2Titles(draft: SeoBlogDraft): string[] {
 }
 
 describe('data/seo-blog-drafts.json', () => {
-  it('содержит ровно 13 статей с уникальными slug', async () => {
+  it('содержит ровно 17 статей с уникальными slug', async () => {
     const drafts = await loadSeoBlogDrafts()
-    expect(drafts).toHaveLength(13)
+    expect(drafts).toHaveLength(17)
     const slugs = drafts.map((d) => d.slug)
-    expect(new Set(slugs).size).toBe(13)
+    expect(new Set(slugs).size).toBe(17)
     for (const slug of slugs) {
       expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
       expect(slug.length).toBeLessThanOrEqual(60)
@@ -99,7 +100,7 @@ describe('data/seo-blog-drafts.json', () => {
 
   it('автор у всех статей — «Василий Аистов», остальные поля автора пусты', async () => {
     const raw = JSON.parse(await readFile(path.join(DATA_DIR, 'seo-blog-drafts.json'), 'utf-8'))
-    expect(raw).toHaveLength(13)
+    expect(raw).toHaveLength(17)
     for (const entry of raw as Record<string, unknown>[]) {
       expect(entry.authorName, `authorName ${entry.slug}`).toBe('Василий Аистов')
       // Должность, био, ссылка и фото не заданы — их не придумываем.
