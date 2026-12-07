@@ -650,6 +650,135 @@ html[data-signed-in] [data-coins] .account-user {
   }
 }
 
+/* Подарки рулетки (components/roulette/GiftBox.tsx): коробка покачивается, тень
+   дышит в такт, у золотого подпрыгивает крышка, крутятся лучи и бежит блик; искры
+   мерцают. Только с классом x-gift-animated; без движения — подарок стоит. */
+.x-gift :is(.x-gift-body, .x-gift-lid, .x-gift-shadow, .x-gift-spark, .x-gift-rays, .x-gift-halo) {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.x-gift .x-gift-body {
+  transform-origin: 50% 100%;
+}
+.x-gift .x-gift-lid {
+  transform-origin: 50% 100%;
+}
+.x-gift .x-gift-rays {
+  transform-origin: 50% 50%;
+}
+@keyframes x-gift-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-1.5deg);
+  }
+}
+@keyframes x-gift-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.22;
+  }
+}
+@keyframes x-gift-lid-hop {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  78% {
+    transform: translateY(-7px) rotate(-3deg);
+  }
+  86% {
+    transform: translateY(0) rotate(0deg);
+  }
+  91% {
+    transform: translateY(-2.5px) rotate(1.5deg);
+  }
+}
+@keyframes x-gift-spark {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes x-gift-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes x-gift-halo {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes x-gift-shine {
+  0%,
+  55% {
+    transform: skewX(-20deg) translateX(0);
+  }
+  100% {
+    transform: skewX(-20deg) translateX(150px);
+  }
+}
+.x-gift-animated .x-gift-body {
+  animation: x-gift-float 3.2s ease-in-out infinite;
+}
+.x-gift-animated .x-gift-shadow {
+  animation: x-gift-shadow 3.2s ease-in-out infinite;
+}
+.x-gift-animated .x-gift-lid {
+  animation: x-gift-lid-hop 3.2s var(--x-ease-out) infinite;
+}
+.x-gift-animated .x-gift-spark {
+  animation: x-gift-spark 2.1s ease-in-out infinite;
+}
+.x-gift-animated .x-gift-rays {
+  animation: x-gift-rays 14s linear infinite;
+}
+.x-gift-animated .x-gift-halo {
+  animation: x-gift-halo 3.2s ease-in-out infinite;
+}
+.x-gift-animated .x-gift-shine {
+  animation: x-gift-shine 3.6s ease-in-out infinite;
+}
+/* Фаза — из --gift-delay на svg, чтобы соседние карточки не качались в унисон. */
+.x-gift-animated
+  :is(.x-gift-body, .x-gift-shadow, .x-gift-lid, .x-gift-rays, .x-gift-halo, .x-gift-shine) {
+  animation-delay: var(--gift-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .x-gift-animated
+    :is(
+      .x-gift-body,
+      .x-gift-shadow,
+      .x-gift-lid,
+      .x-gift-spark,
+      .x-gift-rays,
+      .x-gift-halo,
+      .x-gift-shine
+    ) {
+    animation: none;
+  }
+}
+
 /* === Новогодний декор (1 декабря — 14 января, lib/newYearDecor.ts) ===
    Снегопад — canvas из components/decor/Snowfall.tsx: над страницей, но под
    шапкой (--x-z-sticky), корзиной и окнами; клики проходят насквозь. */

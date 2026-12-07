@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Image from 'next/image'
 import * as m from 'framer-motion/m'
-import { FlaskConical } from 'lucide-react'
 import {
   ROULETTE_TIER_LABELS,
   type RouletteReelCard,
@@ -13,6 +12,7 @@ import { MotionRoot } from '@/components/motion/MotionRoot'
 import { EASE_SMOOTH } from '@/lib/motion'
 import { ROULETTE_SPIN_DURATION_S, ROULETTE_TIER_FRAME, reelTargetX } from '@/lib/roulette'
 import { REEL_IMAGE_SIZES } from '@/lib/reelPreload'
+import { GiftBox } from './GiftBox'
 
 const GAP_PX = 8
 /** Ширина ленты до первого замера (и в jsdom). */
@@ -47,11 +47,12 @@ function geometry(viewportPx: number) {
 }
 
 // Картинка карточки: фото товара, коллаж состава комплекта (2×2, 1–4 фото) или
-// колба. Колба — декоративная (aria-hidden ставит lucide), название — текстом рядом.
+// подарок цвета редкости. Подарок декоративный (aria-hidden), название — текстом рядом;
+// в ленте он стоит (animated=false: 50 анимаций на ходу тормозили бы), в выигрыше — качается.
 // Фото — во всю плашку, без светлых полей; пока грузится — ночной фон, не белый.
 // Грузим сразу (eager): картинки ленты уже в кеше после preloadReelImages, а ленивая
 // загрузка на бегу ленты опаздывает. sizes — общий с предзагрузкой.
-function CardArt({ card }: { card: RouletteReelCard }) {
+function CardArt({ card, animated = false }: { card: RouletteReelCard; animated?: boolean }) {
   if (card.imageUrl) {
     return (
       <span className="relative block w-full h-full bg-[var(--x-night-2)]">
@@ -90,8 +91,8 @@ function CardArt({ card }: { card: RouletteReelCard }) {
     )
   }
   return (
-    <span className="flex items-center justify-center w-full h-full text-[var(--tier)]">
-      <FlaskConical className="w-1/2 h-1/2" strokeWidth={1.5} />
+    <span className="flex items-center justify-center w-full h-full">
+      <GiftBox tier={card.tier} animated={animated} className="w-[86%] h-[86%]" />
     </span>
   )
 }
@@ -133,10 +134,12 @@ function PlaceholderCard({
   tier,
   width,
   centre,
+  index,
 }: {
   tier: RouletteTier | null
   width: number
   centre: boolean
+  index: number
 }) {
   return (
     <div
@@ -145,8 +148,8 @@ function PlaceholderCard({
       className={`${REEL_CARD} ${tier ? ROULETTE_TIER_FRAME[tier] : NEUTRAL_FRAME}`}
       style={{ width }}
     >
-      <div className={`${REEL_ART} flex items-center justify-center text-[var(--tier)]`}>
-        <FlaskConical className="w-1/2 h-1/2" strokeWidth={1.5} />
+      <div className={`${REEL_ART} flex items-center justify-center`}>
+        <GiftBox tier={tier} delay={index * 0.45} className="w-[86%] h-[86%]" />
       </div>
       <p className={`${REEL_CAPTION} uppercase tracking-[var(--x-tracking-caps)]`}>
         {tier ? ROULETTE_TIER_LABELS[tier] : '?'}
@@ -170,7 +173,7 @@ export function WinCard({ prize, children }: { prize: RouletteReelCard; children
       <div
         className={`shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-[var(--x-radius-card)] border-2 border-b-[6px] bg-[var(--x-night-2)] ${ROULETTE_TIER_FRAME[prize.tier]}`}
       >
-        <CardArt card={prize} />
+        <CardArt card={prize} animated />
       </div>
       <div className="flex flex-col gap-1.5 min-w-0">
         <p className="m-0 flex items-center gap-2 font-sans text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-on-night)]">
@@ -267,7 +270,13 @@ export function RouletteReel({ won, animating, onDone }: RouletteReelProps) {
         }}
       >
         {PLACEHOLDER_TIERS.map((tier, i) => (
-          <PlaceholderCard key={i} tier={tier} width={card} centre={i === PLACEHOLDER_CENTER} />
+          <PlaceholderCard
+            key={i}
+            index={i}
+            tier={tier}
+            width={card}
+            centre={i === PLACEHOLDER_CENTER}
+          />
         ))}
       </div>
     )
