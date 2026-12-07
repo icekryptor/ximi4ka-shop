@@ -31,8 +31,8 @@ export const REACTION_SCENES = {
   // «С чем реагирует азотная кислота» → «Реакции, как у обычной сильной кислоты»
   'hno3-litmus': s(
     {
-      start: { form: 'solution', label: 'HNO₃' },
-      add: { form: 'solution', color: LITMUS_VIOLET, label: 'лакмус' },
+      start: { form: 'solution', color: LITMUS_VIOLET, label: 'лакмус' },
+      add: { form: 'solution', label: 'HNO₃' },
       steps: [{ trigger: 'mix', show: [{ kind: 'solution_color', to: LITMUS_RED }] }],
     },
     'Лакмус в кислоте краснеет.',
@@ -115,8 +115,8 @@ export const REACTION_SCENES = {
   // «Перманганат калия» → «Что можно показать в школьных опытах»
   'permanganate-decolorize': s(
     {
-      start: { form: 'solution', color: 'colorless', label: 'восстановитель, кислая среда' },
-      add: { form: 'solution', color: PERMANGANATE_PINK, label: 'KMnO₄' },
+      start: { form: 'solution', color: PERMANGANATE_PINK, label: 'KMnO₄' },
+      add: { form: 'solution', label: 'восстановитель, кислая среда' },
       steps: [{ trigger: 'mix', show: [{ kind: 'solution_color', to: 'colorless' }] }],
     },
     'Розовый раствор перманганата в кислой среде с восстановителем обесцвечивается.',
