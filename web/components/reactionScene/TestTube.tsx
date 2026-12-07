@@ -93,11 +93,16 @@ const reducedNow = () =>
 /** На сервере анимация «включена»: сервер рисует исходную пробирку, как и без JS. */
 const reducedOnServer = () => false
 
+/** Пользователь просит без анимации (prefers-reduced-motion); на сервере — нет. */
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReduced, reducedNow, reducedOnServer)
+}
+
 const settleStyle = { transformBox: 'fill-box', transformOrigin: '50% 100%' } as const
 
 export function TestTube({ scene, run, replayKey = 0, caption, className }: Props) {
   const clipId = useId()
-  const reduced = useSyncExternalStore(subscribeReduced, reducedNow, reducedOnServer)
+  const reduced = useReducedMotion()
   // Кадр помнит, к какому проигрыванию относится: после «Повторить» старый кадр
   // не показывается, пока новый таймер не сработал, — без setState в эффекте.
   const [played, setPlayed] = useState<{ key: string | number | null; frame: TubeFrame }>({

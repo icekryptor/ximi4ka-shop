@@ -47,13 +47,12 @@ class ControlledIO {
     return []
   }
 }
-const enterViewport = () =>
+const viewport = (isIntersecting: boolean) => () =>
   act(() => {
-    ioCallback?.(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    )
+    ioCallback?.([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
   })
+const enterViewport = viewport(true)
+const leaveViewport = viewport(false)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -116,5 +115,42 @@ describe('ReactionSceneCard', () => {
     expect(tubes(container)[0].getAttribute('data-phase')).toBe('idle')
     act(() => vi.advanceTimersByTime(5000))
     expect(tubes(container)[0].getAttribute('data-phase')).toBe('react')
+  })
+
+  it('заголовок опыта — подпись фигуры (figcaption)', () => {
+    const { container } = render(<ReactionSceneCard title="Как щёлочь осаждает" items={items} />)
+    expect(container.querySelector('figure > figcaption')?.textContent).toContain(
+      'Как щёлочь осаждает',
+    )
+  })
+
+  it('видимая подпись итога не читается второй раз: её озвучивает aria-label пробирки', () => {
+    stubMatchMedia(false)
+    vi.stubGlobal('IntersectionObserver', ControlledIO)
+    render(<ReactionSceneCard title="T" items={items} />)
+    for (const it of items) {
+      expect(screen.getByRole('img', { name: it.caption })).toBeTruthy()
+      expect(screen.getByText(it.caption).closest('[aria-hidden="true"]')).not.toBeNull()
+    }
+  })
+
+  it('при prefers-reduced-motion кнопки «Повторить» нет — повторять нечего', () => {
+    stubMatchMedia(true)
+    vi.stubGlobal('IntersectionObserver', undefined)
+    render(<ReactionSceneCard title="T" items={items} />)
+    expect(screen.queryByRole('button', { name: 'Повторить' })).toBeNull()
+  })
+
+  it('карточка ушла с экрана — анимации на паузе, вернулась — снова идут', () => {
+    stubMatchMedia(false)
+    vi.stubGlobal('IntersectionObserver', ControlledIO)
+    const { container } = render(<ReactionSceneCard title="T" items={items} />)
+    const fig = container.querySelector('figure')!
+    enterViewport()
+    expect(fig.hasAttribute('data-paused')).toBe(false)
+    leaveViewport()
+    expect(fig.getAttribute('data-paused')).toBe('true')
+    enterViewport()
+    expect(fig.hasAttribute('data-paused')).toBe(false)
   })
 })

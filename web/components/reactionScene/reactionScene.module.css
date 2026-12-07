@@ -159,6 +159,11 @@
     transform: scaleY(1.08);
   }
 }
+/* Карточка ушла с экрана: бесконечные пузырьки, запах и пламя не перерисовываются зря. */
+.paused :global(*) {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .turbid {
     animation: none;
