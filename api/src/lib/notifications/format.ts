@@ -161,25 +161,45 @@ function pluralPositions(n: number): string {
   return 'позиций'
 }
 
-// Подарок — в конце списка: при обрезке по лимиту Telegram скрываться должен он, а не оплаченная позиция.
+type NotifiableItem = NotifiableOrder['items'][number]
+
+// Подарки — в конце списка, после оплаченного: порог, затем приз рулетки.
 function giftLast(items: NotifiableOrder['items']): NotifiableOrder['items'] {
-  const rank = (i: NotifiableOrder['items'][number]) =>
-    i.giftSource === 'roulette' ? 2 : i.isGift ? 1 : 0
+  const rank = (i: NotifiableItem) => (i.giftSource === 'roulette' ? 2 : i.isGift ? 1 : 0)
   return [...items].sort((a, b) => rank(a) - rank(b))
 }
 
-function itemLine(item: NotifiableOrder['items'][number]): string {
+function isGiftItem(item: NotifiableItem): boolean {
+  return item.isGift === true || item.giftSource === 'roulette'
+}
+
+// Нефизический приз рулетки (ROULETTE_DIGITAL_PRIZE_SLUGS): чекаут помечает его снимок
+// digital — в посылку его не кладут, доступ выдаёт менеджер.
+function isDigitalGift(item: NotifiableItem): boolean {
+  return isGiftItem(item) && item.productSnapshot.digital === true
+}
+
+// Подарок — «что это: название · артикул · N шт · 0 ₽»: сборщик видит и количество,
+// и что за строку не платили.
+function giftLine(item: NotifiableItem): string {
   const parts = [item.productSnapshot.name]
   if (item.productSnapshot.sku) parts.push(item.productSnapshot.sku)
+  parts.push(`${item.quantity} шт`, rub(0))
+  let head = '🎁 подарок'
   if (item.giftSource === 'roulette') {
     const tier = item.productSnapshot.rouletteTier
-    const head = tier ? `🎰 приз рулетки (${ROULETTE_TIER_LABELS[tier]})` : '🎰 приз рулетки'
-    const hint = item.productSnapshot.digital
-      ? ' — выдать доступ к платформе вручную, в посылку не класть'
-      : ''
-    return `${head}: ${parts.join(' · ')}${hint}`
+    head = tier ? `🎰 приз рулетки (${ROULETTE_TIER_LABELS[tier]})` : '🎰 приз рулетки'
   }
-  if (item.isGift) return [...parts, '🎁 подарок'].join(' · ')
+  const hint = isDigitalGift(item)
+    ? ' — выдать доступ к платформе вручную, в посылку не класть'
+    : ''
+  return `${head}: ${parts.join(' · ')}${hint}`
+}
+
+function itemLine(item: NotifiableItem): string {
+  if (isGiftItem(item)) return giftLine(item)
+  const parts = [item.productSnapshot.name]
+  if (item.productSnapshot.sku) parts.push(item.productSnapshot.sku)
   // Цена партии не делится на целые рубли за штуку: тогда честнее назвать сумму.
   const exact = item.lineTotalRub != null && item.lineTotalRub !== item.unitPriceRub * item.quantity
   parts.push(
@@ -309,7 +329,7 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
 
   // Строка позиции и состав под ней (реактивы каталога для комплектов «все
   // реактивы», компоненты — для мини-комплектов).
-  const blockOf = (item: NotifiableOrder['items'][number]) => {
+  const blockOf = (item: NotifiableItem) => {
     const perSet = allReagentsPerSet(item.productSnapshot.sku)
     const kitNames = miniKitBySku(item.productSnapshot.sku)?.components?.map((c) => c.name)
     const composition =
@@ -320,29 +340,35 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
           : null
     return { line: escapeHtml(itemLine(item)), parts: (composition ?? []).map(escapeHtml) }
   }
-  // Приз рулетки склад кладёт в посылку по этой карточке — его строку и состав
-  // резервируем в бюджете заранее и показываем всегда; при нехватке места
-  // обрезаются оплаченные строки и обычный подарок.
-  const sorted = giftLast(order.items)
-  const prizeLines = sorted
-    .filter((i) => i.giftSource === 'roulette')
-    .flatMap((i) => {
+  const linesOf = (items: NotifiableItem[]) =>
+    items.flatMap((i) => {
       const { line, parts } = blockOf(i)
       return [line, ...parts]
     })
-  const rest = sorted.filter((i) => i.giftSource !== 'roulette')
+  // Карточка — сборочное задание: всё, что склад кладёт в посылку, видно всегда.
+  // Подарки (порог и приз рулетки) — отдельным блоком, место под него резервируем
+  // заранее; при нехватке места обрезаются только оплаченные строки. Цифровой приз
+  // в посылку не идёт — его блок отдельно, чтобы сборщик не искал его на полке.
+  const sorted = giftLast(order.items)
+  const paid = sorted.filter((i) => !isGiftItem(i))
+  const parcelGifts = linesOf(sorted.filter((i) => isGiftItem(i) && !isDigitalGift(i)))
+  const manualGifts = linesOf(sorted.filter(isDigitalGift))
+  const giftSections: string[] = []
+  if (parcelGifts.length > 0) giftSections.push(['В посылку, подарки:', ...parcelGifts].join('\n'))
+  if (manualGifts.length > 0) {
+    giftSections.push(['Выдать вручную, не в посылку:', ...manualGifts].join('\n'))
+  }
 
   // Позиции добавляем, пока влезает в лимит, оставляя место на хвост, на
-  // строку «…и ещё N позиций» и на строки приза.
+  // строку «…и ещё N позиций» и на блоки подарков.
   const reserve = 40
   let length =
-    [title, ...client, 'Товары:', totals].join('\n').length +
-    4 +
-    reserve +
-    prizeLines.reduce((n, l) => n + l.length + 1, 0)
+    [title, ...client, 'Товары:', totals, ...giftSections].join('\n').length +
+    2 * (3 + giftSections.length) +
+    reserve
   const lines: string[] = []
   let shown = 0
-  for (const item of rest) {
+  for (const item of paid) {
     const { line, parts } = blockOf(item)
     if (length + line.length + 1 > TELEGRAM_TEXT_LIMIT) break
     lines.push(line)
@@ -360,11 +386,16 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
       if (added < parts.length) lines.push(`…и ещё ${parts.length - added} реактивов`)
     }
   }
-  const hidden = rest.length - shown
+  const hidden = paid.length - shown
   if (hidden > 0) lines.push(`…и ещё ${hidden} ${pluralPositions(hidden)}`)
-  lines.push(...prizeLines)
 
-  return [title, client.join('\n'), ['Товары:', ...lines].join('\n'), totals].join('\n\n')
+  return [
+    title,
+    client.join('\n'),
+    ...(paid.length > 0 ? [['Товары:', ...lines].join('\n')] : []),
+    ...giftSections,
+    totals,
+  ].join('\n\n')
 }
 
 export type ManagerAlertOrder = Pick<

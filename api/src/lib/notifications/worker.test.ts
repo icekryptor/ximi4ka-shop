@@ -164,6 +164,62 @@ describe('processDueNotifications', () => {
     expect((await row(order.id, 'sheets', 'status:paid')).attempts).toBe(1)
   })
 
+  it('сборочное задание: все подарки заказа — порог, приз рулетки в посылку и месяц платформы отдельно', async () => {
+    const order = await seedOrder({ status: 'paid' })
+    const items = AppDataSource.getRepository(OrderItem)
+    const gift = (productSnapshot: OrderItem['productSnapshot'], extra: Partial<OrderItem>) =>
+      items.create({
+        orderId: order.id,
+        productId: '00000000-0000-4000-8000-000000000002',
+        productSnapshot,
+        quantity: 1,
+        unitPriceRub: 0,
+        lineTotalRub: 0,
+        isGift: true,
+        ...extra,
+      })
+    // Так строки кладёт чекаут (routes/checkout.ts): подарок за порог, затем приз рулетки.
+    await items.save([
+      gift({ name: 'Йодат калия', sku: 'KIO3', priceRub: 249 }, { giftSource: 'threshold' }),
+      gift(
+        { name: 'Мини-набор', sku: 'MINI26', priceRub: 790, rouletteTier: 'rare' },
+        { giftSource: 'roulette' },
+      ),
+      gift(
+        {
+          name: 'Месяц полного доступа к обучающей платформе',
+          sku: 'LEARN1M',
+          priceRub: 990,
+          rouletteTier: 'rare',
+          digital: true,
+        },
+        { giftSource: 'roulette' },
+      ),
+    ])
+    await enqueue(order.id, 'status:paid', minutesAgo(1))
+    const channels = fakeChannels()
+
+    await processDueNotifications(channels, { now: NOW })
+
+    const [card] = channels.telegram.sendMessage.mock.calls[0]
+    expect(card).toContain('Товары:\nСерная кислота 7% · H2SO4 · 2 × 119 ₽')
+    expect(card).toContain(
+      [
+        'В посылку, подарки:',
+        '🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽',
+        '🎰 приз рулетки (редкий): Мини-набор · MINI26 · 1 шт · 0 ₽',
+        '— Набор для электролиза — 1 шт',
+      ].join('\n'),
+    )
+    expect(card).toContain(
+      'Выдать вручную, не в посылку:\n🎰 приз рулетки (редкий): Месяц полного доступа к обучающей платформе · LEARN1M · 1 шт · 0 ₽ — выдать доступ к платформе вручную, в посылку не класть',
+    )
+    const [, sheet] = channels.sheets.upsertOrderRow.mock.calls[0]
+    expect(sheet[7]).toContain('🎁 подарок: Йодат калия · KIO3 · 1 шт · 0 ₽')
+    expect(sheet[7]).toContain('Мини-набор · MINI26 · 1 шт · 0 ₽')
+    expect(sheet[7]).toContain('LEARN1M · 1 шт · 0 ₽ — выдать доступ')
+  })
+
   it('«Запас всех реактивов»: в карточке — опубликованные реактивы категории, комбо не считаем', async () => {
     const cats = AppDataSource.getRepository(ProductCategory)
     const prods = AppDataSource.getRepository(Product)
