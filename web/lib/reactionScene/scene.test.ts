@@ -6,10 +6,10 @@ import {
   resolveLiquid,
   stateAt,
   type ReactionScene,
+  type SceneSubstance,
 } from './scene'
 
-const sol = (label: string, color?: string) =>
-  ({ form: 'solution', label, ...(color ? { color } : {}) }) as const
+const sol = (label: string): SceneSubstance => ({ form: 'solution', label })
 
 const scene = (steps: ReactionScene['steps']): ReactionScene => ({
   v: 1,
