@@ -105,6 +105,41 @@ export const ARTICLE_DIAGRAMS: Record<string, DiagramPlacement[]> = {
       scenes: { title: 'Обесцвечивание перманганата', ids: ['permanganate-decolorize'] },
     },
   ],
+  // Обучающие черновики со сценами реакций (план 2026-12-07-blog-reaction-scenes).
+  'nitrat-serebra-chto-eto': [
+    {
+      heading: 'Какой осадок даёт нитрат серебра',
+      scenes: { title: 'Осадки нитрата серебра', ids: ['agno3-nacl', 'agno3-k3po4'] },
+    },
+    {
+      heading: 'Медь и нитрат серебра',
+      scenes: { title: '«Серебряное дерево»', ids: ['cu-agno3'] },
+    },
+  ],
+  'sulfat-medi-chto-eto': [
+    {
+      heading: 'С чем реагирует сульфат меди',
+      scenes: { title: 'Сульфат меди со щёлочью и железом', ids: ['cuso4-naoh', 'fe-cuso4'] },
+    },
+  ],
+  'kak-raspoznat-sernuyu-kislotu': [
+    {
+      heading: 'Как отличить серную кислоту от соляной',
+      scenes: {
+        title: 'Серная или соляная: две пробирки, два реактива',
+        ids: ['h2so4-bacl2-test', 'hcl-bacl2', 'hcl-agno3'],
+      },
+    },
+  ],
+  'karbonat-ammoniya-chto-eto': [
+    {
+      heading: 'С чем реагирует карбонат аммония',
+      scenes: {
+        title: 'Карбонат аммония с кислотой и щёлочью',
+        ids: ['nh4-carbonate-hcl', 'nh4-carbonate-naoh-heat'],
+      },
+    },
+  ],
   'kak-opredelit-valentnost-po-tablice-mendeleeva': [
     { heading: 'Как найти валентность по номеру группы', diagram: 'valence-by-group' },
     { heading: 'Как определить валентность по формуле', diagram: 'valence-by-formula' },
