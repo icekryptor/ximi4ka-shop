@@ -185,8 +185,14 @@ export function OrderStatusView({
   // как pending: из failed в paid его переведёт вебхук новой оплаты.
   const retryProvider = isRetryProvider(order?.paymentProvider)
   // paymentStarted === false — платёж при оформлении не создался: ждать нечего, сразу «Оплатить».
+  // Опрос кончился (5 минут), а оплата так и не подтвердилась — тоже показываем «Оплатить».
+  const [paymentPollExhausted, setPaymentPollExhausted] = useState(false)
   const awaitingResult =
-    retryProvider && celebrate && !paymentFailed && order?.paymentStarted !== false
+    retryProvider &&
+    celebrate &&
+    !paymentFailed &&
+    !paymentPollExhausted &&
+    order?.paymentStarted !== false
   const canRetry =
     Boolean(token) &&
     retryProvider &&
@@ -264,6 +270,7 @@ export function OrderStatusView({
       attempts += 1
       if (attempts > maxAttempts) {
         clearInterval(id)
+        if (pollMode === 'payment') setPaymentPollExhausted(true)
         return
       }
       getOrderStatus(orderNumber, token)

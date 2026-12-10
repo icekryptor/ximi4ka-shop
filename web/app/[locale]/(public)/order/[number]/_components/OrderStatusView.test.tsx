@@ -236,6 +236,24 @@ describe('<OrderStatusView>', () => {
     expect(fetchMock).toHaveBeenCalledTimes(61)
   })
 
+  // Вернулся с формы (?new=1), а подтверждения за 5 минут так и нет — кнопка «Оплатить»
+  // появляется, страница не ждёт вечно.
+  it('после 5 минут ожидания подтверждения показывает «Оплатить»', async () => {
+    vi.useFakeTimers()
+    const fetchMock = fetchReturning(statusPayload({ paymentProvider: 'tbank' }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok123" />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 5000)
+    })
+    expect(screen.getByTestId('order-retry-pay')).toBeInTheDocument()
+  })
+
   it('sends the order secret with the status request', async () => {
     const fetchMock = fetchReturning(statusPayload())
     vi.stubGlobal('fetch', fetchMock)

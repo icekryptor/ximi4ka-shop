@@ -4,7 +4,7 @@ import { Order } from '../../entities/Order.js'
 import { settlePaymentStatus } from './settle.js'
 import { TBankProvider } from './tbank.js'
 import type { CreatePaymentResult, PaymentCheck } from './types.js'
-import { checkYandexPayment, createYandexOrder, rollbackYandexOrder } from './yandexPay/client.js'
+import { checkYandexPayment, createYandexOrder } from './yandexPay/client.js'
 
 // Повторная оплата со страницы заказа (кнопка «Оплатить») — тем же способом или другим.
 //
@@ -18,9 +18,11 @@ import { checkYandexPayment, createYandexOrder, rollbackYandexOrder } from './ya
 //   * тот же способ и прошлая форма ещё открыта — отдаём её же ссылку: у заказа не должно
 //     быть двух живых форм одного провайдера;
 //   * другой способ: если по прошлой форме идёт списание (3-D Secure, авторизация) — ждём
-//     его исхода, способ не меняем; если форма просто открыта — закрываем её у провайдера
-//     (лучшее усилие) и создаём новую. Если старую форму всё же оплатят, вебхук засчитает
-//     оплату или, если заказ уже оплачен, позовёт менеджера вернуть лишний платёж;
+//     его исхода, способ не меняем; если форма просто открыта — создаём новую, а старую
+//     не трогаем. Отменить её у провайдера нельзя безопасно: Cancel Т-Банка и rollback
+//     Яндекса у прошедшего за миг до этого платежа — возврат денег, а заказ всё равно
+//     станет оплаченным по вебхуку. Если старую форму оплатят, вебхук засчитает оплату или,
+//     если заказ уже оплачен, позовёт менеджера вернуть лишний платёж;
 //   * статус заказа не возвращаем в pending: из failed путь только в paid вебхуком новой
 //     оплаты — на этом держится возврат и повторный захват приза рулетки (notifications/outbox.ts, R3);
 //   * отменённый менеджером заказ (cancelled) повторно не оплачивается.
@@ -31,8 +33,6 @@ export type RetryProvider = 'tbank' | 'yandex_pay'
 export interface PaymentGateway {
   check(paymentIntentId: string): Promise<PaymentCheck>
   create(order: Order, orderIdSuffix: string): Promise<CreatePaymentResult | null>
-  // Закрыть открытую форму, чтобы её уже нельзя было оплатить. Лучшее усилие.
-  abandon(paymentIntentId: string): Promise<void>
 }
 
 export type PaymentGateways = Record<RetryProvider, PaymentGateway>
@@ -55,17 +55,11 @@ export function liveGateways(): PaymentGateways {
     tbank: {
       check: (id) => tbank.checkPayment(id),
       create: (order, suffix) => tbank.createPayment(order, { orderIdSuffix: suffix }),
-      abandon: async (id) => {
-        await tbank.cancelPayment(id)
-      },
     },
     yandex_pay: {
       check: (id) => checkYandexPayment(id),
       create: (order, suffix) =>
         createYandexOrder(order, { preferSplit: true, orderIdSuffix: suffix }),
-      abandon: async (id) => {
-        await rollbackYandexOrder(id)
-      },
     },
   }
 }
@@ -98,7 +92,6 @@ export async function retryPayment(
           : { kind: 'unavailable' }
       }
       if (state === 'in_progress') return { kind: 'in_progress' }
-      await gateways[current].abandon(previousIntentId)
     } else {
       // paid — уведомление потерялось; failed у pending-заказа — то же, что сделали бы
       // вебхук или сверка (приз рулетки возвращается до новой оплаты). Под блокировкой:

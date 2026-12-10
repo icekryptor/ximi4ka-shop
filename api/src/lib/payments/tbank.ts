@@ -80,11 +80,24 @@ export function mapTbankStatus(status: string): PaymentStatus {
 }
 
 // Для повторной оплаты (retry.ts): NEW и FORM_SHOWED — форма создана или открыта, денег
-// не касались; прочие промежуточные статусы (AUTHORIZING, 3DS_CHECKING, …) — идёт списание.
+// не касались; AUTHORIZING, 3DS_*, CONFIRMING — идёт списание, способ оплаты не меняем.
+// Отмена и возврат по неоплаченному заказу (REVERSED, REFUNDED, PARTIAL_*) — форма
+// отработала, денег у нас нет: как провал. Незнакомый статус — осторожно, как списание.
+const TBANK_RETURNED = new Set([
+  'REVERSING',
+  'REVERSED',
+  'PARTIAL_REVERSED',
+  'REFUNDING',
+  'REFUNDED',
+  'PARTIAL_REFUNDED',
+  'ASYNC_REFUNDING',
+])
 export function classifyTbankStatus(status: string): PaymentCheck {
   const mapped = mapTbankStatus(status)
   if (mapped !== 'pending') return mapped
-  return status === 'NEW' || status === 'FORM_SHOWED' ? 'open' : 'in_progress'
+  if (status === 'NEW' || status === 'FORM_SHOWED') return 'open'
+  if (TBANK_RETURNED.has(status)) return 'failed'
+  return 'in_progress'
 }
 
 // OrderId повторной попытки оплаты — «<номер заказа>-r<метка>» (retry.ts); номер заказа
@@ -326,25 +339,6 @@ export class TBankProvider implements PaymentProvider {
     } catch (err) {
       logTbankError(`tbank: GetState failed for payment ${externalId}`, err)
       return null
-    }
-  }
-
-  // Закрывает форму оплаты, которую покупатель бросил, перейдя на другой способ (retry.ts):
-  // платёж NEW / FORM_SHOWED банк переводит в CANCELED, и старую форму уже не оплатить.
-  // Вызывать только для таких платежей: у прошедшего платежа Cancel — это возврат денег.
-  // Лучшее усилие: false с записью в лог, если банк отказал или не ответил.
-  async cancelPayment(externalId: string): Promise<boolean> {
-    if (!this.configured) return false
-    try {
-      const body = await this.post<TBankGetStateResponse>('Cancel', { PaymentId: externalId })
-      if (body.Success && body.Status === 'CANCELED') return true
-      console.error(
-        `tbank: Cancel не закрыл платёж ${externalId}: Status=${formatBankText(body.Status)} ErrorCode=${formatBankText(body.ErrorCode)}`,
-      )
-      return false
-    } catch (err) {
-      logTbankError(`tbank: Cancel failed for payment ${externalId}`, err)
-      return false
     }
   }
 }

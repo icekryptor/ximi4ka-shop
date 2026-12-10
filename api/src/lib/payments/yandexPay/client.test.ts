@@ -7,7 +7,6 @@ import {
   getYandexOrderStatus,
   mapYandexStatus,
   orderNumberFromYandexOrderId,
-  rollbackYandexOrder,
 } from './client.js'
 import { yandexPayConfigFrom, type YandexPayConfig } from './config.js'
 
@@ -299,6 +298,7 @@ describe('повторная оплата через Яндекс Пэй', () =>
     expect(classifyYandexStatus('AUTHORIZED')).toBe('in_progress')
     expect(classifyYandexStatus('CAPTURED')).toBe('paid')
     expect(classifyYandexStatus('FAILED')).toBe('failed')
+    expect(classifyYandexStatus('REFUNDED')).toBe('failed')
   })
 
   it('checkYandexPayment: статус по orderId попытки; нет ответа — unknown', async () => {
@@ -312,23 +312,5 @@ describe('повторная оплата через Яндекс Пэй', () =>
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const down = vi.fn<FetchFn>(async () => json({}, 500))
     expect(await checkYandexPayment('X', { config: cfg(), fetch: down })).toBe('unknown')
-  })
-
-  it('rollbackYandexOrder: POST …/rollback; отказ — false с логом', async () => {
-    const ok = vi.fn<FetchFn>(async () => json({ code: 200, status: 'success', data: {} }))
-    expect(await rollbackYandexOrder('XM-2026-00042', { config: cfg(), fetch: ok })).toBe(true)
-    const { url, init } = sent(ok)
-    expect(url).toBe('https://pay.yandex.ru/api/merchant/v1/orders/XM-2026-00042/rollback')
-    expect(init.method).toBe('POST')
-
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const refused = vi.fn<FetchFn>(async () =>
-      json({ status: 'fail', reasonCode: 'ORDER_NOT_FOUND_ERROR' }, 404),
-    )
-    expect(await rollbackYandexOrder('X', { config: cfg(), fetch: refused })).toBe(false)
-    expect(spy).toHaveBeenCalledWith(expect.stringContaining('ORDER_NOT_FOUND_ERROR'))
-    const never = vi.fn<FetchFn>()
-    expect(await rollbackYandexOrder('X', { config: null, fetch: never })).toBe(false)
-    expect(never).not.toHaveBeenCalled()
   })
 })

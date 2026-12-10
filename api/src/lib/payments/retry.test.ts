@@ -17,7 +17,6 @@ import type { CreatePaymentResult, PaymentCheck } from './types.js'
 type FakeGateway = PaymentGateway & {
   created: Array<{ suffix: string; items: number }>
   checked: string[]
-  abandoned: string[]
 }
 function fakeGateway(opts: {
   state?: PaymentCheck
@@ -25,11 +24,9 @@ function fakeGateway(opts: {
 }): FakeGateway {
   const created: FakeGateway['created'] = []
   const checked: string[] = []
-  const abandoned: string[] = []
   return {
     created,
     checked,
-    abandoned,
     async check(id) {
       checked.push(id)
       return opts.state ?? 'failed'
@@ -39,9 +36,6 @@ function fakeGateway(opts: {
       return opts.created === undefined
         ? { externalId: '900002', paymentUrl: 'https://securepay.tinkoff.ru/new' }
         : opts.created
-    },
-    async abandon(id) {
-      abandoned.push(id)
     },
   }
 }
@@ -55,7 +49,6 @@ function only(tbank: PaymentGateway): PaymentGateways {
   const never: PaymentGateway = {
     check: () => Promise.reject(new Error('Яндекс не должен вызываться')),
     create: () => Promise.reject(new Error('Яндекс не должен вызываться')),
-    abandon: () => Promise.reject(new Error('Яндекс не должен вызываться')),
   }
   return { tbank, yandex_pay: never }
 }
@@ -256,7 +249,7 @@ describe('retryPayment — повторная оплата заказа Т-Ка�
   describe('смена способа оплаты', () => {
     const SPLIT_URL = 'https://pay.yandex.ru/l/split'
 
-    it('Т-Касса → Сплит: форма банка открыта — закрываем её и открываем Яндекс', async () => {
+    it('Т-Касса → Сплит: форма банка открыта — открываем Яндекс, форму банка не отменяем', async () => {
       const order = await tbankOrder()
       const bank = fakeGateway({ state: 'open' })
       const yandex = fakeGateway({
@@ -266,7 +259,6 @@ describe('retryPayment — повторная оплата заказа Т-Ка�
       const res = await retryPayment(order.id, 'yandex_pay', { tbank: bank, yandex_pay: yandex })
 
       expect(res).toEqual({ kind: 'url', paymentUrl: SPLIT_URL })
-      expect(bank.abandoned).toEqual(['900001'])
       expect(yandex.created).toHaveLength(1)
       expect(yandex.created[0].suffix).toMatch(/^-r[0-9a-z]+$/)
       expect(yandex.created[0].items).toBe(1)
@@ -289,7 +281,6 @@ describe('retryPayment — повторная оплата заказа Т-Ка�
       const res = await retryPayment(order.id, 'tbank', { tbank: bank, yandex_pay: yandex })
 
       expect(res).toEqual({ kind: 'url', paymentUrl: 'https://securepay.tinkoff.ru/new' })
-      expect(yandex.abandoned).toHaveLength(0)
       const updated = await reload(order.id)
       expect(updated.paymentProvider).toBe('tbank')
       expect(updated.paymentIntentId).toBe('900002')
@@ -304,7 +295,6 @@ describe('retryPayment — повторная оплата заказа Т-Ка�
       const res = await retryPayment(order.id, 'yandex_pay', { tbank: bank, yandex_pay: yandex })
 
       expect(res).toEqual({ kind: 'in_progress' })
-      expect(bank.abandoned).toHaveLength(0)
       expect(yandex.created).toHaveLength(0)
       const updated = await reload(order.id)
       expect(updated.paymentProvider).toBe('tbank')

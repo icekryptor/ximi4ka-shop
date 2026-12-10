@@ -35,11 +35,14 @@ export function mapYandexStatus(status: string | null | undefined): PaymentStatu
 }
 
 // Для повторной оплаты (retry.ts): PENDING (или ещё нет статуса) — форма открыта, денег не
-// касались; AUTHORIZED и прочее промежуточное — идёт списание, способ оплаты не меняем.
+// касались; AUTHORIZED — деньги на удержании, способ оплаты не меняем. Возврат по
+// неоплаченному заказу (REFUNDED, PARTIALLY_REFUNDED) — форма отработала: как провал.
 export function classifyYandexStatus(status: string | null | undefined): PaymentCheck {
   const mapped = mapYandexStatus(status)
   if (mapped !== 'pending') return mapped
-  return status === 'PENDING' || status == null ? 'open' : 'in_progress'
+  if (status === 'PENDING' || status == null) return 'open'
+  if (status === 'REFUNDED' || status === 'PARTIALLY_REFUNDED') return 'failed'
+  return 'in_progress'
 }
 
 // orderId повторной попытки — «<номер заказа>-r<метка>»: Яндекс знает заказ по orderId,
@@ -216,36 +219,5 @@ async function getRawStatus(
       `yandex_pay: статус заказа ${orderId} не получен: ${errMessage(err, [cfg.apiKey, cfg.merchantId])}`,
     )
     return undefined
-  }
-}
-
-// Закрывает ссылку на оплату, которую покупатель бросил, перейдя на другой способ
-// (retry.ts): после /rollback Яндекс ставит заказу FAILED, старую форму уже не оплатить.
-// У оплаченного заказа /rollback возвращает деньги — вызывать только для открытой формы.
-// Лучшее усилие: false с записью в лог, если Яндекс отказал или не ответил.
-export async function rollbackYandexOrder(
-  orderId: string,
-  deps: YandexClientDeps = {},
-): Promise<boolean> {
-  const cfg = await resolveConfig(deps)
-  if (!cfg || !cfg.authKey) return false
-  try {
-    const res = await call(
-      cfg,
-      deps,
-      'POST',
-      `/api/merchant/v1/orders/${encodeURIComponent(orderId)}/rollback`,
-      {},
-    )
-    if (res.ok && res.body.status === 'success') return true
-    console.error(
-      `yandex_pay: заказ ${orderId} не закрыт: HTTP ${res.httpStatus} reasonCode=${clip(res.body.reasonCode)}`,
-    )
-    return false
-  } catch (err) {
-    console.error(
-      `yandex_pay: закрыть заказ ${orderId} не удалось: ${errMessage(err, [cfg.apiKey, cfg.merchantId])}`,
-    )
-    return false
   }
 }

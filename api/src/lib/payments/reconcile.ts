@@ -19,6 +19,12 @@ export const RECONCILE_INTERVAL_MS = 60 * 1000
 
 export const YANDEX_RECONCILE_MAX_AGE_DAYS = 8
 
+// Неоплаченный (failed) заказ может получить новую форму со страницы заказа (retry.ts) —
+// статус при этом остаётся failed (R3). Если вебхук новой формы потеряется, оплату найдёт
+// сверка: failed-заказы Т-Кассы и Яндекс Пэй опрашиваем ещё столько дней после провала
+// (форма Т-Банка живёт сутки, Яндекса — трое).
+export const FAILED_RECONCILE_MAX_AGE_DAYS = 3
+
 // Запуск по таймеру не наслаивается на незаконченный предыдущий: иначе два прогона
 // могут применить один и тот же статус и дважды поставить в очередь исходящие события.
 export function skipWhileRunning(run: () => Promise<unknown>): () => Promise<void> {
@@ -49,7 +55,10 @@ export async function reconcilePendingOrders(
   // parameter would silently shift by the server/session timezone offset.
   const pending = await repo
     .createQueryBuilder('o')
-    .where('o.status = :status', { status: 'pending' })
+    .where(
+      "(o.status = 'pending' OR (o.status = 'failed' AND o.payment_provider IN ('tbank', 'yandex_pay') AND (o.status_history -> -1 ->> 'at')::timestamptz > now() - make_interval(days => :failedDays)))",
+      { failedDays: FAILED_RECONCILE_MAX_AGE_DAYS },
+    )
     .andWhere('o.payment_intent_id IS NOT NULL')
     // Заказы из Яндекса оплачены у Яндекса: Т-Касса о них не знает.
     .andWhere("o.payment_provider <> 'ycp'")

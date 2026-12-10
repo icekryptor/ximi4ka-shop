@@ -1,12 +1,9 @@
 import { Router, type ErrorRequestHandler } from 'express'
-import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Order } from '../../entities/Order.js'
-import { applyPaymentStatus } from '../../lib/payments/orderStatus.js'
 import { orderNumberFromYandexOrderId } from '../../lib/payments/yandexPay/client.js'
 import { verifyYandexWebhook } from '../../lib/payments/yandexPay/webhook.js'
-import { alertDuplicatePayment } from '../../lib/payments/duplicate.js'
-import { saveOrderWithStatusEvent } from '../../lib/notifications/outbox.js'
+import { applyPaymentEvent } from '../../lib/payments/settle.js'
 
 export const yandexPayWebhookRouter: Router = Router()
 
@@ -50,34 +47,17 @@ yandexPayWebhookRouter.post('/v1/webhook', async (req, res, next) => {
       return
     }
 
-    let changed = false
-    // Событие не той формы, что сейчас привязана к заказу: покупатель нажал «Оплатить» ещё
-    // раз или перешёл на Т-Кассу (retry.ts). Отказ или промежуточный статус прошлой формы
-    // заказ не трогает. Оплату по ней засчитываем и привязываем заказ к ней; за уже
-    // оплаченный заказ — это второе списание, его возвращает менеджер.
-    const current =
-      order.paymentProvider === 'yandex_pay' &&
-      (order.paymentIntentId === null || order.paymentIntentId === yandexOrderId)
-    if (!current) {
-      if (result.status === 'paid' && isPaidOrderStatus(order.status)) {
-        await alertDuplicatePayment(order, `Яндекс Пэй orderId=${yandexOrderId}`)
-      }
-      if (result.status !== 'paid' || isPaidOrderStatus(order.status)) {
-        res.status(200).json({ status: 'success' })
-        return
-      }
-      order.paymentProvider = 'yandex_pay'
-      order.paymentIntentId = yandexOrderId
-      changed = true
-    }
-    if (!order.paymentIntentId) {
-      order.paymentIntentId = yandexOrderId
-      changed = true
-    }
-    // Повтор того же статуса — no-op внутри applyPaymentStatus.
-    const previousStatus = order.status
-    if (applyPaymentStatus(order, result.status, 'yandex_pay')) changed = true
-    if (changed) await saveOrderWithStatusEvent(order, previousStatus)
+    // Под блокировкой строки (settle.ts): событие прошлой формы после повторной оплаты или
+    // смены способа (retry.ts) заказ не трогает, её оплата засчитывается, второе списание —
+    // сигнал менеджеру. Повтор того же статуса — no-op.
+    await applyPaymentEvent(order.id, {
+      provider: 'yandex_pay',
+      paymentId: yandexOrderId,
+      status: result.status,
+      isCurrent: (o) =>
+        o.paymentProvider === 'yandex_pay' &&
+        (o.paymentIntentId === null || o.paymentIntentId === yandexOrderId),
+    })
 
     res.status(200).json({ status: 'success' })
   } catch (err) {

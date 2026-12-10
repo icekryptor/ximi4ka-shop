@@ -199,6 +199,45 @@ describe('reconcilePendingOrders', () => {
     expect(provider.calls).toEqual([])
   })
 
+  // Повторная оплата со страницы заказа оставляет его failed (R3) с новой формой: потерянный
+  // вебхук новой формы находит сверка.
+  it('недавно не прошедший заказ с новой формой: оплата находится сверкой', async () => {
+    const failedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const order = await seedOrder({
+      status: 'failed',
+      paymentIntentId: '9003',
+      statusHistory: [{ from: 'pending', to: 'failed', at: failedAt, by: 'tbank' }],
+    })
+    await ageOrder(order.id, 120)
+    const provider = fakeProvider('paid')
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 1, updated: 1 })
+    expect(provider.calls).toEqual(['9003'])
+    const updated = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
+    expect(updated.status).toBe('paid')
+    expect(updated.statusHistory.at(-1)).toMatchObject({ from: 'failed', to: 'paid' })
+  })
+
+  it('failed старше трёх суток и failed без онлайн-оплаты не опрашиваются', async () => {
+    const longAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString()
+    const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const old = await seedOrder({
+      status: 'failed',
+      statusHistory: [{ from: 'pending', to: 'failed', at: longAgo, by: 'tbank' }],
+    })
+    const cloud = await seedOrder({
+      status: 'failed',
+      paymentProvider: 'cloudpayments',
+      statusHistory: [{ from: 'pending', to: 'failed', at: recent, by: 'cloudpayments' }],
+    })
+    await ageOrder(old.id, 10_000)
+    await ageOrder(cloud.id, 120)
+    const provider = fakeProvider('paid')
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 0, updated: 0 })
+    expect(provider.calls).toEqual([])
+  })
+
   it('не трогает заказы из Яндекса: деньги принял Яндекс, а не Т-Касса', async () => {
     const ycp = await seedOrder({ paymentProvider: 'ycp', source: 'ycp', paymentIntentId: 'acq-1' })
     await ageOrder(ycp.id, 5)
