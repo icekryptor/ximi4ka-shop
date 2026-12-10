@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { Order } from '../../../entities/Order.js'
-import { createYandexOrder, getYandexOrderStatus, mapYandexStatus } from './client.js'
+import {
+  checkYandexPayment,
+  classifyYandexStatus,
+  createYandexOrder,
+  getYandexOrderStatus,
+  mapYandexStatus,
+  orderNumberFromYandexOrderId,
+  rollbackYandexOrder,
+} from './client.js'
 import { yandexPayConfigFrom, type YandexPayConfig } from './config.js'
 
 const MERCHANT = '00000000-aaaa-bbbb-cccc-000000000001'
@@ -261,6 +269,66 @@ describe('getYandexOrderStatus', () => {
     expect(await getYandexOrderStatus('X', { config: cfg('production', ''), fetch: never })).toBe(
       'unknown',
     )
+    expect(never).not.toHaveBeenCalled()
+  })
+})
+
+describe('повторная оплата через Яндекс Пэй', () => {
+  it('orderIdSuffix — в orderId и externalId; ссылки возврата и назначение — по номеру заказа', async () => {
+    const fetchMock = created()
+    const res = await createYandexOrder(
+      order(),
+      { preferSplit: true, orderIdSuffix: '-rabc' },
+      { config: cfg(), fetch: fetchMock, env: ENV },
+    )
+    expect(res).toEqual({ externalId: 'XM-2026-00042-rabc', paymentUrl: 'https://pay.ya.ru/l/abc' })
+    const { body } = sent(fetchMock)
+    expect(body?.orderId).toBe('XM-2026-00042-rabc')
+    expect(body?.purpose).toBe('Заказ XM-2026-00042 на ximi4ka.ru')
+    expect(JSON.stringify(body?.redirectUrls)).toContain('/order/XM-2026-00042?')
+  })
+
+  it('orderNumberFromYandexOrderId отрезает только суффикс повторной попытки', () => {
+    expect(orderNumberFromYandexOrderId('XM-2026-00042-rlx3k9')).toBe('XM-2026-00042')
+    expect(orderNumberFromYandexOrderId('XM-2026-00042')).toBe('XM-2026-00042')
+  })
+
+  it('classifyYandexStatus: открытая форма, идущее списание, итог', () => {
+    expect(classifyYandexStatus('PENDING')).toBe('open')
+    expect(classifyYandexStatus(null)).toBe('open')
+    expect(classifyYandexStatus('AUTHORIZED')).toBe('in_progress')
+    expect(classifyYandexStatus('CAPTURED')).toBe('paid')
+    expect(classifyYandexStatus('FAILED')).toBe('failed')
+  })
+
+  it('checkYandexPayment: статус по orderId попытки; нет ответа — unknown', async () => {
+    const ok = vi.fn<FetchFn>(async () =>
+      json({ status: 'success', data: { order: { paymentStatus: 'PENDING' } } }),
+    )
+    expect(await checkYandexPayment('XM-2026-00042-rabc', { config: cfg(), fetch: ok })).toBe(
+      'open',
+    )
+    expect(sent(ok).url).toBe('https://pay.yandex.ru/api/merchant/v1/orders/XM-2026-00042-rabc')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const down = vi.fn<FetchFn>(async () => json({}, 500))
+    expect(await checkYandexPayment('X', { config: cfg(), fetch: down })).toBe('unknown')
+  })
+
+  it('rollbackYandexOrder: POST …/rollback; отказ — false с логом', async () => {
+    const ok = vi.fn<FetchFn>(async () => json({ code: 200, status: 'success', data: {} }))
+    expect(await rollbackYandexOrder('XM-2026-00042', { config: cfg(), fetch: ok })).toBe(true)
+    const { url, init } = sent(ok)
+    expect(url).toBe('https://pay.yandex.ru/api/merchant/v1/orders/XM-2026-00042/rollback')
+    expect(init.method).toBe('POST')
+
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refused = vi.fn<FetchFn>(async () =>
+      json({ status: 'fail', reasonCode: 'ORDER_NOT_FOUND_ERROR' }, 404),
+    )
+    expect(await rollbackYandexOrder('X', { config: cfg(), fetch: refused })).toBe(false)
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('ORDER_NOT_FOUND_ERROR'))
+    const never = vi.fn<FetchFn>()
+    expect(await rollbackYandexOrder('X', { config: null, fetch: never })).toBe(false)
     expect(never).not.toHaveBeenCalled()
   })
 })

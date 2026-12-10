@@ -1,8 +1,11 @@
 import { Router, type ErrorRequestHandler } from 'express'
+import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Order } from '../../entities/Order.js'
 import { applyPaymentStatus } from '../../lib/payments/orderStatus.js'
+import { orderNumberFromYandexOrderId } from '../../lib/payments/yandexPay/client.js'
 import { verifyYandexWebhook } from '../../lib/payments/yandexPay/webhook.js'
+import { alertDuplicatePayment } from '../../lib/payments/duplicate.js'
 import { saveOrderWithStatusEvent } from '../../lib/notifications/outbox.js'
 
 export const yandexPayWebhookRouter: Router = Router()
@@ -26,16 +29,20 @@ yandexPayWebhookRouter.post('/v1/webhook', async (req, res, next) => {
       return
     }
 
-    const order = await AppDataSource.getRepository(Order).findOneBy({
-      orderNumber: result.orderNumber,
-    })
+    // orderId у Яндекса — номер заказа, у повторной попытки с суффиксом «-r…» (retry.ts).
+    const yandexOrderId = result.orderNumber
+    const repo = AppDataSource.getRepository(Order)
+    const order =
+      (await repo.findOneBy({ orderNumber: yandexOrderId })) ??
+      (await repo.findOneBy({ orderNumber: orderNumberFromYandexOrderId(yandexOrderId) }))
     if (!order) {
-      console.error(`yandex_pay webhook: заказ ${result.orderNumber} не найден — ответили 200`)
+      console.error(`yandex_pay webhook: заказ ${yandexOrderId} не найден — ответили 200`)
       res.status(200).json({ status: 'success' })
       return
     }
-    // Подписанное событие не трогает заказы Т-Кассы и ручной оплаты с совпавшим номером.
-    if (order.paymentProvider !== 'yandex_pay') {
+    // Заказы ручной оплаты, CloudPayments и YCP с совпавшим номером подписанное событие не
+    // трогает. Заказ Т-Кассы — только если покупатель ушёл со Сплита на Т-Кассу (ниже).
+    if (order.paymentProvider !== 'yandex_pay' && order.paymentProvider !== 'tbank') {
       console.error(
         `yandex_pay webhook: заказ ${order.orderNumber} оплачивается не через Яндекс Пэй`,
       )
@@ -44,8 +51,27 @@ yandexPayWebhookRouter.post('/v1/webhook', async (req, res, next) => {
     }
 
     let changed = false
+    // Событие не той формы, что сейчас привязана к заказу: покупатель нажал «Оплатить» ещё
+    // раз или перешёл на Т-Кассу (retry.ts). Отказ или промежуточный статус прошлой формы
+    // заказ не трогает. Оплату по ней засчитываем и привязываем заказ к ней; за уже
+    // оплаченный заказ — это второе списание, его возвращает менеджер.
+    const current =
+      order.paymentProvider === 'yandex_pay' &&
+      (order.paymentIntentId === null || order.paymentIntentId === yandexOrderId)
+    if (!current) {
+      if (result.status === 'paid' && isPaidOrderStatus(order.status)) {
+        await alertDuplicatePayment(order, `Яндекс Пэй orderId=${yandexOrderId}`)
+      }
+      if (result.status !== 'paid' || isPaidOrderStatus(order.status)) {
+        res.status(200).json({ status: 'success' })
+        return
+      }
+      order.paymentProvider = 'yandex_pay'
+      order.paymentIntentId = yandexOrderId
+      changed = true
+    }
     if (!order.paymentIntentId) {
-      order.paymentIntentId = result.orderNumber
+      order.paymentIntentId = yandexOrderId
       changed = true
     }
     // Повтор того же статуса — no-op внутри applyPaymentStatus.

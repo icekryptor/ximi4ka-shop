@@ -5,6 +5,11 @@ import type { Order } from '../../entities/Order.js'
 // vocabularies (e.g. Т-Касса AUTHORIZED/CONFIRMED/REJECTED/...) onto this.
 export type PaymentStatus = 'pending' | 'paid' | 'failed'
 
+// Состояние платежа для повторной оплаты и смены способа (retry.ts): кроме оплачен/провал
+// различаем «форма открыта, денег не касались» (open) и «идёт списание» (in_progress —
+// 3-D Secure, авторизация): во втором случае способ оплаты менять нельзя.
+export type PaymentCheck = 'paid' | 'failed' | 'open' | 'in_progress' | 'unknown'
+
 export interface PaymentEvent {
   // Provider-side payment id (Т-Касса PaymentId). Matched against
   // orders.payment_intent_id.

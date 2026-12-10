@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { Order } from '../../entities/Order.js'
 import { generateToken, verifyToken } from './token.js'
-import { TBankProvider, mapTbankStatus, type Fetch } from './tbank.js'
+import { TBankProvider, classifyTbankStatus, mapTbankStatus, type Fetch } from './tbank.js'
 import { ManualProvider } from './manual.js'
 import { getPaymentProvider, resolvePaymentProviderName } from './index.js'
 
@@ -108,6 +108,22 @@ describe('TBankProvider.createPayment', () => {
     expect(sent.DATA).toEqual({ Phone: '+79001234567', Email: 'buyer@example.com' })
     // The Token must verify against the sent body with the terminal password
     // (DATA is nested → excluded automatically).
+    expect(verifyToken(sent, CFG.password, sent.Token as string)).toBe(true)
+  })
+
+  it('повторная попытка: OrderId с суффиксом, а возврат — на страницу того же заказа', async () => {
+    const fetchMock = mockFetchOnce({ Success: true, PaymentId: 2, PaymentURL: 'https://pay/2' })
+    const provider = new TBankProvider({
+      ...CFG,
+      returnOrigin: 'https://ximi4ka.ru',
+      fetch: fetchMock,
+    })
+    await provider.createPayment(makeOrder({ publicToken: 'a1b2c3' }), { orderIdSuffix: '-rabc' })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
+    const sent = JSON.parse(init.body as string) as Record<string, unknown>
+    expect(sent.OrderId).toBe('XM-2026-00001-rabc')
+    expect(sent.Description).toBe('Заказ XM-2026-00001 на ximi4ka.ru')
+    expect(sent.SuccessURL).toBe('https://ximi4ka.ru/order/XM-2026-00001?new=1#t=a1b2c3')
     expect(verifyToken(sent, CFG.password, sent.Token as string)).toBe(true)
   })
 
@@ -501,6 +517,64 @@ describe('TBankProvider.getStatus', () => {
     expect(await new TBankProvider({ ...CFG, fetch: fetchMock }).getStatus('1')).toBe('unknown')
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('GetState failed'), err, cause)
     spy.mockRestore()
+  })
+})
+
+describe('classifyTbankStatus — для повторной оплаты', () => {
+  it('открытая форма, идущее списание, итог', () => {
+    expect(classifyTbankStatus('NEW')).toBe('open')
+    expect(classifyTbankStatus('FORM_SHOWED')).toBe('open')
+    expect(classifyTbankStatus('AUTHORIZING')).toBe('in_progress')
+    expect(classifyTbankStatus('3DS_CHECKING')).toBe('in_progress')
+    expect(classifyTbankStatus('CONFIRMING')).toBe('in_progress')
+    expect(classifyTbankStatus('CONFIRMED')).toBe('paid')
+    expect(classifyTbankStatus('AUTHORIZED')).toBe('paid')
+    expect(classifyTbankStatus('CANCELED')).toBe('failed')
+    expect(classifyTbankStatus('REJECTED')).toBe('failed')
+  })
+})
+
+describe('TBankProvider.checkPayment', () => {
+  it('GetState → classifyTbankStatus; банк не ответил — unknown', async () => {
+    const open = mockFetchOnce({ Success: true, Status: 'FORM_SHOWED' })
+    expect(await new TBankProvider({ ...CFG, fetch: open }).checkPayment('1')).toBe('open')
+    const busy = mockFetchOnce({ Success: true, Status: '3DS_CHECKING' })
+    expect(await new TBankProvider({ ...CFG, fetch: busy }).checkPayment('1')).toBe('in_progress')
+    const down = mockFetchOnce({ Success: false, ErrorCode: '9999' })
+    expect(await new TBankProvider({ ...CFG, fetch: down }).checkPayment('1')).toBe('unknown')
+  })
+})
+
+describe('TBankProvider.cancelPayment', () => {
+  it('подписанный Cancel по PaymentId; CANCELED — true', async () => {
+    const fetchMock = mockFetchOnce({ Success: true, Status: 'CANCELED', PaymentId: '700001' })
+    expect(await new TBankProvider({ ...CFG, fetch: fetchMock }).cancelPayment('700001')).toBe(true)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
+    expect(String(url)).toBe('https://securepay.example.test/v2/Cancel')
+    const sent = JSON.parse(init.body as string) as Record<string, unknown>
+    expect(sent.PaymentId).toBe('700001')
+    // Без Amount: отменяется вся форма, частичных отмен не бывает.
+    expect(sent).not.toHaveProperty('Amount')
+    expect(verifyToken(sent, CFG.password, sent.Token as string)).toBe(true)
+  })
+
+  it('отказ банка или сеть — false с записью в лог, без исключения', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const refused = mockFetchOnce({ Success: false, ErrorCode: '9999', Status: 'FORM_SHOWED' })
+    expect(await new TBankProvider({ ...CFG, fetch: refused }).cancelPayment('1')).toBe(false)
+    const boom = vi.fn(async () => {
+      throw new Error('boom')
+    }) as unknown as Fetch
+    expect(await new TBankProvider({ ...CFG, fetch: boom }).cancelPayment('1')).toBe(false)
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('Cancel не закрыл платёж 1'))
+    spy.mockRestore()
+  })
+
+  it('без ключей терминала в банк не ходит', async () => {
+    const fetchMock = mockFetchOnce({ Success: true, Status: 'CANCELED' })
+    const provider = new TBankProvider({ ...CFG, terminalKey: '', fetch: fetchMock })
+    expect(await provider.cancelPayment('1')).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

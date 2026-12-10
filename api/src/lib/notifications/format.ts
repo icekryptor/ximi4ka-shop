@@ -421,6 +421,14 @@ export function managerAlertText(
       .filter(Boolean)
       .join('\n')
   }
+  if (eventKey === 'payment:duplicate') {
+    return [
+      `<b>Внимание: заказ ${escapeHtml(order.orderNumber)} оплачен дважды</b>`,
+      'Пришла ещё одна оплата уже оплаченного заказа: покупатель оплатил старую форму после повторной оплаты или смены способа оплаты. Найдите лишний платёж в кабинете Т-Кассы или Яндекс Пэй по номеру заказа и верните его покупателю.',
+      `Покупатель: ${escapeHtml(order.customerName)}, ${escapeHtml(order.customerPhone)}`,
+      `Сумма: ${rub(order.totalRub)}`,
+    ].join('\n')
+  }
   if (eventKey === 'roulette:double_prize') {
     return [
       `<b>Внимание: заказ ${escapeHtml(order.orderNumber)} — второй приз рулетки</b>`,

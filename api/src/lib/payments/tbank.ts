@@ -7,7 +7,13 @@ import {
   type ReceiptConfig,
   type TBankReceipt,
 } from './receipt.js'
-import type { CreatePaymentResult, PaymentEvent, PaymentProvider, PaymentStatus } from './types.js'
+import type {
+  CreatePaymentResult,
+  PaymentCheck,
+  PaymentEvent,
+  PaymentProvider,
+  PaymentStatus,
+} from './types.js'
 
 // Т-Касса (Т-Банк, ex-Tinkoff Kassa) internet acquiring.
 // Docs: https://developer.tbank.ru (Прием платежей): Init / GetState /
@@ -71,6 +77,22 @@ export function mapTbankStatus(status: string): PaymentStatus {
     default:
       return 'pending'
   }
+}
+
+// Для повторной оплаты (retry.ts): NEW и FORM_SHOWED — форма создана или открыта, денег
+// не касались; прочие промежуточные статусы (AUTHORIZING, 3DS_CHECKING, …) — идёт списание.
+export function classifyTbankStatus(status: string): PaymentCheck {
+  const mapped = mapTbankStatus(status)
+  if (mapped !== 'pending') return mapped
+  return status === 'NEW' || status === 'FORM_SHOWED' ? 'open' : 'in_progress'
+}
+
+// OrderId повторной попытки оплаты — «<номер заказа>-r<метка>» (retry.ts); номер заказа
+// без суффикса нужен вебхуку, когда платёж ещё не привязан к заказу по PaymentId.
+const RETRY_ORDER_ID_SUFFIX = /-r[0-9a-z]+$/
+
+export function orderNumberFromTbankOrderId(orderId: string): string {
+  return orderId.replace(RETRY_ORDER_ID_SUFFIX, '')
 }
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>
@@ -171,7 +193,13 @@ export class TBankProvider implements PaymentProvider {
   // Init → PaymentURL. Amounts are in KOPECKS on the wire (we store rubles).
   // Returns null on any failure: checkout must degrade to manual follow-up
   // rather than lose the order.
-  async createPayment(order: Order): Promise<CreatePaymentResult | null> {
+  // opts.orderIdSuffix — для повторной оплаты (lib/payments/retry.ts): OrderId в Т-Банке
+  // должен быть уникальным на операцию, поэтому новая попытка идёт как «<номер>-r…».
+  // Вебхук находит заказ по PaymentId, а суффикс умеет отрезать (orderNumberFromTbankOrderId).
+  async createPayment(
+    order: Order,
+    opts: { orderIdSuffix?: string } = {},
+  ): Promise<CreatePaymentResult | null> {
     if (!this.configured) {
       console.error('tbank: TBANK_TERMINAL_KEY / TBANK_PASSWORD are not set — skipping Init')
       return null
@@ -179,7 +207,7 @@ export class TBankProvider implements PaymentProvider {
     try {
       const params: Record<string, unknown> = {
         Amount: order.totalRub * 100,
-        OrderId: order.orderNumber,
+        OrderId: `${order.orderNumber}${opts.orderIdSuffix ?? ''}`,
         Description: `Заказ ${order.orderNumber} на ximi4ka.ru`,
         // DATA is a nested object — excluded from the Token by design.
         DATA: {
@@ -276,16 +304,47 @@ export class TBankProvider implements PaymentProvider {
   }
 
   async getStatus(externalId: string): Promise<PaymentStatus | 'unknown'> {
-    if (!this.configured) return 'unknown'
+    const raw = await this.getRawState(externalId)
+    return raw === null ? 'unknown' : mapTbankStatus(raw)
+  }
+
+  // Для повторной оплаты: различает открытую форму и идущее списание (classifyTbankStatus).
+  async checkPayment(externalId: string): Promise<PaymentCheck> {
+    const raw = await this.getRawState(externalId)
+    return raw === null ? 'unknown' : classifyTbankStatus(raw)
+  }
+
+  // Статус платежа в словаре Т-Банка; null — банк не ответил.
+  private async getRawState(externalId: string): Promise<string | null> {
+    if (!this.configured) return null
     try {
       const body = await this.post<TBankGetStateResponse>('GetState', {
         PaymentId: externalId,
       })
-      if (!body.Success || typeof body.Status !== 'string') return 'unknown'
-      return mapTbankStatus(body.Status)
+      if (!body.Success || typeof body.Status !== 'string') return null
+      return body.Status
     } catch (err) {
       logTbankError(`tbank: GetState failed for payment ${externalId}`, err)
-      return 'unknown'
+      return null
+    }
+  }
+
+  // Закрывает форму оплаты, которую покупатель бросил, перейдя на другой способ (retry.ts):
+  // платёж NEW / FORM_SHOWED банк переводит в CANCELED, и старую форму уже не оплатить.
+  // Вызывать только для таких платежей: у прошедшего платежа Cancel — это возврат денег.
+  // Лучшее усилие: false с записью в лог, если банк отказал или не ответил.
+  async cancelPayment(externalId: string): Promise<boolean> {
+    if (!this.configured) return false
+    try {
+      const body = await this.post<TBankGetStateResponse>('Cancel', { PaymentId: externalId })
+      if (body.Success && body.Status === 'CANCELED') return true
+      console.error(
+        `tbank: Cancel не закрыл платёж ${externalId}: Status=${formatBankText(body.Status)} ErrorCode=${formatBankText(body.ErrorCode)}`,
+      )
+      return false
+    } catch (err) {
+      logTbankError(`tbank: Cancel failed for payment ${externalId}`, err)
+      return false
     }
   }
 }

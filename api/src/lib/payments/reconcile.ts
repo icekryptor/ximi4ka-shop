@@ -5,8 +5,7 @@ import { getYandexOrderStatus } from './yandexPay/client.js'
 import { hasYandexPayMerchant } from './yandexPay/config.js'
 import { getCloudPaymentsStatus } from './cloudpayments/client.js'
 import { hasCloudPaymentsKeys } from './cloudpayments/config.js'
-import { applyPaymentStatus } from './orderStatus.js'
-import { saveOrderWithStatusEvent } from '../notifications/outbox.js'
+import { settlePaymentStatus } from './settle.js'
 import type { PaymentProvider } from './types.js'
 
 // Reconciliation job skeleton: webhooks can get lost (network, deploys),
@@ -69,19 +68,24 @@ export async function reconcilePendingOrders(
 
   let updated = 0
   for (const order of pending) {
-    // Яндекс Пэй и CloudPayments сверяются у себя по номеру заказа, остальные — как раньше.
+    // Яндекс Пэй сверяется по orderId текущей формы (у повторной попытки он с суффиксом,
+    // retry.ts), CloudPayments — у себя по номеру заказа, остальные — как раньше.
     const status =
       order.paymentProvider === 'yandex_pay'
-        ? await getYandexOrderStatus(order.orderNumber)
+        ? await getYandexOrderStatus(order.paymentIntentId ?? order.orderNumber)
         : order.paymentProvider === 'cloudpayments'
           ? await getCloudPaymentsStatus(order)
           : await provider.getStatus(order.paymentIntentId!)
     if (status === 'unknown') continue
-    const previousStatus = order.status
-    if (applyPaymentStatus(order, status, 'reconcile')) {
-      await saveOrderWithStatusEvent(order, previousStatus)
-      updated += 1
-    }
+    // Под блокировкой и только для того же платежа: пока сверка шла по списку, покупатель
+    // мог нажать «Оплатить» и получить новый платёж (retry.ts).
+    const { applied } = await settlePaymentStatus(
+      order.id,
+      order.paymentIntentId,
+      status,
+      'reconcile',
+    )
+    if (applied) updated += 1
   }
   return { checked: pending.length, updated }
 }

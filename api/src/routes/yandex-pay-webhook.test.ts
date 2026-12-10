@@ -152,15 +152,66 @@ describe('POST /api/webhooks/yandex-pay/v1/webhook', () => {
     expect(updated.statusHistory).toHaveLength(1)
   })
 
-  it('заказ Т-Кассы с тем же номером — 200, заказ не меняется', async () => {
-    const order = await seedOrder({ paymentProvider: 'tbank', paymentIntentId: '777' })
-    const res = await post(await signed(event(order.orderNumber, 'CAPTURED')))
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ status: 'success' })
+  it('заказы ручной оплаты, CloudPayments и YCP с тем же номером — 200, заказ не меняется', async () => {
+    for (const paymentProvider of ['manual', 'cloudpayments', 'ycp'] as const) {
+      const order = await seedOrder({ paymentProvider, paymentIntentId: '777' })
+      const res = await post(await signed(event(order.orderNumber, 'CAPTURED')))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ status: 'success' })
+      const updated = await reload(order.id)
+      expect(updated.status).toBe('pending')
+      expect(updated.statusHistory).toEqual([])
+      expect(updated.paymentIntentId).toBe('777')
+    }
+  })
+
+  it('orderId повторной попытки (-r…) находит заказ и сверяется с привязкой', async () => {
+    const order = await seedOrder({ paymentIntentId: null })
+    const orderId = `${order.orderNumber}-rmabc12`
+    await post(await signed(event(orderId, 'CAPTURED'))).expect(200)
+    const updated = await reload(order.id)
+    expect(updated.status).toBe('paid')
+    expect(updated.paymentIntentId).toBe(orderId)
+  })
+
+  it('новая форма Сплита привязана — FAILED прошлой формы заказ не трогает', async () => {
+    const order = await seedOrder({ paymentIntentId: 'XM-NEW-rx' })
+    await post(await signed(event(order.orderNumber, 'FAILED'))).expect(200)
     const updated = await reload(order.id)
     expect(updated.status).toBe('pending')
-    expect(updated.statusHistory).toEqual([])
+    expect(updated.paymentIntentId).toBe('XM-NEW-rx')
+  })
+
+  it('покупатель ушёл на Т-Кассу: отказ Сплита заказ не трогает, оплата — засчитывается', async () => {
+    const order = await seedOrder({ paymentProvider: 'tbank', paymentIntentId: '777' })
+    await post(await signed(event(order.orderNumber, 'FAILED'))).expect(200)
+    let updated = await reload(order.id)
+    expect(updated.status).toBe('pending')
+    expect(updated.paymentProvider).toBe('tbank')
+
+    await post(await signed(event(order.orderNumber, 'CAPTURED'))).expect(200)
+    updated = await reload(order.id)
+    expect(updated.status).toBe('paid')
+    expect(updated.paymentProvider).toBe('yandex_pay')
+    expect(updated.paymentIntentId).toBe(order.orderNumber)
+  })
+
+  it('оплата прошлой формы за уже оплаченный заказ — сигнал менеджеру, привязка прежняя', async () => {
+    const order = await seedOrder({
+      paymentProvider: 'tbank',
+      paymentIntentId: '777',
+      status: 'paid',
+      paidAt: new Date(),
+    })
+    await post(await signed(event(order.orderNumber, 'CAPTURED'))).expect(200)
+    const updated = await reload(order.id)
+    expect(updated.paymentProvider).toBe('tbank')
     expect(updated.paymentIntentId).toBe('777')
+    const alerts = await AppDataSource.getRepository(OrderNotification).findBy({
+      orderId: order.id,
+      eventKey: 'payment:duplicate',
+    })
+    expect(alerts.map((a) => a.channel)).toEqual(['telegram'])
   })
 
   it('неизвестный заказ — 200, чтобы Яндекс не повторял сутки', async () => {

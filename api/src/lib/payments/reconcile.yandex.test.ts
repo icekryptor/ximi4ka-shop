@@ -107,6 +107,17 @@ describe('сверка: заказы Яндекс Пэй', () => {
     expect(yandex.getYandexOrderStatus).not.toHaveBeenCalled()
   })
 
+  it('повторная попытка через Сплит сверяется по своему orderId с суффиксом', async () => {
+    await seedOrder({
+      orderNumber: 'XM-2026-81006',
+      paymentProvider: 'yandex_pay',
+      paymentIntentId: 'XM-2026-81006-rmabc12',
+    })
+    yandex.getYandexOrderStatus.mockResolvedValue('pending')
+    await reconcilePendingOrders(tbankProvider([]))
+    expect(yandex.getYandexOrderStatus).toHaveBeenCalledWith('XM-2026-81006-rmabc12')
+  })
+
   it('Яндекс ответил unknown — заказ не трогаем', async () => {
     const order = await seedOrder({
       orderNumber: 'XM-2026-81003',

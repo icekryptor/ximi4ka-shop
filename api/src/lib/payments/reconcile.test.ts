@@ -165,6 +165,27 @@ describe('reconcilePendingOrders', () => {
     ])
   })
 
+  // Покупатель нажал «Оплатить», пока сверка ждала ответа банка о старом платеже.
+  it('отказ по старому платежу не затирает новый, привязанный во время GetState', async () => {
+    const order = await seedOrder()
+    await ageOrder(order.id, 5)
+    const provider = fakeProvider('failed')
+    const getStatus = provider.getStatus
+    provider.getStatus = async (externalId: string) => {
+      await AppDataSource.getRepository(Order).update(order.id, {
+        status: 'failed',
+        paymentIntentId: '9002',
+        paymentUrl: 'https://securepay.tinkoff.ru/new',
+      })
+      return getStatus(externalId)
+    }
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 1, updated: 0 })
+    const updated = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
+    expect(updated.paymentIntentId).toBe('9002')
+    expect(updated.statusHistory).toEqual([])
+  })
+
   it('skips fresh orders, orders without external id, and non-pending orders', async () => {
     await seedOrder() // fresh — younger than 2 minutes
     const noIntent = await seedOrder({ paymentIntentId: null })

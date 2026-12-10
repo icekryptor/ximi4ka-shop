@@ -27,11 +27,13 @@ export const TELEGRAM_EVENT: OrderEventKey = 'status:paid'
 // Сюда же — заказ, который не удалось создать в СДЭК: покупателю обещан трек
 // «от менеджера», а без сигнала о сбое менеджер о нём не знал (XM-2026-00153).
 // И заказ, оплаченный после отказа или отмены, чей приз рулетки уже не вернуть (R3).
+// И второе списание за уже оплаченный заказ — лишний платёж менеджер возвращает вручную.
 export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
   'ycp:on_delivery',
   'ycp:cancel_after_ship',
   'cdek:failed',
   'roulette:double_prize',
+  'payment:duplicate',
 ]
 
 // Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
@@ -91,8 +93,11 @@ export async function writeOrderStatusEvent(
     paidAt: order.paidAt,
     ...(stampDelivered ? { deliveredAt: order.deliveredAt } : {}),
     statusHistory: order.statusHistory,
-    // Привязку платежа никто не снимает — null из памяти не пишем.
-    ...(order.paymentIntentId ? { paymentIntentId: order.paymentIntentId } : {}),
+    // Привязку платежа никто не снимает — null из памяти не пишем. Провайдер — вместе с ней:
+    // вебхук прошлой формы мог вернуть заказ на неё после смены способа (retry.ts).
+    ...(order.paymentIntentId
+      ? { paymentIntentId: order.paymentIntentId, paymentProvider: order.paymentProvider }
+      : {}),
   })
   const becamePaid = order.status === 'paid' && previousStatus !== 'paid'
   const key = order.status === previousStatus ? null : statusEventKey(order.status)

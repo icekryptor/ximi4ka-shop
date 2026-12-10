@@ -89,3 +89,15 @@ describe('сбой СДЭК и письмо с треком', () => {
     expect(mail.text).not.toMatch(/\n\n\n/)
   })
 })
+
+describe('второе списание за оплаченный заказ', () => {
+  it('сигнал только в Telegram: что случилось и что вернуть', () => {
+    expect(channelsForEvent('payment:duplicate')).toEqual(['telegram'])
+    expect(isManagerAlert('payment:duplicate')).toBe(true)
+    const text = managerAlertText(order, 'payment:duplicate')
+    expect(text).toContain('XM-2026-00042')
+    expect(text).toContain('оплачен дважды')
+    expect(text).toContain('верните его покупателю')
+    expect(text).toContain('Иван &lt;script&gt;')
+  })
+})

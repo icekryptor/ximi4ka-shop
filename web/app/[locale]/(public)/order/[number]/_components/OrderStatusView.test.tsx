@@ -359,7 +359,7 @@ describe('<OrderStatusView>', () => {
   it('Яндекс Пэй: опрашивает статус как онлайн-оплату и показывает «Оплатить»', async () => {
     vi.useFakeTimers()
     const fetchMock = fetchReturning(
-      statusPayload({ paymentProvider: 'yandex_pay', paymentUrl: 'https://pay.ya.ru/l/abc' }),
+      statusPayload({ paymentProvider: 'yandex_pay', paymentOptions: ['tbank', 'yandex_split'] }),
       statusPayload({
         paymentProvider: 'yandex_pay',
         status: 'paid',
@@ -371,15 +371,15 @@ describe('<OrderStatusView>', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(screen.getByTestId('order-pay-link')).toHaveAttribute('href', 'https://pay.ya.ru/l/abc')
-    expect(screen.getByText(/Ожидаем подтверждение оплаты/)).toBeInTheDocument()
+    expect(screen.getByTestId('order-retry-pay')).toBeInTheDocument()
+    expect(screen.getByText(/Ждём оплату/)).toBeInTheDocument()
     expect(screen.queryByText(/Менеджер свяжется/)).not.toBeInTheDocument()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('order-status-label')).toHaveTextContent('Оплачен')
-    expect(screen.queryByTestId('order-pay-link')).toBeNull()
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
   })
 
   it('CloudPayments: опрашивает статус как онлайн-оплату и показывает «Оплатить»', async () => {
@@ -418,7 +418,7 @@ describe('<OrderStatusView>', () => {
     vi.stubGlobal(
       'fetch',
       fetchReturning(
-        statusPayload({ paymentProvider: 'yandex_pay', paymentUrl: 'javascript:alert(1)' }),
+        statusPayload({ paymentProvider: 'cloudpayments', paymentUrl: 'javascript:alert(1)' }),
       ),
     )
     render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
@@ -426,13 +426,8 @@ describe('<OrderStatusView>', () => {
     expect(screen.queryByTestId('order-pay-link')).toBeNull()
   })
 
-  it('возврат с неудачной оплатой при ссылке Яндекса — предлагает оплатить ещё раз', async () => {
-    vi.stubGlobal(
-      'fetch',
-      fetchReturning(
-        statusPayload({ paymentProvider: 'yandex_pay', paymentUrl: 'https://pay.ya.ru/l/abc' }),
-      ),
-    )
+  it('возврат с неудачной оплатой Яндекса — предлагает оплатить ещё раз', async () => {
+    vi.stubGlobal('fetch', fetchReturning(statusPayload({ paymentProvider: 'yandex_pay' })))
     render(
       <OrderStatusView
         orderNumber="XM-2026-00042"
@@ -444,6 +439,306 @@ describe('<OrderStatusView>', () => {
     expect(await screen.findByTestId('order-payment-failed')).toHaveTextContent(
       /нажмите «Оплатить»/,
     )
+  })
+})
+
+// Т-Касса: покупатель отменил оплату на форме банка — заказ можно оплатить ещё раз.
+describe('<OrderStatusView>: повторная оплата Т-Кассы', () => {
+  const PAY_URL = 'https://securepay.tinkoff.ru/new/abc'
+
+  // GET статуса отдаёт по очереди statuses; POST /pay — payResponse.
+  function bankFetch(
+    statuses: PublicOrderStatus[],
+    payResponse: { status: number; body: unknown } = {
+      status: 200,
+      body: { data: { paymentUrl: PAY_URL } },
+    },
+  ) {
+    let call = 0
+    return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return new Response(JSON.stringify(payResponse.body), { status: payResponse.status })
+      }
+      const payload = statuses[Math.min(call, statuses.length - 1)]
+      call += 1
+      return new Response(JSON.stringify({ data: payload }), { status: 200 })
+    })
+  }
+
+  beforeEach(() => {
+    window.sessionStorage.clear()
+  })
+
+  it('заказ «не оплачен» с секретом — кнопка «Оплатить» ведёт на новую форму банка', async () => {
+    const fetchMock = bankFetch([statusPayload({ status: 'failed', paymentProvider: 'tbank' })])
+    vi.stubGlobal('fetch', fetchMock)
+    const navigate = vi.fn()
+    render(
+      <OrderStatusView
+        orderNumber="XM-2026-00042"
+        celebrate={false}
+        token="tok123"
+        paymentFailed
+        onNavigateToPayment={navigate}
+      />,
+    )
+
+    const button = await screen.findByTestId('order-retry-pay')
+    expect(screen.getByText(/нажмите «Оплатить»/)).toBeInTheDocument()
+    await act(async () => {
+      button.click()
+    })
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(PAY_URL))
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(String(post[0])).toContain('/api/public/orders/XM-2026-00042/pay')
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ t: 'tok123' })
+  })
+
+  it('pending после возврата по FailURL — тоже кнопка', async () => {
+    vi.stubGlobal('fetch', bankFetch([statusPayload({ paymentProvider: 'tbank' })]))
+    render(
+      <OrderStatusView
+        orderNumber="XM-2026-00042"
+        celebrate={false}
+        token="tok123"
+        paymentFailed
+      />,
+    )
+    expect(await screen.findByTestId('order-retry-pay')).toBeInTheDocument()
+    expect(screen.getByTestId('order-payment-failed')).toHaveTextContent(/нажмите «Оплатить»/)
+  })
+
+  it('без секрета заказа кнопки нет — прежний текст', async () => {
+    vi.stubGlobal(
+      'fetch',
+      bankFetch([statusPayload({ status: 'failed', paymentProvider: 'tbank' })]),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
+    expect(screen.getByText(/напишите нам/)).toBeInTheDocument()
+  })
+
+  it('возврат с формы банка после оплаты (?new=1) — кнопки нет, ждём подтверждение', async () => {
+    vi.stubGlobal('fetch', bankFetch([statusPayload({ paymentProvider: 'tbank' })]))
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok123" />)
+    await screen.findByTestId('order-status-label')
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
+  })
+
+  it('Init в банке при оформлении не прошёл (?new=1, платежа нет) — кнопка есть', async () => {
+    vi.stubGlobal(
+      'fetch',
+      bankFetch([statusPayload({ paymentProvider: 'tbank', paymentStarted: false })]),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok123" />)
+    expect(await screen.findByTestId('order-retry-pay')).toBeInTheDocument()
+  })
+
+  it('повторная оплата прошла, заказ ещё failed до вебхука — опрашиваем до paid', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.stubGlobal(
+      'fetch',
+      bankFetch([
+        statusPayload({ status: 'failed', paymentProvider: 'tbank' }),
+        statusPayload({ status: 'paid', paymentProvider: 'tbank', paidAt: '2026-07-01T10:05:00Z' }),
+      ]),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok123" />)
+    await screen.findByText(/ожидаем подтверждение оплаты/i)
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    expect(await screen.findByTestId('order-paid-at')).toBeInTheDocument()
+  })
+
+  it('банк говорит «уже оплачен» — показываем свежий статус', async () => {
+    vi.stubGlobal(
+      'fetch',
+      bankFetch(
+        [
+          statusPayload({ status: 'failed', paymentProvider: 'tbank' }),
+          statusPayload({
+            status: 'paid',
+            paymentProvider: 'tbank',
+            paidAt: '2026-07-01T10:05:00Z',
+          }),
+        ],
+        { status: 409, body: { error: { code: 'already_paid', message: 'Заказ уже оплачен' } } },
+      ),
+    )
+    const navigate = vi.fn()
+    render(
+      <OrderStatusView
+        orderNumber="XM-2026-00042"
+        celebrate={false}
+        token="tok123"
+        onNavigateToPayment={navigate}
+      />,
+    )
+    const button = await screen.findByTestId('order-retry-pay')
+    await act(async () => {
+      button.click()
+    })
+    expect(await screen.findByTestId('order-paid-at')).toBeInTheDocument()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('банк недоступен — сообщение об ошибке, кнопка остаётся', async () => {
+    vi.stubGlobal(
+      'fetch',
+      bankFetch([statusPayload({ status: 'failed', paymentProvider: 'tbank' })], {
+        status: 503,
+        body: { error: { code: 'payment_unavailable', message: 'x' } },
+      }),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
+    const button = await screen.findByTestId('order-retry-pay')
+    await act(async () => {
+      button.click()
+    })
+    expect(await screen.findByTestId('order-retry-error')).toHaveTextContent(/не получилось/i)
+    expect(screen.getByTestId('order-retry-pay')).not.toBeDisabled()
+  })
+})
+
+// Смена способа оплаты: на странице неоплаченного заказа — Т-Касса или Сплит.
+describe('<OrderStatusView>: выбор способа оплаты', () => {
+  const SPLIT_URL = 'https://pay.yandex.ru/l/split'
+
+  function payFetch(
+    status: PublicOrderStatus,
+    payResponse: { status: number; body: unknown } = {
+      status: 200,
+      body: { data: { paymentUrl: SPLIT_URL } },
+    },
+  ) {
+    return vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response(JSON.stringify(payResponse.body), { status: payResponse.status })
+        : new Response(JSON.stringify({ data: status }), { status: 200 }),
+    )
+  }
+
+  it('два способа — выбор; по умолчанию способ заказа, переключение уходит в POST', async () => {
+    const fetchMock = payFetch(
+      statusPayload({
+        status: 'failed',
+        paymentProvider: 'tbank',
+        paymentOptions: ['tbank', 'yandex_split'],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const navigate = vi.fn()
+    render(
+      <OrderStatusView
+        orderNumber="XM-2026-00042"
+        celebrate={false}
+        token="tok123"
+        onNavigateToPayment={navigate}
+      />,
+    )
+
+    const card = await screen.findByTestId('order-pay-method-tbank')
+    const split = screen.getByTestId('order-pay-method-yandex_split')
+    expect(screen.getByRole('radiogroup', { name: 'Способ оплаты' })).toBeInTheDocument()
+    expect(card).toHaveAttribute('aria-checked', 'true')
+    expect(split).toHaveAttribute('aria-checked', 'false')
+    expect(card).toHaveTextContent('Картой или СБП')
+    expect(split).toHaveTextContent('Сплит — частями')
+
+    await act(async () => {
+      split.click()
+    })
+    expect(split).toHaveAttribute('aria-checked', 'true')
+    await act(async () => {
+      screen.getByTestId('order-retry-pay').click()
+    })
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(SPLIT_URL))
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ t: 'tok123', method: 'yandex_split' })
+  })
+
+  it('заказ Сплита — по умолчанию выбран Сплит', async () => {
+    vi.stubGlobal(
+      'fetch',
+      payFetch(
+        statusPayload({ paymentProvider: 'yandex_pay', paymentOptions: ['tbank', 'yandex_split'] }),
+      ),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
+    expect(await screen.findByTestId('order-pay-method-yandex_split')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+  })
+
+  it('один способ — выбора нет, POST без method', async () => {
+    const fetchMock = payFetch(
+      statusPayload({ status: 'failed', paymentProvider: 'tbank', paymentOptions: ['tbank'] }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const navigate = vi.fn()
+    render(
+      <OrderStatusView
+        orderNumber="XM-2026-00042"
+        celebrate={false}
+        token="tok123"
+        onNavigateToPayment={navigate}
+      />,
+    )
+    const button = await screen.findByTestId('order-retry-pay')
+    expect(screen.queryByTestId('order-pay-method')).toBeNull()
+    await act(async () => {
+      button.click()
+    })
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ t: 'tok123' })
+  })
+
+  it('по старой форме идёт списание — объясняем, что нужно дождаться', async () => {
+    vi.stubGlobal(
+      'fetch',
+      payFetch(
+        statusPayload({ paymentProvider: 'tbank', paymentOptions: ['tbank', 'yandex_split'] }),
+        {
+          status: 409,
+          body: { error: { code: 'payment_in_progress', message: 'x' } },
+        },
+      ),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
+    const split = await screen.findByTestId('order-pay-method-yandex_split')
+    await act(async () => {
+      split.click()
+    })
+    await act(async () => {
+      screen.getByTestId('order-retry-pay').click()
+    })
+    expect(await screen.findByTestId('order-retry-error')).toHaveTextContent(
+      /прошлой форме ещё идёт/,
+    )
+  })
+
+  it('возврат после оплаты Сплитом (?new=1) — ни выбора, ни кнопки, ждём подтверждение', async () => {
+    vi.stubGlobal(
+      'fetch',
+      payFetch(
+        statusPayload({
+          paymentProvider: 'yandex_pay',
+          paymentStarted: true,
+          paymentOptions: ['tbank', 'yandex_split'],
+        }),
+      ),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate token="tok123" />)
+    expect(await screen.findByText(/Ожидаем подтверждение оплаты/)).toBeInTheDocument()
+    expect(screen.queryByTestId('order-retry-pay')).toBeNull()
+    expect(screen.queryByTestId('order-pay-method')).toBeNull()
   })
 })
 
@@ -521,6 +816,17 @@ describe('<OrderStatusView>: покупка для Метрики', () => {
       )
     },
   )
+
+  it('Т-Касса: failed, но можно оплатить ещё раз — снимок остаётся для покупки после оплаты', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fetchReturning(statusPayload({ status: 'failed', paymentProvider: 'tbank' })),
+    )
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
+    await screen.findByTestId('order-retry-pay')
+    expect(packages()).toEqual([])
+    expect(window.localStorage.getItem('ximi4ka-metrika-purchase:XM-2026-00042')).not.toBeNull()
+  })
 
   it('Т-Касса: pending (оплата не подтверждена) — покупка не уходит', async () => {
     vi.stubGlobal('fetch', fetchReturning(statusPayload({ paymentProvider: 'tbank' })))
