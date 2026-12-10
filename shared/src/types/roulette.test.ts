@@ -20,13 +20,13 @@ import {
 } from './roulette.js'
 
 describe('контракт рулетки', () => {
-  it('шансы 60/25/10/4,5/0,5 % в сумме дают 1000 промилле', () => {
+  it('шансы 60/32,8/5/2/0,2 % в сумме дают 1000 промилле', () => {
     expect(ROULETTE_TIER_WEIGHTS).toEqual({
       common: 600,
-      uncommon: 250,
-      rare: 100,
-      epic: 45,
-      legendary: 5,
+      uncommon: 328,
+      rare: 50,
+      epic: 20,
+      legendary: 2,
     })
     expect(Object.values(ROULETTE_TIER_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(
       ROULETTE_WEIGHT_TOTAL,

@@ -31,6 +31,8 @@ describe('formatOddsPercent', () => {
   it('промилле → проценты с запятой', () => {
     expect(formatOddsPercent(45)).toBe('4,5 %')
     expect(formatOddsPercent(5)).toBe('0,5 %')
+    expect(formatOddsPercent(2)).toBe('0,2 %')
+    expect(formatOddsPercent(328)).toBe('32,8 %')
     expect(formatOddsPercent(600)).toBe('60 %')
     expect(formatOddsPercent(250)).toBe('25 %')
   })
@@ -38,10 +40,10 @@ describe('formatOddsPercent', () => {
   it('шансы всех редкостей форматируются', () => {
     expect(ROULETTE_TIERS.map((t) => formatOddsPercent(ROULETTE_TIER_WEIGHTS[t]))).toEqual([
       '60 %',
-      '25 %',
-      '10 %',
-      '4,5 %',
-      '0,5 %',
+      '32,8 %',
+      '5 %',
+      '2 %',
+      '0,2 %',
     ])
   })
 })

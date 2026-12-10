@@ -134,7 +134,7 @@ describe('спин посетителя рулетки', () => {
 
   it('приз выбирает переданный rng: пустой зелёный пул заменяется серым, товар — по индексу rng', async () => {
     await linkReagent(await seedProduct('xlorid-natriya', 90))
-    // 700 из 1000 → зелёный (600..849); зелёного пула нет → серый; в пуле — последний
+    // 700 из 1000 → зелёный (600..927); зелёного пула нет → серый; в пуле — последний
     const spin = expectOk(await spinForVisitor(visitor(), (max) => (max === 1000 ? 700 : max - 1)))
     expect(spin.tier).toBe('common')
     expect(spin.reel[ROULETTE_WIN_INDEX].slug).toBe('xlorid-natriya')

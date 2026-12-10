@@ -14,13 +14,17 @@ export const ROULETTE_TIERS: readonly RouletteTier[] = [
   'legendary',
 ]
 
-/** Шансы в промилле: 60 / 25 / 10 / 4,5 / 0,5 %. */
+/**
+ * Шансы в промилле: 60 / 32,8 / 5 / 2 / 0,2 %. С 10.12.2026 редкий срезан с 10 до 5 %
+ * (слишком много заказов шло с призом), эпик — до 2 %, легендарный — до 0,2 %;
+ * освободившееся ушло в необычный.
+ */
 export const ROULETTE_TIER_WEIGHTS: Readonly<Record<RouletteTier, number>> = {
   common: 600,
-  uncommon: 250,
-  rare: 100,
-  epic: 45,
-  legendary: 5,
+  uncommon: 328,
+  rare: 50,
+  epic: 20,
+  legendary: 2,
 }
 
 export const ROULETTE_WEIGHT_TOTAL = 1000
