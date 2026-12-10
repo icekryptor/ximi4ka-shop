@@ -6,9 +6,7 @@ import { useEffect, useState } from 'react'
 import { OPEN_CART_EVENT, backfillCartCategories, useCart } from '@/lib/cart'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { GiftBanner } from '@/components/cart/GiftBanner'
-import { GiftAddonsBlock } from '@/components/cart/GiftAddonsBlock'
 import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
-import { useSelectedGiftAddons } from '@/lib/giftAddons'
 import { SHIPPING_RULES } from '@/lib/checkout'
 import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
 import { afterNextPaint } from '@/lib/afterPaint'
@@ -25,10 +23,6 @@ export function CartDrawer() {
   // Порог бесплатной доставки — по сумме к оплате за товары, как на сервере.
   const subtotal = totals.totalRub
   const [open, setOpen] = useState(false)
-  // Добавки (открытка, упаковка) — только в «Итого» и Сплите; порог доставки и подарок — по товарам.
-  // Закрытый drawer висит на каждой странице: api за добавками не дёргаем, пока он закрыт.
-  const { addonsRub } = useSelectedGiftAddons(open)
-  const payableRub = totals.totalRub + addonsRub
   const router = useRouter()
 
   // Корзины старого формата без категорий: докачиваем, чтобы процентная
@@ -225,7 +219,6 @@ export function CartDrawer() {
 
               <GiftBanner totalRub={totals.totalRub} />
               <RoulettePrizeRow totalRub={totals.totalRub} />
-              <GiftAddonsBlock />
 
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />
               <DeliveryEtaChip caption />
@@ -241,10 +234,10 @@ export function CartDrawer() {
           >
             <div className="flex items-baseline justify-between font-lj-display text-xl tracking-[-0.04em] text-[var(--color-lj-ink)] font-semibold">
               <span>Итого</span>
-              <span data-testid="drawer-total">{formatRub(payableRub)}</span>
+              <span data-testid="drawer-total">{formatRub(totals.totalRub)}</span>
             </div>
             {/* Сплит — на сумму «Итого», поэтому рядом с ней (PR #128–130). */}
-            <SplitInstallmentLineAuto priceRub={payableRub} />
+            <SplitInstallmentLineAuto priceRub={totals.totalRub} />
             <Link
               href="/checkout"
               onClick={() => setOpen(false)}

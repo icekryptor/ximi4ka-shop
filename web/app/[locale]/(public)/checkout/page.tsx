@@ -16,14 +16,6 @@ import { saveCheckoutAccountNotice } from '@/lib/checkoutAccountNotice'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
 import { useCart } from '@/lib/cart'
 import { giftRemainingRub, saveGiftChoice, useGiftChoice } from '@/lib/gift'
-import {
-  productIdsFromCheckoutError,
-  refreshGiftAddons,
-  saveGiftAddons,
-  useGiftAddons,
-  useSelectedGiftAddons,
-} from '@/lib/giftAddons'
-import { GIFT_CARD_SLUG } from '@ximi4ka-shop/shared/types/giftAddons'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
 import { formatRub } from '@/lib/stockLabel'
@@ -92,10 +84,6 @@ export default function CheckoutPage() {
   // Подарок открыт от порога; сервер перепроверяет, здесь — чтобы не слать и не
   // показывать выбор, оставшийся от большей корзины.
   const gift = giftChoice && giftRemainingRub(totals.totalRub) === 0 ? giftChoice : null
-  // Открытка и упаковка: только отмеченные и ещё доступные в api. В расчёт
-  // доставки они не идут (сервер ответит 400 addons_only), только в заказ.
-  const [giftAddonsState] = useGiftAddons()
-  const { selected: addons, addonsRub, giftMessage } = useSelectedGiftAddons(items.length > 0)
   const [hydrated, setHydrated] = useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setHydrated(true), [])
@@ -243,13 +231,11 @@ export default function CheckoutPage() {
   const promoRub = promo ? promoDiscountRub(totals.totalRub, promo.percent) : 0
   // Надбавку считает сервер; здесь та же функция только для показа до оформления.
   const surchargePercent = cloudPayments?.surchargePercent ?? 0
-  // Добавки в сумму входят, но не в порог подарка, доставку, промо и кэшбек —
-  // те считаются по totals.totalRub; надбавка — от суммы вместе с добавками.
   const surchargeRub =
     selectedMethod === 'cloudpayments'
-      ? paymentSurchargeRub(totals.totalRub - promoRub + shippingRub + addonsRub, surchargePercent)
+      ? paymentSurchargeRub(totals.totalRub - promoRub + shippingRub, surchargePercent)
       : 0
-  const totalRub = totals.totalRub - promoRub + shippingRub + addonsRub + surchargeRub
+  const totalRub = totals.totalRub - promoRub + shippingRub + surchargeRub
 
   // Маска и проверка телефона у регионов разные: введённый номер при смене
   // региона не переносим (иначе чужой номер молча превратится в +7…), а
@@ -301,12 +287,7 @@ export default function CheckoutPage() {
     const comment = fields.comment.trim()
     const attribution = loadAttribution(safeLocalStorage(), new Date())
     const payload: CheckoutRequest = {
-      items: [
-        ...items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        ...addons.map((a) => ({ productId: a.id, quantity: 1 })),
-      ],
-      // Ключа нет вовсе, когда текста нет: null сервер (zod .optional()) отклонит.
-      ...(giftMessage ? { giftMessage } : {}),
+      items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       ...(gift ? { giftProductId: gift.productId } : {}),
       ...(promo ? { promoCode: promo.code } : {}),
       ...(showPaymentChoice || showCisPaymentChoice ? { paymentMethod: selectedMethod } : {}),
@@ -349,7 +330,6 @@ export default function CheckoutPage() {
       setPlaced(result.paymentUrl ? 'payment' : 'order')
       clear()
       saveGiftChoice(null)
-      saveGiftAddons(null)
       if (result.paymentUrl) {
         redirectTo(result.paymentUrl)
       } else {
@@ -361,21 +341,7 @@ export default function CheckoutPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        // Добавку сняли с продажи или она закончилась, пока покупатель оформлял заказ:
-        // убираем её из выбора и перечитываем список, чтобы повтор прошёл.
-        const failedIds = productIdsFromCheckoutError(err.details)
-        const dropped = addons.filter((a) => failedIds.includes(a.id))
-        if (dropped.length > 0) {
-          saveGiftAddons({
-            card: giftAddonsState.card && !dropped.some((a) => a.slug === GIFT_CARD_SLUG),
-            wrap: giftAddonsState.wrap && !dropped.some((a) => a.slug !== GIFT_CARD_SLUG),
-            message: giftAddonsState.message,
-          })
-          void refreshGiftAddons()
-        }
-        if (dropped.length > 0 && err.status !== 409) {
-          setServerError(`${err.message}. Добавка убрана из заказа, оформите его ещё раз.`)
-        } else if (err.code === 'bot_suspected') {
+        if (err.code === 'bot_suspected') {
           // Скорее всего автозаполнение тронуло скрытое поле: чистим его, иначе
           // повтор снова упрётся в отказ. Текст сервера уже начинается с «Не удалось…».
           setTrap('')
@@ -670,35 +636,6 @@ export default function CheckoutPage() {
                       </span>
                     </li>
                   )}
-                  {addons.map((addon) => (
-                    <li
-                      key={addon.id}
-                      data-testid={`summary-addon-${addon.slug}`}
-                      className="py-3 border-b border-[var(--x-line)]"
-                    >
-                      <div className="flex items-baseline justify-between gap-4">
-                        <span className="font-lj-body text-base text-[var(--x-ink)] min-w-0 truncate">
-                          {addon.name}
-                          <span className="text-[length:var(--x-text-small)] text-[var(--x-ink-3)]">
-                            {' '}
-                            × 1
-                          </span>
-                        </span>
-                        <span className="font-lj-display font-[700] text-base tracking-[-0.02em] text-[var(--x-ink)] whitespace-nowrap">
-                          {formatRub(addon.priceRub)}
-                        </span>
-                      </div>
-                      {addon.slug === GIFT_CARD_SLUG && giftMessage && (
-                        <p
-                          data-testid="summary-card-message"
-                          className="font-lj-body text-[length:var(--x-text-small)] text-[var(--x-ink-2)] m-0 mt-1 whitespace-pre-line break-words"
-                        >
-                          <span className="text-[var(--x-ink-3)]">Текст открытки: </span>
-                          {giftMessage}
-                        </p>
-                      )}
-                    </li>
-                  ))}
                 </ul>
 
                 <PromoCodeField
@@ -725,15 +662,6 @@ export default function CheckoutPage() {
                       >
                         <span>Промокод {promo.code}</span>
                         <span className="whitespace-nowrap">−{formatRub(promoRub)}</span>
-                      </div>
-                    )}
-                    {addonsRub > 0 && (
-                      <div
-                        data-testid="summary-addons"
-                        className="flex justify-between gap-4 font-lj-body text-[length:var(--x-text-micro)] uppercase tracking-[var(--x-tracking-caps)] text-[var(--x-ink-3)]"
-                      >
-                        <span>Открытка и упаковка</span>
-                        <span className="whitespace-nowrap">{formatRub(addonsRub)}</span>
                       </div>
                     )}
                   </CartSummaryWithCashback>

@@ -5,14 +5,10 @@ import { OPEN_CART_EVENT, loadCart, saveCart, type CartItem } from '@/lib/cart'
 import { setMetrikaCounterId } from '@/lib/metrika'
 
 import { resetPublicYandexPayCacheForTests } from '@/lib/yandexPay'
-import { resetGiftAddonsCacheForTests, saveGiftAddons } from '@/lib/giftAddons'
 
 vi.mock('next/script', () => ({ default: () => null }))
 
 const settingsMock = vi.hoisted(() => ({ yandexPay: null as unknown }))
-const addonsMock = vi.hoisted(() => ({
-  list: [] as Array<{ id: string; slug: string; name: string; priceRub: number }>,
-}))
 
 const GIFT_PRODUCTS: Record<string, string> = {
   'azotnaya-kislota-10': 'Азотная кислота',
@@ -25,7 +21,6 @@ const GIFT_PRODUCTS: Record<string, string> = {
 vi.mock('@/lib/api', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/api')>()),
   getPublicSettings: async () => ({ yandexPay: settingsMock.yandexPay }),
-  getGiftAddons: async () => addonsMock.list,
   getPublishedProduct: async (slug: string) => {
     const name = GIFT_PRODUCTS[slug]
     if (!name) throw new Error('not found')
@@ -60,8 +55,6 @@ const PRIZE_SPIN = {
 beforeEach(() => {
   window.localStorage.clear()
   resetPublicYandexPayCacheForTests()
-  resetGiftAddonsCacheForTests()
-  addonsMock.list = []
   settingsMock.yandexPay = null
   mockPrefetch.mockClear()
   rouletteMock.me = null
@@ -385,80 +378,23 @@ describe('CartDrawer', () => {
   })
 })
 
-describe('CartDrawer: «Сделать подарком»', () => {
-  const WRAP = {
-    id: 'w1',
-    slug: 'podarochnaya-upakovka',
-    name: 'Подарочная упаковка',
-    priceRub: 200,
-  }
-  const CARD = { id: 'c1', slug: 'otkrytka', name: 'Открытка', priceRub: 50 }
-  const one: CartItem[] = [
-    { productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 },
-  ]
-
-  function openWith(items: CartItem[]) {
+describe('CartDrawer: открытка и упаковка сняты с сайта', () => {
+  it('старый выбор добавок в localStorage не показывается и не входит в «Итого»', async () => {
     act(() => {
-      saveCart(items)
+      saveCart([{ productId: 'a', slug: 'kit-a', name: 'Набор A', priceRub: 1000, quantity: 1 }])
+      window.localStorage.setItem(
+        'ximi4ka-shop-gift-addons',
+        JSON.stringify({ card: true, wrap: true, message: 'С Новым годом!' }),
+      )
     })
     render(<CartDrawer />)
     act(() => {
       openDrawer()
     })
-    return screen.getByRole('dialog', { name: 'Корзина' })
-  }
-
-  it('«Итого» с упаковкой: товар 1000 + 200', async () => {
-    addonsMock.list = [CARD, WRAP]
-    act(() => saveGiftAddons({ card: false, wrap: true, message: '' }))
-    const dialog = openWith(one)
-    await within(dialog).findByRole('checkbox', { name: /Подарочная упаковка/ })
-    expect(within(dialog).getByTestId('drawer-total')).toHaveTextContent(/1[\s ]?200 ₽/)
-  })
-
-  it('отметка в блоке сразу меняет «Итого»', async () => {
-    addonsMock.list = [CARD, WRAP]
-    const dialog = openWith(one)
-    expect(within(dialog).getByTestId('drawer-total')).toHaveTextContent(/1[\s ]?000 ₽/)
-    fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Открытка/ }))
-    expect(within(dialog).getByTestId('drawer-total')).toHaveTextContent(/1[\s ]?050 ₽/)
-  })
-
-  it('блок лежит в прокручиваемой части, кнопка оформления — в нижней панели', async () => {
-    addonsMock.list = [CARD, WRAP]
-    const dialog = openWith(one)
-    const block = await within(dialog).findByTestId('gift-addons')
-    expect(within(dialog).getByTestId('drawer-scroll').contains(block)).toBe(true)
-    const bar = within(dialog).getByTestId('drawer-checkout-bar')
-    expect(bar.contains(block)).toBe(false)
-    expect(within(bar).getByRole('link', { name: /Оформить заказ/ })).toBeInTheDocument()
-  })
-
-  it('полоса бесплатной доставки не учитывает упаковку', async () => {
-    addonsMock.list = [CARD, WRAP]
-    act(() => saveGiftAddons({ card: true, wrap: true, message: '' }))
-    const dialog = openWith(one)
-    await within(dialog).findByRole('checkbox', { name: /Подарочная упаковка/ })
-    const progress = within(dialog).getByTestId('free-shipping-progress')
-    expect(progress).toHaveTextContent(/2[\s ]?000 ₽/)
-    expect(within(dialog).getByTestId('free-shipping-bar').style.width).toBe('33%')
-  })
-
-  it('чип Сплита считается от «Итого» с добавками', async () => {
-    settingsMock.yandexPay = { split: true, merchantId: 'merchant-public-id' }
-    addonsMock.list = [CARD, WRAP]
-    act(() => saveGiftAddons({ card: false, wrap: true, message: '' }))
-    const dialog = openWith(one)
-    await within(dialog).findByRole('checkbox', { name: /Подарочная упаковка/ })
-    const chip = await within(dialog).findByTestId('split-installments')
-    // (1000 + 200) / 4 = 300; без добавок было бы 250.
-    expect(chip).toHaveTextContent(/300\s₽\s*× 4 платежа в Сплит/)
-  })
-
-  it('нет добавок в api — блока нет, «Итого» по товарам', async () => {
-    const dialog = openWith(one)
+    const dialog = screen.getByRole('dialog', { name: 'Корзина' })
     await act(async () => {})
     expect(within(dialog).queryByTestId('gift-addons')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/Открытка|Подарочная упаковка/)).not.toBeInTheDocument()
     expect(within(dialog).getByTestId('drawer-total')).toHaveTextContent(/1[\s ]?000 ₽/)
   })
 })
