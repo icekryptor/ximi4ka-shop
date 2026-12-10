@@ -3,7 +3,7 @@ import type { Order } from '../../../entities/Order.js'
 import { clip, errMessage } from '../logText.js'
 import { parseReceiptConfig } from '../receipt.js'
 import type { Fetch } from '../tbank.js'
-import type { CreatePaymentResult, PaymentStatus } from '../types.js'
+import type { CreatePaymentResult, PaymentCheck, PaymentStatus } from '../types.js'
 import { buildYandexCart } from './cart.js'
 import { getYandexPayConfig, type YandexPayConfig } from './config.js'
 
@@ -32,6 +32,25 @@ export function mapYandexStatus(status: string | null | undefined): PaymentStatu
     default:
       return 'pending'
   }
+}
+
+// Для повторной оплаты (retry.ts): PENDING (или ещё нет статуса) — форма открыта, денег не
+// касались; AUTHORIZED — деньги на удержании, способ оплаты не меняем. Возврат по
+// неоплаченному заказу (REFUNDED, PARTIALLY_REFUNDED) — форма отработала: как провал.
+export function classifyYandexStatus(status: string | null | undefined): PaymentCheck {
+  const mapped = mapYandexStatus(status)
+  if (mapped !== 'pending') return mapped
+  if (status === 'PENDING' || status == null) return 'open'
+  if (status === 'REFUNDED' || status === 'PARTIALLY_REFUNDED') return 'failed'
+  return 'in_progress'
+}
+
+// orderId повторной попытки — «<номер заказа>-r<метка>»: Яндекс знает заказ по orderId,
+// второй заказ с тем же id не создать. Вебхук отрезает суффикс, чтобы найти наш заказ.
+const RETRY_ORDER_ID_SUFFIX = /-r[0-9a-z]+$/
+
+export function orderNumberFromYandexOrderId(orderId: string): string {
+  return orderId.replace(RETRY_ORDER_ID_SUFFIX, '')
 }
 
 export interface YandexClientDeps {
@@ -78,7 +97,7 @@ async function call(
 // менеджеру, как при отказе Т-Кассы.
 export async function createYandexOrder(
   order: Order,
-  opts: { preferSplit?: boolean } = {},
+  opts: { preferSplit?: boolean; orderIdSuffix?: string } = {},
   deps: YandexClientDeps = {},
 ): Promise<CreatePaymentResult | null> {
   const env = deps.env ?? process.env
@@ -95,6 +114,7 @@ export async function createYandexOrder(
     return null
   }
 
+  const orderId = `${order.orderNumber}${opts.orderIdSuffix ?? ''}`
   let payload: Record<string, unknown>
   let contact: string
   try {
@@ -106,7 +126,7 @@ export async function createYandexOrder(
     const t = encodeURIComponent(order.publicToken)
     const onError = `${page}?payment=failed#t=${t}`
     payload = {
-      orderId: order.orderNumber,
+      orderId,
       currencyCode: 'RUB',
       cart,
       availablePaymentMethods: ['CARD', 'SPLIT'],
@@ -142,7 +162,7 @@ export async function createYandexOrder(
       )
       return null
     }
-    return { externalId: order.orderNumber, paymentUrl }
+    return { externalId: orderId, paymentUrl }
   } catch (err) {
     console.error(
       `yandex_pay: создание заказа ${order.orderNumber} не удалось: ${errMessage(err, secrets)}`,
@@ -152,30 +172,52 @@ export async function createYandexOrder(
 }
 
 export async function getYandexOrderStatus(
-  orderNumber: string,
+  orderId: string,
   deps: YandexClientDeps = {},
 ): Promise<PaymentStatus | 'unknown'> {
+  // Сверка без статуса ничего не решает: null (оплату не начинали) — тоже unknown.
+  const raw = await getRawStatus(orderId, deps)
+  return raw == null ? 'unknown' : mapYandexStatus(raw)
+}
+
+// Для повторной оплаты: различает открытую форму и идущее списание (classifyYandexStatus).
+export async function checkYandexPayment(
+  orderId: string,
+  deps: YandexClientDeps = {},
+): Promise<PaymentCheck> {
+  const raw = await getRawStatus(orderId, deps)
+  return raw === undefined ? 'unknown' : classifyYandexStatus(raw)
+}
+
+// paymentStatus заказа в словаре Яндекса (null — оплату ещё не начинали); undefined —
+// Яндекс не ответил или ответ без статуса.
+async function getRawStatus(
+  orderId: string,
+  deps: YandexClientDeps,
+): Promise<string | null | undefined> {
   const cfg = await resolveConfig(deps)
-  if (!cfg || !cfg.authKey) return 'unknown'
+  if (!cfg || !cfg.authKey) return undefined
   try {
     const res = await call(
       cfg,
       deps,
       'GET',
-      `/api/merchant/v1/orders/${encodeURIComponent(orderNumber)}`,
+      `/api/merchant/v1/orders/${encodeURIComponent(orderId)}`,
     )
     if (!res.ok) {
       console.error(
-        `yandex_pay: статус заказа ${orderNumber} не получен: HTTP ${res.httpStatus} reasonCode=${clip(res.body.reasonCode)}`,
+        `yandex_pay: статус заказа ${orderId} не получен: HTTP ${res.httpStatus} reasonCode=${clip(res.body.reasonCode)}`,
       )
-      return 'unknown'
+      return undefined
     }
-    const status = res.body.data?.order?.paymentStatus
-    return typeof status === 'string' ? mapYandexStatus(status) : 'unknown'
+    const order = res.body.data?.order
+    if (!order) return undefined
+    const status = order.paymentStatus
+    return typeof status === 'string' ? status : status === null ? null : undefined
   } catch (err) {
     console.error(
-      `yandex_pay: статус заказа ${orderNumber} не получен: ${errMessage(err, [cfg.apiKey, cfg.merchantId])}`,
+      `yandex_pay: статус заказа ${orderId} не получен: ${errMessage(err, [cfg.apiKey, cfg.merchantId])}`,
     )
-    return 'unknown'
+    return undefined
   }
 }

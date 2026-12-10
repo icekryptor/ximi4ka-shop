@@ -5,8 +5,7 @@ import { getYandexOrderStatus } from './yandexPay/client.js'
 import { hasYandexPayMerchant } from './yandexPay/config.js'
 import { getCloudPaymentsStatus } from './cloudpayments/client.js'
 import { hasCloudPaymentsKeys } from './cloudpayments/config.js'
-import { applyPaymentStatus } from './orderStatus.js'
-import { saveOrderWithStatusEvent } from '../notifications/outbox.js'
+import { settlePaymentStatus } from './settle.js'
 import type { PaymentProvider } from './types.js'
 
 // Reconciliation job skeleton: webhooks can get lost (network, deploys),
@@ -19,6 +18,12 @@ export const RECONCILE_MIN_AGE_MS = 2 * 60 * 1000
 export const RECONCILE_INTERVAL_MS = 60 * 1000
 
 export const YANDEX_RECONCILE_MAX_AGE_DAYS = 8
+
+// Неоплаченный (failed) заказ может получить новую форму со страницы заказа (retry.ts) —
+// статус при этом остаётся failed (R3). Если вебхук новой формы потеряется, оплату найдёт
+// сверка: failed-заказы Т-Кассы и Яндекс Пэй опрашиваем ещё столько дней после провала
+// (форма Т-Банка живёт сутки, Яндекса — трое).
+export const FAILED_RECONCILE_MAX_AGE_DAYS = 3
 
 // Запуск по таймеру не наслаивается на незаконченный предыдущий: иначе два прогона
 // могут применить один и тот же статус и дважды поставить в очередь исходящие события.
@@ -50,7 +55,10 @@ export async function reconcilePendingOrders(
   // parameter would silently shift by the server/session timezone offset.
   const pending = await repo
     .createQueryBuilder('o')
-    .where('o.status = :status', { status: 'pending' })
+    .where(
+      "(o.status = 'pending' OR (o.status = 'failed' AND o.payment_provider IN ('tbank', 'yandex_pay') AND (o.status_history -> -1 ->> 'at')::timestamptz > now() - make_interval(days => :failedDays)))",
+      { failedDays: FAILED_RECONCILE_MAX_AGE_DAYS },
+    )
     .andWhere('o.payment_intent_id IS NOT NULL')
     // Заказы из Яндекса оплачены у Яндекса: Т-Касса о них не знает.
     .andWhere("o.payment_provider <> 'ycp'")
@@ -69,19 +77,24 @@ export async function reconcilePendingOrders(
 
   let updated = 0
   for (const order of pending) {
-    // Яндекс Пэй и CloudPayments сверяются у себя по номеру заказа, остальные — как раньше.
+    // Яндекс Пэй сверяется по orderId текущей формы (у повторной попытки он с суффиксом,
+    // retry.ts), CloudPayments — у себя по номеру заказа, остальные — как раньше.
     const status =
       order.paymentProvider === 'yandex_pay'
-        ? await getYandexOrderStatus(order.orderNumber)
+        ? await getYandexOrderStatus(order.paymentIntentId ?? order.orderNumber)
         : order.paymentProvider === 'cloudpayments'
           ? await getCloudPaymentsStatus(order)
           : await provider.getStatus(order.paymentIntentId!)
     if (status === 'unknown') continue
-    const previousStatus = order.status
-    if (applyPaymentStatus(order, status, 'reconcile')) {
-      await saveOrderWithStatusEvent(order, previousStatus)
-      updated += 1
-    }
+    // Под блокировкой и только для того же платежа: пока сверка шла по списку, покупатель
+    // мог нажать «Оплатить» и получить новый платёж (retry.ts).
+    const { applied } = await settlePaymentStatus(
+      order.id,
+      order.paymentIntentId,
+      status,
+      'reconcile',
+    )
+    if (applied) updated += 1
   }
   return { checked: pending.length, updated }
 }

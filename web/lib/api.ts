@@ -16,6 +16,7 @@ import type {
   PublicYandexPay,
   PublicCloudPayments,
 } from '@ximi4ka-shop/shared'
+import type { RetryPaymentMethod } from '@ximi4ka-shop/shared/types/order'
 import type { DeliveryDates } from '@ximi4ka-shop/shared/types/deliveryDates'
 import type { PublicCoins } from '@ximi4ka-shop/shared/types/coins'
 import type { GiftAddon } from '@ximi4ka-shop/shared/types/giftAddons'
@@ -312,6 +313,25 @@ export async function getOrderStatus(
     // The status page polls this endpoint while a payment is in flight —
     // never serve a cached snapshot.
     { cache: 'no-store' },
+  )
+  return body.data
+}
+
+// Повторная оплата заказа Т-Кассы со страницы заказа: ссылка на форму банка — живая
+// прошлая или новая. Ошибки: 409 already_paid / payment_not_allowed, 503 payment_unavailable.
+// method — способ из paymentOptions статуса; без него api оплатит тем же способом.
+export async function retryOrderPayment(
+  orderNumber: string,
+  token: string,
+  method?: RetryPaymentMethod,
+): Promise<{ paymentUrl: string }> {
+  const body = await request<DataEnvelope<{ paymentUrl: string }>>(
+    `/api/public/orders/${encodeURIComponent(orderNumber)}/pay`,
+    {
+      method: 'POST',
+      body: JSON.stringify(method ? { t: token, method } : { t: token }),
+      cache: 'no-store',
+    },
   )
   return body.data
 }

@@ -7,7 +7,13 @@ import {
   type ReceiptConfig,
   type TBankReceipt,
 } from './receipt.js'
-import type { CreatePaymentResult, PaymentEvent, PaymentProvider, PaymentStatus } from './types.js'
+import type {
+  CreatePaymentResult,
+  PaymentCheck,
+  PaymentEvent,
+  PaymentProvider,
+  PaymentStatus,
+} from './types.js'
 
 // Т-Касса (Т-Банк, ex-Tinkoff Kassa) internet acquiring.
 // Docs: https://developer.tbank.ru (Прием платежей): Init / GetState /
@@ -71,6 +77,35 @@ export function mapTbankStatus(status: string): PaymentStatus {
     default:
       return 'pending'
   }
+}
+
+// Для повторной оплаты (retry.ts): NEW и FORM_SHOWED — форма создана или открыта, денег
+// не касались; AUTHORIZING, 3DS_*, CONFIRMING — идёт списание, способ оплаты не меняем.
+// Отмена и возврат по неоплаченному заказу (REVERSED, REFUNDED, PARTIAL_*) — форма
+// отработала, денег у нас нет: как провал. Незнакомый статус — осторожно, как списание.
+const TBANK_RETURNED = new Set([
+  'REVERSING',
+  'REVERSED',
+  'PARTIAL_REVERSED',
+  'REFUNDING',
+  'REFUNDED',
+  'PARTIAL_REFUNDED',
+  'ASYNC_REFUNDING',
+])
+export function classifyTbankStatus(status: string): PaymentCheck {
+  const mapped = mapTbankStatus(status)
+  if (mapped !== 'pending') return mapped
+  if (status === 'NEW' || status === 'FORM_SHOWED') return 'open'
+  if (TBANK_RETURNED.has(status)) return 'failed'
+  return 'in_progress'
+}
+
+// OrderId повторной попытки оплаты — «<номер заказа>-r<метка>» (retry.ts); номер заказа
+// без суффикса нужен вебхуку, когда платёж ещё не привязан к заказу по PaymentId.
+const RETRY_ORDER_ID_SUFFIX = /-r[0-9a-z]+$/
+
+export function orderNumberFromTbankOrderId(orderId: string): string {
+  return orderId.replace(RETRY_ORDER_ID_SUFFIX, '')
 }
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>
@@ -171,7 +206,13 @@ export class TBankProvider implements PaymentProvider {
   // Init → PaymentURL. Amounts are in KOPECKS on the wire (we store rubles).
   // Returns null on any failure: checkout must degrade to manual follow-up
   // rather than lose the order.
-  async createPayment(order: Order): Promise<CreatePaymentResult | null> {
+  // opts.orderIdSuffix — для повторной оплаты (lib/payments/retry.ts): OrderId в Т-Банке
+  // должен быть уникальным на операцию, поэтому новая попытка идёт как «<номер>-r…».
+  // Вебхук находит заказ по PaymentId, а суффикс умеет отрезать (orderNumberFromTbankOrderId).
+  async createPayment(
+    order: Order,
+    opts: { orderIdSuffix?: string } = {},
+  ): Promise<CreatePaymentResult | null> {
     if (!this.configured) {
       console.error('tbank: TBANK_TERMINAL_KEY / TBANK_PASSWORD are not set — skipping Init')
       return null
@@ -179,7 +220,7 @@ export class TBankProvider implements PaymentProvider {
     try {
       const params: Record<string, unknown> = {
         Amount: order.totalRub * 100,
-        OrderId: order.orderNumber,
+        OrderId: `${order.orderNumber}${opts.orderIdSuffix ?? ''}`,
         Description: `Заказ ${order.orderNumber} на ximi4ka.ru`,
         // DATA is a nested object — excluded from the Token by design.
         DATA: {
@@ -276,16 +317,28 @@ export class TBankProvider implements PaymentProvider {
   }
 
   async getStatus(externalId: string): Promise<PaymentStatus | 'unknown'> {
-    if (!this.configured) return 'unknown'
+    const raw = await this.getRawState(externalId)
+    return raw === null ? 'unknown' : mapTbankStatus(raw)
+  }
+
+  // Для повторной оплаты: различает открытую форму и идущее списание (classifyTbankStatus).
+  async checkPayment(externalId: string): Promise<PaymentCheck> {
+    const raw = await this.getRawState(externalId)
+    return raw === null ? 'unknown' : classifyTbankStatus(raw)
+  }
+
+  // Статус платежа в словаре Т-Банка; null — банк не ответил.
+  private async getRawState(externalId: string): Promise<string | null> {
+    if (!this.configured) return null
     try {
       const body = await this.post<TBankGetStateResponse>('GetState', {
         PaymentId: externalId,
       })
-      if (!body.Success || typeof body.Status !== 'string') return 'unknown'
-      return mapTbankStatus(body.Status)
+      if (!body.Success || typeof body.Status !== 'string') return null
+      return body.Status
     } catch (err) {
       logTbankError(`tbank: GetState failed for payment ${externalId}`, err)
-      return 'unknown'
+      return null
     }
   }
 }

@@ -1,9 +1,8 @@
 import { Router } from 'express'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Order } from '../../entities/Order.js'
-import { TBankProvider } from '../../lib/payments/tbank.js'
-import { applyPaymentStatus } from '../../lib/payments/orderStatus.js'
-import { saveOrderWithStatusEvent } from '../../lib/notifications/outbox.js'
+import { TBankProvider, orderNumberFromTbankOrderId } from '../../lib/payments/tbank.js'
+import { applyPaymentEvent } from '../../lib/payments/settle.js'
 
 export const tbankWebhookRouter: Router = Router()
 
@@ -34,7 +33,7 @@ tbankWebhookRouter.post('/', async (req, res, next) => {
     const repo = AppDataSource.getRepository(Order)
     let order = await repo.findOneBy({ paymentIntentId: event.externalId })
     if (!order && event.orderNumber) {
-      order = await repo.findOneBy({ orderNumber: event.orderNumber })
+      order = await repo.findOneBy({ orderNumber: orderNumberFromTbankOrderId(event.orderNumber) })
     }
 
     if (!order) {
@@ -45,16 +44,17 @@ tbankWebhookRouter.post('/', async (req, res, next) => {
       return
     }
 
-    let changed = false
-    if (!order.paymentIntentId) {
-      order.paymentIntentId = event.externalId
-      changed = true
-    }
-    // Idempotent by payment_intent_id + status: a repeat notification for an
-    // already-applied status is a no-op inside applyPaymentStatus.
-    const previousStatus = order.status
-    if (applyPaymentStatus(order, event.status, 'tbank')) changed = true
-    if (changed) await saveOrderWithStatusEvent(order, previousStatus)
+    // Под блокировкой строки (settle.ts): статус прошлой попытки после повторной оплаты или
+    // смены способа (retry.ts) заказ не трогает, её оплата засчитывается, второе списание —
+    // сигнал менеджеру. Повтор того же статуса — no-op.
+    await applyPaymentEvent(order.id, {
+      provider: 'tbank',
+      paymentId: event.externalId,
+      status: event.status,
+      isCurrent: (o) =>
+        o.paymentProvider !== 'yandex_pay' &&
+        (o.paymentIntentId === null || o.paymentIntentId === event.externalId),
+    })
 
     res.status(200).type('text/plain').send('OK')
   } catch (err) {

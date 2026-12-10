@@ -24,6 +24,7 @@ const EVENT_LABELS: Record<OrderEventKey, string> = {
   'cdek:track': 'трек СДЭК',
   'cdek:failed': 'СДЭК: заказ не создан',
   'roulette:double_prize': 'Рулетка: второй приз',
+  'payment:duplicate': 'Оплата: второе списание',
 }
 
 function stateLabel(n: OrderNotificationDto): string {

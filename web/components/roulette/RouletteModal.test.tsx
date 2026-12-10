@@ -45,6 +45,8 @@ vi.mock('framer-motion', async (importOriginal) => ({
 const TIERS: RouletteTier[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 /** 9 декабря 2026, полдень по Москве. */
 const EXPIRES = '2026-12-09T09:00:00.000Z'
+/** «Сейчас» в тестах — до срока приза: иначе после 9 декабря приз считается сгоревшим. */
+const NOW = new Date('2026-12-01T09:00:00.000Z')
 const LEAD = 'Крутите — что выпадет, то подарим бесплатно к заказу от 3000 ₽'
 const FAIL = 'Не получилось — попробуйте ещё раз'
 
@@ -91,6 +93,7 @@ function signIn() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   nav.search = ''
   motion.reduce = false
   preload.fn.mockReset().mockResolvedValue(undefined)
@@ -173,7 +176,8 @@ describe('<RouletteModal>', () => {
 
   it('клик: один запрос спина, кнопка заблокирована, приз — только после остановки ленты', async () => {
     await renderModal()
-    vi.useFakeTimers()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: NOW })
     api.spinRoulette.mockResolvedValue(spin())
 
     const button = screen.getByRole('button', { name: 'Крутить' })
@@ -257,7 +261,8 @@ describe('<RouletteModal>', () => {
   it('prefers-reduced-motion: приз сразу после ответа', async () => {
     motion.reduce = true
     await renderModal()
-    vi.useFakeTimers()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: NOW })
     api.spinRoulette.mockResolvedValue(spin())
 
     fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
@@ -371,7 +376,8 @@ describe('<RouletteModal>', () => {
 
   it('после спина фокус остаётся в окне: Escape с активного элемента закрывает окно', async () => {
     const { onClose } = await renderModal()
-    vi.useFakeTimers()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: NOW })
     api.spinRoulette.mockResolvedValue(spin())
 
     const button = screen.getByRole('button', { name: 'Крутить' })
@@ -504,7 +510,8 @@ describe('<RouletteModal>', () => {
 
   it('окно закрыли во время прокрутки — спин всё равно попадает в общий кеш', async () => {
     const { unmount } = await renderModal()
-    vi.useFakeTimers()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: NOW })
     api.spinRoulette.mockResolvedValue(spin())
     fireEvent.click(screen.getByRole('button', { name: 'Крутить' }))
     await flushFake()

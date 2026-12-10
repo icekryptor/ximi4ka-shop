@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { PaymentProvider, PublicOrderStatus } from '@ximi4ka-shop/shared'
-import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
+import { isPaidOrderStatus, type RetryPaymentMethod } from '@ximi4ka-shop/shared/types/order'
 import { MaterialsDownloads } from '@/components/MaterialsDownloads'
 import { CheckoutAccountNotice } from './CheckoutAccountNotice'
-import { ApiError, getOrderStatus } from '@/lib/api'
+import { ApiError, getOrderStatus, retryOrderPayment } from '@/lib/api'
 import { orderMaterialDownloadUrl } from '@/lib/materialUrls'
 import { formatRub } from '@/lib/stockLabel'
 import { forgetPendingPurchase, reportPurchaseOnce } from '@/lib/metrika'
@@ -32,6 +32,12 @@ interface Props {
   token?: string | null
   /** Возврат из банка по FailURL (?payment=failed). */
   paymentFailed?: boolean
+  /** Переход на форму оплаты после «Оплатить» (Т-Касса, Яндекс Пэй). Параметр — для тестов. */
+  onNavigateToPayment?: (url: string) => void
+}
+
+function goToPayment(url: string): void {
+  window.location.assign(url)
 }
 
 function formatDate(iso: string): string {
@@ -48,8 +54,27 @@ function isOnlinePayment(provider: PaymentProvider): boolean {
   return provider === 'tbank' || provider === 'yandex_pay' || provider === 'cloudpayments'
 }
 
-// Ссылка «Оплатить» — только https: api отдаёт её для неоплаченного заказа Яндекс Пэй
-// или CloudPayments.
+// Ссылка «Оплатить» — только https: api отдаёт её для неоплаченного заказа CloudPayments,
+// а POST /pay — для Т-Кассы и Яндекс Пэй.
+// Заказ Т-Кассы или Яндекс Пэй можно оплатить ещё раз со страницы заказа — тем же способом
+// или другим (POST /pay).
+function isRetryProvider(provider: PaymentProvider | undefined): boolean {
+  return provider === 'tbank' || provider === 'yandex_pay'
+}
+
+const METHOD_LABELS: Record<RetryPaymentMethod, string> = {
+  tbank: 'Картой или СБП',
+  yandex_split: 'Сплит — частями',
+}
+
+const RETRY_ERRORS: Record<string, string> = {
+  payment_in_progress:
+    'Оплата по прошлой форме ещё идёт — дождитесь её результата, страница обновится сама.',
+  payment_method_unavailable: 'Этот способ оплаты сейчас недоступен — выберите другой.',
+}
+const RETRY_ERROR_DEFAULT =
+  'Не получилось открыть оплату. Попробуйте через минуту или напишите нам.'
+
 function safePaymentUrl(url: string | null | undefined): string | null {
   return typeof url === 'string' && /^https:\/\//.test(url) ? url : null
 }
@@ -110,6 +135,7 @@ export function OrderStatusView({
   celebrate,
   token: tokenProp,
   paymentFailed,
+  onNavigateToPayment = goToPayment,
 }: Props) {
   // Секрет не влияет на разметку первого рендера — расхождения гидратации нет.
   const [token] = useState(() => tokenProp ?? tokenFromHash())
@@ -152,12 +178,74 @@ export function OrderStatusView({
   // (lib/metrika.ts). Провал/отмена — снимок больше не нужен.
   const status = order?.status
   const paid = status !== undefined && isPaidOrderStatus(status)
+  // Т-Касса и Яндекс Пэй: неоплаченный заказ (отменили оплату на форме, карту отклонили,
+  // Сплит не одобрили) можно оплатить ещё раз — тем же способом или другим: api выдаст новую
+  // форму (POST /pay, нужен секрет заказа). Пока покупатель вернулся с формы после оплаты
+  // (?new=1), заказ ждёт вебхук — кнопки нет, а failed после повторной оплаты опрашиваем,
+  // как pending: из failed в paid его переведёт вебхук новой оплаты.
+  const retryProvider = isRetryProvider(order?.paymentProvider)
+  // paymentStarted === false — платёж при оформлении не создался: ждать нечего, сразу «Оплатить».
+  // Опрос кончился (5 минут), а оплата так и не подтвердилась — тоже показываем «Оплатить».
+  const [paymentPollExhausted, setPaymentPollExhausted] = useState(false)
+  const awaitingResult =
+    retryProvider &&
+    celebrate &&
+    !paymentFailed &&
+    !paymentPollExhausted &&
+    order?.paymentStarted !== false
+  const canRetry =
+    Boolean(token) &&
+    retryProvider &&
+    (status === 'pending' || status === 'failed') &&
+    !awaitingResult
+  // Выбор способа — когда их больше одного; по умолчанию тот, которым заказ оформлен.
+  const paymentOptions = order?.paymentOptions ?? []
+  const defaultMethod: RetryPaymentMethod =
+    order?.paymentProvider === 'yandex_pay' ? 'yandex_split' : 'tbank'
+  const [pickedMethod, setPickedMethod] = useState<RetryPaymentMethod | null>(null)
+  const chosenMethod: RetryPaymentMethod | null =
+    paymentOptions.length > 1
+      ? pickedMethod && paymentOptions.includes(pickedMethod)
+        ? pickedMethod
+        : paymentOptions.includes(defaultMethod)
+          ? defaultMethod
+          : paymentOptions[0]
+      : null
+  const [retry, setRetry] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [retryError, setRetryError] = useState(RETRY_ERROR_DEFAULT)
+  async function retryPayment() {
+    if (!token) return
+    setRetry('loading')
+    try {
+      const { paymentUrl } = await retryOrderPayment(orderNumber, token, chosenMethod ?? undefined)
+      const url = safePaymentUrl(paymentUrl)
+      if (!url) throw new Error('unsafe payment url')
+      // Остаёмся в loading: страница уходит на форму оплаты.
+      onNavigateToPayment(url)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'already_paid') {
+        setRetry('idle')
+        getOrderStatus(orderNumber, token)
+          .then(setOrder)
+          .catch(() => setRetry('error'))
+        return
+      }
+      setRetryError(
+        (err instanceof ApiError && err.code && RETRY_ERRORS[err.code]) || RETRY_ERROR_DEFAULT,
+      )
+      setRetry('error')
+    }
+  }
   const purchasable =
     order !== null && (isOnlinePayment(order.paymentProvider) ? paid : status === 'pending' || paid)
   const totalRub = order?.totalRub
   useEffect(() => {
-    if (status === 'failed' || status === 'cancelled') forgetPendingPurchase(orderNumber)
-  }, [status, orderNumber])
+    // Неоплаченный заказ Т-Кассы или Яндекс Пэй ещё можно оплатить — снимок нужен для покупки
+    // после оплаты.
+    if (status === 'cancelled' || (status === 'failed' && !retryProvider)) {
+      forgetPendingPurchase(orderNumber)
+    }
+  }, [status, retryProvider, orderNumber])
   useEffect(() => {
     if (!celebrate || !purchasable || totalRub === undefined) return
     reportPurchaseOnce(orderNumber, totalRub)
@@ -167,7 +255,8 @@ export function OrderStatusView({
   // и пока СДЭК регистрирует оплаченный заказ и не выдал трек (до 15 минут).
   // Как только ждать нечего, pollMode → null и cleanup снимает интервал.
   const pollMode =
-    order?.status === 'pending' && isOnlinePayment(order.paymentProvider)
+    (order?.status === 'pending' && isOnlinePayment(order.paymentProvider)) ||
+    (order?.status === 'failed' && awaitingResult)
       ? 'payment'
       : order?.shipment?.state === 'pending'
         ? 'track'
@@ -181,6 +270,7 @@ export function OrderStatusView({
       attempts += 1
       if (attempts > maxAttempts) {
         clearInterval(id)
+        if (pollMode === 'payment') setPaymentPollExhausted(true)
         return
       }
       getOrderStatus(orderNumber, token)
@@ -367,13 +457,66 @@ export function OrderStatusView({
                   Оплатить →
                 </a>
               )}
+              {canRetry && chosenMethod && (
+                <div
+                  role="radiogroup"
+                  aria-label="Способ оплаты"
+                  data-testid="order-pay-method"
+                  className="flex flex-wrap gap-2 mb-4"
+                >
+                  {paymentOptions.map((m) => {
+                    const checked = m === chosenMethod
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        data-testid={`order-pay-method-${m}`}
+                        disabled={retry === 'loading'}
+                        onClick={() => {
+                          setPickedMethod(m)
+                          setRetry('idle')
+                        }}
+                        className={`min-h-11 px-5 py-2.5 rounded-full border font-lj-mono text-[0.8125rem] tracking-[0.04em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-lj-brand-deep)] disabled:cursor-wait ${
+                          checked
+                            ? 'border-[var(--color-lj-bone)] bg-[var(--color-lj-bone)] text-[var(--color-lj-ink)]'
+                            : 'border-[color-mix(in_srgb,var(--color-lj-bone)_35%,transparent)] text-[var(--color-lj-bone)] hover:border-[var(--color-lj-bone)]'
+                        }`}
+                      >
+                        {METHOD_LABELS[m]}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {canRetry && (
+                <button
+                  type="button"
+                  onClick={() => void retryPayment()}
+                  disabled={retry === 'loading'}
+                  aria-busy={retry === 'loading'}
+                  data-testid="order-retry-pay"
+                  className="inline-flex items-center gap-3 mb-8 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn disabled:opacity-60 disabled:cursor-wait"
+                >
+                  {retry === 'loading' ? 'Открываем оплату…' : 'Оплатить →'}
+                </button>
+              )}
               <div aria-live="polite" className="flex flex-col gap-3">
+                {retry === 'error' && (
+                  <p
+                    data-testid="order-retry-error"
+                    className="text-base text-[var(--color-stock-danger)] m-0 max-w-[52ch]"
+                  >
+                    {retryError}
+                  </p>
+                )}
                 {paymentFailed && order.status === 'pending' && (
                   <p
                     data-testid="order-payment-failed"
                     className="text-base text-[var(--color-stock-danger)] m-0 max-w-[52ch]"
                   >
-                    {payUrl
+                    {payUrl || canRetry
                       ? 'Оплата не прошла. Заказ сохранён — нажмите «Оплатить», чтобы попробовать ещё раз.'
                       : 'Оплата не прошла. Заказ сохранён — напишите нам, и мы пришлём новую ссылку на оплату.'}
                   </p>
@@ -398,15 +541,24 @@ export function OrderStatusView({
                     договориться об оплате.
                   </p>
                 )}
-                {order.status === 'pending' && isOnlinePayment(order.paymentProvider) && (
-                  <p className="text-base text-[var(--color-lj-bone)] opacity-80 m-0 max-w-[52ch]">
-                    Ожидаем подтверждение оплаты — страница обновится автоматически.
-                  </p>
-                )}
+                {order.status === 'pending' &&
+                  isOnlinePayment(order.paymentProvider) &&
+                  !(paymentFailed && canRetry) && (
+                    <p className="text-base text-[var(--color-lj-bone)] opacity-80 m-0 max-w-[52ch]">
+                      {canRetry
+                        ? paymentOptions.length > 1
+                          ? 'Ждём оплату — страница обновится автоматически. Если форма оплаты закрылась или хотите заплатить иначе, выберите способ и нажмите «Оплатить».'
+                          : 'Ждём оплату — страница обновится автоматически. Если форма оплаты закрылась, нажмите «Оплатить».'
+                        : 'Ожидаем подтверждение оплаты — страница обновится автоматически.'}
+                    </p>
+                  )}
                 {order.status === 'failed' && (
                   <p className="text-base text-[var(--color-lj-bone)] opacity-80 m-0 max-w-[52ch]">
-                    Оплата не прошла. Попробуйте оформить заказ ещё раз или напишите нам — поможем
-                    разобраться.
+                    {awaitingResult
+                      ? 'Ожидаем подтверждение оплаты — страница обновится автоматически.'
+                      : canRetry
+                        ? 'Оплата не прошла или была отменена. Заказ сохранён — нажмите «Оплатить», чтобы попробовать ещё раз.'
+                        : 'Оплата не прошла. Попробуйте оформить заказ ещё раз или напишите нам — поможем разобраться.'}
                   </p>
                 )}
                 {order.status === 'cancelled' && (

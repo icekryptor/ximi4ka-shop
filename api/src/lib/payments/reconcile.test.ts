@@ -165,6 +165,27 @@ describe('reconcilePendingOrders', () => {
     ])
   })
 
+  // Покупатель нажал «Оплатить», пока сверка ждала ответа банка о старом платеже.
+  it('отказ по старому платежу не затирает новый, привязанный во время GetState', async () => {
+    const order = await seedOrder()
+    await ageOrder(order.id, 5)
+    const provider = fakeProvider('failed')
+    const getStatus = provider.getStatus
+    provider.getStatus = async (externalId: string) => {
+      await AppDataSource.getRepository(Order).update(order.id, {
+        status: 'failed',
+        paymentIntentId: '9002',
+        paymentUrl: 'https://securepay.tinkoff.ru/new',
+      })
+      return getStatus(externalId)
+    }
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 1, updated: 0 })
+    const updated = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
+    expect(updated.paymentIntentId).toBe('9002')
+    expect(updated.statusHistory).toEqual([])
+  })
+
   it('skips fresh orders, orders without external id, and non-pending orders', async () => {
     await seedOrder() // fresh — younger than 2 minutes
     const noIntent = await seedOrder({ paymentIntentId: null })
@@ -175,6 +196,45 @@ describe('reconcilePendingOrders', () => {
     const provider = fakeProvider('paid')
     const result = await reconcilePendingOrders(provider)
     expect(result).toEqual({ checked: 0, updated: 0 })
+    expect(provider.calls).toEqual([])
+  })
+
+  // Повторная оплата со страницы заказа оставляет его failed (R3) с новой формой: потерянный
+  // вебхук новой формы находит сверка.
+  it('недавно не прошедший заказ с новой формой: оплата находится сверкой', async () => {
+    const failedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const order = await seedOrder({
+      status: 'failed',
+      paymentIntentId: '9003',
+      statusHistory: [{ from: 'pending', to: 'failed', at: failedAt, by: 'tbank' }],
+    })
+    await ageOrder(order.id, 120)
+    const provider = fakeProvider('paid')
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 1, updated: 1 })
+    expect(provider.calls).toEqual(['9003'])
+    const updated = await AppDataSource.getRepository(Order).findOneByOrFail({ id: order.id })
+    expect(updated.status).toBe('paid')
+    expect(updated.statusHistory.at(-1)).toMatchObject({ from: 'failed', to: 'paid' })
+  })
+
+  it('failed старше трёх суток и failed без онлайн-оплаты не опрашиваются', async () => {
+    const longAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString()
+    const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const old = await seedOrder({
+      status: 'failed',
+      statusHistory: [{ from: 'pending', to: 'failed', at: longAgo, by: 'tbank' }],
+    })
+    const cloud = await seedOrder({
+      status: 'failed',
+      paymentProvider: 'cloudpayments',
+      statusHistory: [{ from: 'pending', to: 'failed', at: recent, by: 'cloudpayments' }],
+    })
+    await ageOrder(old.id, 10_000)
+    await ageOrder(cloud.id, 120)
+    const provider = fakeProvider('paid')
+
+    expect(await reconcilePendingOrders(provider)).toEqual({ checked: 0, updated: 0 })
     expect(provider.calls).toEqual([])
   })
 
