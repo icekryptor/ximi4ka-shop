@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { OPEN_CART_EVENT, backfillCartCategories, useCart } from '@/lib/cart'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
-import { GiftBanner } from '@/components/cart/GiftBanner'
-import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
+import { CartGifts } from '@/components/cart/CartGifts'
 import { SHIPPING_RULES } from '@/lib/checkout'
 import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
 import { afterNextPaint } from '@/lib/afterPaint'
@@ -217,8 +216,7 @@ export function CartDrawer() {
                 </div>
               </div>
 
-              <GiftBanner totalRub={totals.totalRub} />
-              <RoulettePrizeRow totalRub={totals.totalRub} />
+              <CartGifts totalRub={totals.totalRub} />
 
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />
               <DeliveryEtaChip caption />

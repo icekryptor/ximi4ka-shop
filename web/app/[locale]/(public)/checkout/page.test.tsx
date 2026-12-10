@@ -12,7 +12,7 @@ import type {
   QuoteDestination,
 } from '@ximi4ka-shop/shared'
 import CheckoutPage from './page'
-import { loadGiftChoice, saveGiftChoice } from '@/lib/gift'
+import { loadGiftChoice, saveGiftChoice, saveGiftMode } from '@/lib/gift'
 import { loadCart, saveCart, type CartItem } from '@/lib/cart'
 import { reportPurchaseOnce, setMetrikaCounterId } from '@/lib/metrika'
 import { ApiError } from '@/lib/api'
@@ -387,8 +387,32 @@ describe('/checkout page', () => {
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
       const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
       expect(JSON.parse(init.body as string).giftProductId).toBe(GIFT.productId)
+      // Режим «приз или реактив» уходит вместе с реактивом; по умолчанию — приз.
+      expect(JSON.parse(init.body as string).giftChoice).toBe('roulette')
       await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
       expect(loadGiftChoice()).toBeNull()
+    })
+
+    it('выбран реактив вместо приза — giftChoice=gift, после заказа режим сброшен', async () => {
+      const fetchMock = vi.fn(async () => okCheckoutResponse())
+      vi.stubGlobal('fetch', fetchMock)
+      seedCart(big)
+      act(() => {
+        saveGiftChoice(GIFT)
+        saveGiftMode('gift')
+      })
+      render(<CheckoutPage />)
+
+      await fillValidForm()
+      submit()
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      const sent = JSON.parse(init.body as string)
+      expect(sent.giftProductId).toBe(GIFT.productId)
+      expect(sent.giftChoice).toBe('gift')
+      await vi.waitFor(() => expect(mockPush).toHaveBeenCalled())
+      expect(window.localStorage.getItem('ximi4ka-shop-gift-mode')).toBeNull()
     })
 
     it('если сумма ниже порога, подарок не показывается и не отправляется', async () => {

@@ -276,24 +276,28 @@ checkoutRouter.post('/', async (req, res, next) => {
     const gift = await loadGift(parsed.giftProductId, subtotalRub - discountRub)
     // Приз рулетки — только вошедшему (не по совпадению почты), порог — тот же, что у
     // подарка. Окончательно его закрепляет транзакция заказа (reserveRoulettePrize).
-    const prize = session
-      ? await findRoulettePrizeForCheckout(
-          session.customer.id,
-          subtotalRub - discountRub,
-          parsed.customer.phone,
-        )
-      : null
+    // К заказу — что-то одно: приз или подарок. Выбран доступный подарок — приз не ищем,
+    // спин остаётся свободным до своего срока; иначе подарок — запасной, если приз не дастся.
+    const prize =
+      session && !(parsed.giftChoice === 'gift' && gift)
+        ? await findRoulettePrizeForCheckout(
+            session.customer.id,
+            subtotalRub - discountRub,
+            parsed.customer.phone,
+          )
+        : null
     // Добавки так же: едут в посылке, но цену доставки не меняют. Места считаем в двух
     // вариантах: приз может не достаться заказу (его забрал параллельный чекаут).
     // Нефизический приз (доступ к платформе) в посылку не идёт — места как без приза.
+    // С призом подарка в заказе нет, поэтому места с призом — без подарка.
     const quotePackages = packCart(cart.packLines)
     const giftPackLines = gift ? withGiftUnit(cart.packLines, gift) : cart.packLines
     const packages = packCart([...giftPackLines, ...cart.addonPackLines])
     const digitalPrize = prize?.kind === 'apply' && isRouletteDigitalPrize(prize.product.slug)
     const packagesWithPrize =
       prize?.kind === 'apply' && !digitalPrize
-        ? packCart([...withGiftUnit(giftPackLines, prize.product), ...cart.addonPackLines])
-        : packages
+        ? packCart([...withGiftUnit(cart.packLines, prize.product), ...cart.addonPackLines])
+        : packCart([...cart.packLines, ...cart.addonPackLines])
 
     // Цену доставки считает только сервер: сумма, которую показал виджет, —
     // подсказка для интерфейса, клиенту не доверяем. Россия — по калькулятору
@@ -476,7 +480,8 @@ checkoutRouter.post('/', async (req, res, next) => {
             ),
           )
         }
-        if (gift) {
+        // Приз достался заказу — подарок на выбор не кладём: к заказу что-то одно.
+        if (gift && !prizeProduct) {
           created.items.push(
             await itemRepo.save(
               itemRepo.create({
@@ -492,7 +497,7 @@ checkoutRouter.post('/', async (req, res, next) => {
             ),
           )
         }
-        // Приз рулетки — после подарка, тоже за 0 ₽; чек 54-ФЗ бесплатные строки отбрасывает.
+        // Приз рулетки — вместо подарка, тоже за 0 ₽; чек 54-ФЗ бесплатные строки отбрасывает.
         if (prizeProduct) {
           const p = prizeProduct.product
           created.items.push(

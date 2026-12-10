@@ -227,6 +227,8 @@ export interface CheckoutRequest {
   items: Array<{ productId: string; quantity: number }>
   /** Подарок на выбор (реактив из списка); сервер проверяет порог, наличие и список. */
   giftProductId?: string
+  /** Приз рулетки или подарок на выбор — к заказу что-то одно; нет — приз в приоритете. */
+  giftChoice?: 'roulette' | 'gift'
   /** Промокод; сервер сверяет его сам и отвечает 400 promo_invalid на неизвестный. */
   promoCode?: string
   /** Текст открытки; сервер чистит его (normalizeGiftMessage) и сохраняет только вместе с открыткой в корзине. */

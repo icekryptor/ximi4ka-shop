@@ -40,7 +40,22 @@ export function prizeRowState(
   return { kind: 'ready' }
 }
 
-const TIER_DOT: Readonly<Record<RouletteTier, string>> = {
+/**
+ * Спин покупателя и что с ним в корзине на сумму `totalRub`. Общий для строки приза,
+ * выбора «приз или реактив» и чекаута: все читают один кеш /me.
+ */
+export function useCartPrize(
+  totalRub: number,
+  refreshOnMount = false,
+): { spin: RouletteSpinView | null; state: PrizeRowState } {
+  const { me } = useRouletteMe({ refreshOnMount })
+  const spin = me?.spin ?? null
+  // «Сейчас» — на момент показа: drawer монтирует корзину при каждом открытии.
+  const [nowMs] = useState(() => Date.now())
+  return { spin, state: prizeRowState(spin, totalRub, nowMs) }
+}
+
+export const TIER_DOT: Readonly<Record<RouletteTier, string>> = {
   common: 'bg-[var(--x-tier-common)]',
   uncommon: 'bg-[var(--x-tier-uncommon)]',
   rare: 'bg-[var(--x-tier-rare)]',
@@ -56,12 +71,8 @@ const LINK_CLASS =
  * знает только браузер (cookie), поэтому до ответа /me и без спина строки нет.
  */
 export function RoulettePrizeRow({ totalRub }: { totalRub: number }) {
-  const { me } = useRouletteMe({ refreshOnMount: true })
+  const { spin, state } = useCartPrize(totalRub, true)
   const pathname = usePathname()
-  const spin = me?.spin ?? null
-  // «Сейчас» — на момент показа строки: drawer монтирует её при каждом открытии.
-  const [nowMs] = useState(() => Date.now())
-  const state = prizeRowState(spin, totalRub, nowMs)
   if (!spin || state.kind === 'none') return null
 
   const name = spin.prize.name

@@ -92,3 +92,40 @@ export function useGiftChoice(): [GiftChoice | null, (choice: GiftChoice | null)
   const choice = useMemo(() => parseChoice(raw), [raw])
   return [choice, set]
 }
+
+/**
+ * Приз рулетки или реактив на выбор — к заказу что-то одно (с 10.12.2026). По умолчанию
+ * приз: он уже выпал. Выбор реактива приз не тратит — сервер оставляет спин до срока.
+ */
+export type GiftMode = 'roulette' | 'gift'
+
+const MODE_STORAGE_KEY = 'ximi4ka-shop-gift-mode'
+
+function parseMode(raw: string | null): GiftMode {
+  return raw === 'gift' ? 'gift' : 'roulette'
+}
+
+export function saveGiftMode(mode: GiftMode | null): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (mode) window.localStorage.setItem(MODE_STORAGE_KEY, mode)
+    else window.localStorage.removeItem(MODE_STORAGE_KEY)
+  } catch {
+    // Хранилище закрыто: выбор живёт до перезагрузки страницы.
+  }
+  window.dispatchEvent(new CustomEvent(EVENT_NAME))
+}
+
+function getModeSnapshot(): string | null {
+  try {
+    return window.localStorage.getItem(MODE_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function useGiftMode(): [GiftMode, (mode: GiftMode) => void] {
+  const raw = useSyncExternalStore(subscribe, getModeSnapshot, () => null)
+  const set = useCallback((mode: GiftMode) => saveGiftMode(mode), [])
+  return [parseMode(raw), set]
+}

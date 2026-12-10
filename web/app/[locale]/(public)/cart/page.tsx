@@ -7,8 +7,7 @@ import { QuantityStepperLJ } from '@/components/product/QuantityStepperLJ'
 import { formatRub } from '@/lib/stockLabel'
 import { pluralizeRu } from '@/lib/i18n'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
-import { GiftBanner } from '@/components/cart/GiftBanner'
-import { RoulettePrizeRow } from '@/components/cart/RoulettePrizeRow'
+import { CartGifts } from '@/components/cart/CartGifts'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
@@ -90,12 +89,8 @@ export default function CartPage() {
               ))}
             </ul>
 
-            <div className="mb-8 empty:hidden">
-              <GiftBanner totalRub={totals.totalRub} />
-            </div>
-
-            <div className="mb-8 empty:hidden">
-              <RoulettePrizeRow totalRub={totals.totalRub} />
+            <div className="mb-8 flex flex-col gap-8 empty:hidden">
+              <CartGifts totalRub={totals.totalRub} />
             </div>
 
             <div className="flex flex-col gap-3 mb-8 max-w-md ml-auto">
