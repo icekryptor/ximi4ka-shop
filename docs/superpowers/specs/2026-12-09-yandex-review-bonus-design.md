@@ -68,7 +68,7 @@
 
 ### Данные
 
-Новая таблица `review_bonus_claims` (миграция `179094…-AddReviewBonusClaims`, номер — следующий за последним в
+Новая таблица `review_bonus_claims` (миграция `1790950000000-AddReviewBonusClaims`; `1790940000000` занят невлитой веткой кэшбека; папка
 `api/src/migrations`):
 
 | поле                       | тип                | смысл                                                  |
