@@ -309,27 +309,133 @@ describe('POST /api/checkout: приз рулетки', () => {
     })
   })
 
-  it('подарок за порог и приз — две отдельные бесплатные строки, оба в местах для СДЭК', async () => {
-    const gift = await seedProduct({ slug: 'iodat-kaliya', name: 'Йодат калия', priceRub: 249 })
-    await seedSpin(customerId, prize)
+  // С 10.12.2026 к заказу — что-то одно: приз рулетки или реактив на выбор.
+  describe('приз рулетки или подарок на выбор — одно из двух', () => {
+    const seedGift = () =>
+      seedProduct({ slug: 'iodat-kaliya', name: 'Йодат калия', priceRub: 249, weightG: 100 })
+    const giftLines = (order: Order) => order.items.filter((i) => i.giftSource === 'threshold')
+    const sentIds = (order: Order) =>
+      order.deliveryAddress.packages!.flatMap((p) => p.items.map((i) => i.productId))
 
-    const res = await request(app)
-      .post('/api/checkout')
-      .set(customerHeaders(auth))
-      .send({ ...body([[kit, 1]]), giftProductId: gift.id })
+    it('выбор не передан — приз в заказе, подарок не кладётся', async () => {
+      const gift = await seedGift()
+      const spin = await seedSpin(customerId, prize)
 
-    expect(res.status).toBe(201)
-    const order = await loadOrder(res.body.data.orderNumber)
-    expect(order.items.filter((i) => i.isGift).map((i) => [i.productId, i.giftSource])).toEqual(
-      expect.arrayContaining([
-        [gift.id, 'threshold'],
-        [prize.id, 'roulette'],
-      ]),
-    )
-    expect(order.items.filter((i) => i.isGift)).toHaveLength(2)
-    expect(order.totalRub).toBe(3000)
-    const sent = order.deliveryAddress.packages!.flatMap((p) => p.items.map((i) => i.productId))
-    expect(sent).toEqual(expect.arrayContaining([kit.id, gift.id, prize.id]))
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: gift.id })
+
+      expect(res.status).toBe(201)
+      expect(res.body.data.roulette).toBe('applied')
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toHaveLength(1)
+      expect(giftLines(order)).toEqual([])
+      expect(sentIds(order)).toContain(prize.id)
+      expect(sentIds(order)).not.toContain(gift.id)
+      expect((await spinById(spin.id)).claimedOrderId).toBe(order.id)
+    })
+
+    it('giftChoice=roulette — то же: приз, без подарка', async () => {
+      const gift = await seedGift()
+      await seedSpin(customerId, prize)
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: gift.id, giftChoice: 'roulette' })
+
+      expect(res.status).toBe(201)
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toHaveLength(1)
+      expect(giftLines(order)).toEqual([])
+    })
+
+    it('giftChoice=gift — подарок в заказе, приза нет, спин свободен до своего срока', async () => {
+      const gift = await seedGift()
+      const spin = await seedSpin(customerId, prize)
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: gift.id, giftChoice: 'gift' })
+
+      expect(res.status).toBe(201)
+      expect(res.body.data).not.toHaveProperty('roulette')
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toEqual([])
+      expect(giftLines(order).map((i) => i.productId)).toEqual([gift.id])
+      expect(sentIds(order)).toContain(gift.id)
+      expect(sentIds(order)).not.toContain(prize.id)
+      expect((await spinById(spin.id)).claimedOrderId).toBeNull()
+
+      // Следующий заказ того же покупателя забирает сохранённый приз.
+      const next = await checkout(auth)
+      expect(next.body.data.roulette).toBe('applied')
+    })
+
+    it('giftChoice=gift, но подарок недоступен (не из списка) — приз всё равно в заказе', async () => {
+      await seedSpin(customerId, prize)
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: kit.id, giftChoice: 'gift' })
+
+      expect(res.status).toBe(201)
+      expect(res.body.data.roulette).toBe('applied')
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toHaveLength(1)
+      expect(giftLines(order)).toEqual([])
+    })
+
+    it('приз не достался заказу (phone_used) — остаётся подарок', async () => {
+      const gift = await seedGift()
+      const other = await AppDataSource.getRepository(Customer).save({ email: 'other@test.local' })
+      const otherOrder = await seedOrder({ customerId: other.id, customerPhone: '89991234567' })
+      await seedSpin(other.id, prize, { claimedOrderId: otherOrder.id })
+      await seedSpin(customerId, prize)
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]], { phone: '+79991234567' }), giftProductId: gift.id })
+
+      expect(res.status).toBe(201)
+      expect(res.body.data.roulette).toBe('phone_used')
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toEqual([])
+      expect(giftLines(order).map((i) => i.productId)).toEqual([gift.id])
+      expect(sentIds(order)).toContain(gift.id)
+    })
+
+    it('без спина подарок кладётся и с giftChoice=roulette', async () => {
+      const gift = await seedGift()
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: gift.id, giftChoice: 'roulette' })
+
+      expect(res.status).toBe(201)
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(giftLines(order).map((i) => i.productId)).toEqual([gift.id])
+    })
+
+    it('битое значение giftChoice — как «не передан»', async () => {
+      const gift = await seedGift()
+      await seedSpin(customerId, prize)
+
+      const res = await request(app)
+        .post('/api/checkout')
+        .set(customerHeaders(auth))
+        .send({ ...body([[kit, 1]]), giftProductId: gift.id, giftChoice: 'both' })
+
+      expect(res.status).toBe(201)
+      const order = await loadOrder(res.body.data.orderNumber)
+      expect(prizeLines(order)).toHaveLength(1)
+      expect(giftLines(order)).toEqual([])
+    })
   })
 
   it('приз не меняет сумму заказа и доставку (totalRub и shippingRub как без спина)', async () => {

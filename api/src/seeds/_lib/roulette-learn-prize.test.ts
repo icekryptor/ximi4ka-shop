@@ -5,7 +5,12 @@ import { AppDataSource } from '../../config/dataSource.js'
 import { Product } from '../../entities/Product.js'
 import { loadRoulettePools } from '../../lib/roulette/pools.js'
 import {
+  applyRouletteLearn3mPrize,
   applyRouletteLearnPrize,
+  LEARN_3M_PRIZE_IMAGE_URL,
+  LEARN_3M_PRIZE_NAME,
+  LEARN_3M_PRIZE_SHORT_DESCRIPTION,
+  LEARN_3M_PRIZE_SLUG,
   LEARN_PRIZE_IMAGE_URL,
   LEARN_PRIZE_NAME,
   LEARN_PRIZE_SHORT_DESCRIPTION,
@@ -16,6 +21,8 @@ describe('тексты приза «Месяц платформы»', () => {
   it('без детского позиционирования', () => {
     expect(findKidsPositioning(LEARN_PRIZE_NAME, 'meta')).toEqual([])
     expect(findKidsPositioning(LEARN_PRIZE_SHORT_DESCRIPTION, 'meta')).toEqual([])
+    expect(findKidsPositioning(LEARN_3M_PRIZE_NAME, 'meta')).toEqual([])
+    expect(findKidsPositioning(LEARN_3M_PRIZE_SHORT_DESCRIPTION, 'meta')).toEqual([])
   })
 })
 
@@ -93,5 +100,43 @@ describe('applyRouletteLearnPrize на настоящем Postgres', () => {
     await applyRouletteLearnPrize(AppDataSource)
     await AppDataSource.getRepository(Product).softDelete({ slug: LEARN_PRIZE_SLUG })
     await expect(applyRouletteLearnPrize(AppDataSource)).rejects.toThrow(/удалён/)
+  })
+
+  it('три месяца платформы: неопубликованный нефизический товар — в эпическом пуле, месячный не задевает', async () => {
+    const report = await applyRouletteLearn3mPrize(AppDataSource)
+    expect(report).toMatchObject({
+      slug: LEARN_3M_PRIZE_SLUG,
+      action: 'created',
+      isPublished: false,
+    })
+
+    const p = await AppDataSource.getRepository(Product).findOne({
+      where: { slug: LEARN_3M_PRIZE_SLUG },
+      relations: { images: true },
+    })
+    expect(p).toMatchObject({
+      name: 'Три месяца полного доступа к обучающей платформе',
+      sku: 'LEARN3M',
+      priceRub: 2970,
+      isPublished: false,
+      stockStatus: 'in_stock',
+      isAddon: false,
+      weightG: 0,
+      looseUnits: 0,
+      shipBoxes: [],
+    })
+    expect(p!.images.map((i) => [i.url, i.alt])).toEqual([
+      [LEARN_3M_PRIZE_IMAGE_URL, LEARN_3M_PRIZE_NAME],
+    ])
+    expect(await load()).toBeNull()
+
+    await applyRouletteLearnPrize(AppDataSource)
+    const pools = await loadRoulettePools(AppDataSource.manager)
+    expect(pools.epic.map((x) => [x.slug, x.imageUrl])).toEqual([
+      [LEARN_3M_PRIZE_SLUG, LEARN_3M_PRIZE_IMAGE_URL],
+    ])
+    expect(pools.rare.map((x) => x.slug)).toEqual([LEARN_PRIZE_SLUG])
+
+    expect(await applyRouletteLearn3mPrize(AppDataSource)).toMatchObject({ action: 'exists' })
   })
 })

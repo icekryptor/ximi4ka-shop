@@ -201,13 +201,14 @@ describe('/cart: открытка и упаковка сняты с сайта',
 })
 
 describe('/cart: строка приза рулетки', () => {
-  it('есть спин, база 4500 ₽ — «будет в заказе»', () => {
+  it('есть спин, база 4500 ₽ — выбор «приз или реактив», по умолчанию приз', () => {
     act(() => saveCart(seed))
     rouletteMock.me = { rouletteEnabled: true, spin: PRIZE_SPIN }
     render(<CartPage />)
-    expect(screen.getByTestId('roulette-prize-row')).toHaveTextContent(
-      'Приз Три кислоты будет в заказе',
-    )
+    const choice = screen.getByTestId('gift-or-prize')
+    expect(choice).toHaveTextContent('Три кислоты')
+    expect(choice).toHaveAttribute('data-mode', 'roulette')
+    expect(screen.queryByTestId('roulette-prize-row')).not.toBeInTheDocument()
   })
 
   it('нет спина — строки нет', () => {

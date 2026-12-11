@@ -5,8 +5,10 @@ import {
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_IP_DAILY_LIMIT,
+  ROULETTE_LEARN_3M_PRIZE_SLUG,
   ROULETTE_LEARN_PRIZE_SLUG,
   ROULETTE_LEGENDARY_SLUGS,
+  ROULETTE_NEVER_PRIZE_SLUGS,
   ROULETTE_POOL_RULES,
   ROULETTE_PRIZE_TTL_DAYS,
   ROULETTE_RARE_SLUGS,
@@ -20,13 +22,13 @@ import {
 } from './roulette.js'
 
 describe('контракт рулетки', () => {
-  it('шансы 60/25/10/4,5/0,5 % в сумме дают 1000 промилле', () => {
+  it('шансы 75/22/2,5/0,4/0,1 % в сумме дают 1000 промилле', () => {
     expect(ROULETTE_TIER_WEIGHTS).toEqual({
-      common: 600,
-      uncommon: 250,
-      rare: 100,
-      epic: 45,
-      legendary: 5,
+      common: 750,
+      uncommon: 220,
+      rare: 25,
+      epic: 4,
+      legendary: 1,
     })
     expect(Object.values(ROULETTE_TIER_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(
       ROULETTE_WEIGHT_TOTAL,
@@ -39,14 +41,8 @@ describe('контракт рулетки', () => {
   })
 
   it('пулы фиксированных редкостей', () => {
-    expect(ROULETTE_RARE_SLUGS).toEqual([
-      'tri-kisloti',
-      'mini-nabor',
-      'ovr-nabor',
-      'cvetnye-reaktivy',
-      'learn-platform-month',
-    ])
-    expect(ROULETTE_EPIC_SLUGS).toEqual(['mini-himichka'])
+    expect(ROULETTE_RARE_SLUGS).toEqual(['tri-kisloti', 'mini-nabor', 'learn-platform-month'])
+    expect(ROULETTE_EPIC_SLUGS).toEqual(['learn-platform-3-months'])
     expect(ROULETTE_LEGENDARY_SLUGS).toEqual([
       'himichka-30',
       'elektrohimichka',
@@ -56,13 +52,34 @@ describe('контракт рулетки', () => {
 
   it('месяц обучающей платформы — нефизический приз редкого пула', () => {
     expect(ROULETTE_LEARN_PRIZE_SLUG).toBe('learn-platform-month')
-    expect(ROULETTE_DIGITAL_PRIZE_SLUGS).toEqual([ROULETTE_LEARN_PRIZE_SLUG])
+    expect(ROULETTE_DIGITAL_PRIZE_SLUGS).toContain(ROULETTE_LEARN_PRIZE_SLUG)
     expect(ROULETTE_RARE_SLUGS).toContain(ROULETTE_LEARN_PRIZE_SLUG)
     expect(isRouletteDigitalPrize('learn-platform-month')).toBe(true)
     expect(isRouletteDigitalPrize('tri-kisloti')).toBe(false)
     expect(isRouletteDigitalPrize('')).toBe(false)
     expect(ROULETTE_POOL_RULES.rare).toContain('месяц полного доступа к обучающей платформе')
     expect(ROULETTE_POOL_RULES.rare).toContain('learn.ximi4ka.ru')
+  })
+
+  it('три месяца обучающей платформы — нефизический приз эпического пула', () => {
+    expect(ROULETTE_LEARN_3M_PRIZE_SLUG).toBe('learn-platform-3-months')
+    expect(ROULETTE_DIGITAL_PRIZE_SLUGS).toEqual([
+      ROULETTE_LEARN_PRIZE_SLUG,
+      ROULETTE_LEARN_3M_PRIZE_SLUG,
+    ])
+    expect(ROULETTE_EPIC_SLUGS).toEqual([ROULETTE_LEARN_3M_PRIZE_SLUG])
+    expect(isRouletteDigitalPrize('learn-platform-3-months')).toBe(true)
+    expect(ROULETTE_POOL_RULES.epic).toContain('Три месяца полного доступа к обучающей платформе')
+  })
+
+  it('дорогие наборы ушли из редкого и эпического пулов (11.12.2026)', () => {
+    const cheap = [...ROULETTE_RARE_SLUGS, ...ROULETTE_EPIC_SLUGS]
+    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy', 'mini-himichka']) {
+      expect(cheap).not.toContain(slug)
+    }
+    expect(ROULETTE_NEVER_PRIZE_SLUGS).toEqual(['mini-himichka'])
+    expect(ROULETTE_POOL_RULES.rare).not.toMatch(/ОВР|Цветные/)
+    expect(ROULETTE_POOL_RULES.epic).not.toMatch(/Мини-химичка/i)
   })
 
   it('порог серого пула', () => {

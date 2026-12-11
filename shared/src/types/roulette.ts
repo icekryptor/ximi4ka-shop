@@ -14,13 +14,17 @@ export const ROULETTE_TIERS: readonly RouletteTier[] = [
   'legendary',
 ]
 
-/** Шансы в промилле: 60 / 25 / 10 / 4,5 / 0,5 %. */
+/**
+ * Шансы в промилле: 75 / 22 / 2,5 / 0,4 / 0,1 %. 10.12.2026 редкий срезан с 10 до 5 %,
+ * 11.12.2026 — ещё раз по решению владельца (акция шла в убыток): средний приз по рознице
+ * упал примерно с 250 до 140 ₽ на заказ. Освободившееся ушло в обычный и необычный.
+ */
 export const ROULETTE_TIER_WEIGHTS: Readonly<Record<RouletteTier, number>> = {
-  common: 600,
-  uncommon: 250,
-  rare: 100,
-  epic: 45,
-  legendary: 5,
+  common: 750,
+  uncommon: 220,
+  rare: 25,
+  epic: 4,
+  legendary: 1,
 }
 
 export const ROULETTE_WEIGHT_TOTAL = 1000
@@ -31,26 +35,41 @@ export const ROULETTE_GREY_MAX_PRICE_RUB = 119
 /** Приз «Месяц полного доступа к обучающей платформе» (learn.ximi4ka.ru), редкий пул. */
 export const ROULETTE_LEARN_PRIZE_SLUG = 'learn-platform-month'
 
+/** Приз «Три месяца полного доступа к обучающей платформе», эпический пул (с 11.12.2026). */
+export const ROULETTE_LEARN_3M_PRIZE_SLUG = 'learn-platform-3-months'
+
 /**
  * Нефизические призы: товар-заглушка не опубликован (в каталог, поиск, sitemap и фиды не
  * попадает), но пулы, чекаут и показ спина его принимают — проверки наличия и «не добавка»
  * остаются. В посылку не кладётся: чекаут не считает его в местах, СДЭК его не видит.
  * Доступ выдаёт менеджер вручную после оплаты заказа.
  */
-export const ROULETTE_DIGITAL_PRIZE_SLUGS: readonly string[] = [ROULETTE_LEARN_PRIZE_SLUG]
+export const ROULETTE_DIGITAL_PRIZE_SLUGS: readonly string[] = [
+  ROULETTE_LEARN_PRIZE_SLUG,
+  ROULETTE_LEARN_3M_PRIZE_SLUG,
+]
 
 export function isRouletteDigitalPrize(slug: string): boolean {
   return ROULETTE_DIGITAL_PRIZE_SLUGS.includes(slug)
 }
 
+/**
+ * 11.12.2026 из редкого убраны «ОВР-набор» (666 ₽) и «Цветные реактивы» (777 ₽), эпик
+ * «Мини-Химичка» (1649 ₽) заменён цифровым призом. Уже выпавшие спины с ними остаются
+ * в силе: claim проверяет товар, а не состав пула.
+ */
 export const ROULETTE_RARE_SLUGS: readonly string[] = [
   'tri-kisloti',
   'mini-nabor',
-  'ovr-nabor',
-  'cvetnye-reaktivy',
   ROULETTE_LEARN_PRIZE_SLUG,
 ]
-export const ROULETTE_EPIC_SLUGS: readonly string[] = ['mini-himichka']
+export const ROULETTE_EPIC_SLUGS: readonly string[] = [ROULETTE_LEARN_3M_PRIZE_SLUG]
+/**
+ * Не призы ни в одной редкости, даже если товар окажется в категории reagents: бывший
+ * эпик «Мини-Химичка» (1649 ₽) не должен выпасть зелёным реактивом.
+ */
+export const ROULETTE_NEVER_PRIZE_SLUGS: readonly string[] = ['mini-himichka']
+
 export const ROULETTE_LEGENDARY_SLUGS: readonly string[] = [
   'himichka-30',
   'elektrohimichka',
@@ -69,8 +88,8 @@ export const ROULETTE_TIER_LABELS: Record<RouletteTier, string> = {
 export const ROULETTE_POOL_RULES: Record<RouletteTier, string> = {
   common: `Любой одиночный реактив из каталога ценой до ${ROULETTE_GREY_MAX_PRICE_RUB} ₽ включительно, который есть в наличии.`,
   uncommon: `Любой одиночный реактив из каталога ценой дороже ${ROULETTE_GREY_MAX_PRICE_RUB} ₽, который есть в наличии.`,
-  rare: 'Один из мини-комплектов: «Три кислоты», «Мини-набор», «ОВР-набор» или «Цветные реактивы» — либо месяц полного доступа к обучающей платформе learn.ximi4ka.ru.',
-  epic: 'Набор «Мини-химичка».',
+  rare: 'Мини-комплект «Три кислоты» или «Мини-набор» — либо месяц полного доступа к обучающей платформе learn.ximi4ka.ru.',
+  epic: 'Три месяца полного доступа к обучающей платформе learn.ximi4ka.ru.',
   legendary:
     'Один из больших наборов: «Химичка 3.0», «Электрохимичка» или «Большой набор для ОГЭ».',
 }

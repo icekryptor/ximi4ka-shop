@@ -15,7 +15,13 @@ import { getMeOrNull } from '@/lib/accountApi'
 import { saveCheckoutAccountNotice } from '@/lib/checkoutAccountNotice'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
 import { useCart } from '@/lib/cart'
-import { giftRemainingRub, saveGiftChoice, useGiftChoice } from '@/lib/gift'
+import {
+  giftRemainingRub,
+  saveGiftChoice,
+  saveGiftMode,
+  useGiftChoice,
+  useGiftMode,
+} from '@/lib/gift'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
 import { formatRub } from '@/lib/stockLabel'
@@ -84,6 +90,9 @@ export default function CheckoutPage() {
   // Подарок открыт от порога; сервер перепроверяет, здесь — чтобы не слать и не
   // показывать выбор, оставшийся от большей корзины.
   const gift = giftChoice && giftRemainingRub(totals.totalRub) === 0 ? giftChoice : null
+  // Приз рулетки или реактив — к заказу что-то одно. Корзина сама сбрасывает реактив, когда
+  // выбран приз; режим уходит вместе с реактивом, сервер по нему решает, кому уступить.
+  const [giftMode] = useGiftMode()
   const [hydrated, setHydrated] = useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setHydrated(true), [])
@@ -288,7 +297,7 @@ export default function CheckoutPage() {
     const attribution = loadAttribution(safeLocalStorage(), new Date())
     const payload: CheckoutRequest = {
       items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-      ...(gift ? { giftProductId: gift.productId } : {}),
+      ...(gift ? { giftProductId: gift.productId, giftChoice: giftMode } : {}),
       ...(promo ? { promoCode: promo.code } : {}),
       ...(showPaymentChoice || showCisPaymentChoice ? { paymentMethod: selectedMethod } : {}),
       customer: {
@@ -330,6 +339,7 @@ export default function CheckoutPage() {
       setPlaced(result.paymentUrl ? 'payment' : 'order')
       clear()
       saveGiftChoice(null)
+      saveGiftMode(null)
       if (result.paymentUrl) {
         redirectTo(result.paymentUrl)
       } else {

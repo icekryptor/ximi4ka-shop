@@ -75,16 +75,15 @@ describe('rollTier', () => {
     }
   })
 
-  it('границы: 0 и 599 — common, 600 — uncommon, 994 — epic, 995 — legendary', () => {
+  it('границы: 0 и 749 — common, 750 — uncommon, 998 — epic, 999 — legendary', () => {
     expect(rollTier(fixed(0))).toBe('common')
-    expect(rollTier(fixed(599))).toBe('common')
-    expect(rollTier(fixed(600))).toBe('uncommon')
-    expect(rollTier(fixed(849))).toBe('uncommon')
-    expect(rollTier(fixed(850))).toBe('rare')
-    expect(rollTier(fixed(949))).toBe('rare')
-    expect(rollTier(fixed(950))).toBe('epic')
-    expect(rollTier(fixed(994))).toBe('epic')
-    expect(rollTier(fixed(995))).toBe('legendary')
+    expect(rollTier(fixed(749))).toBe('common')
+    expect(rollTier(fixed(750))).toBe('uncommon')
+    expect(rollTier(fixed(969))).toBe('uncommon')
+    expect(rollTier(fixed(970))).toBe('rare')
+    expect(rollTier(fixed(994))).toBe('rare')
+    expect(rollTier(fixed(995))).toBe('epic')
+    expect(rollTier(fixed(998))).toBe('epic')
     expect(rollTier(fixed(999))).toBe('legendary')
   })
 

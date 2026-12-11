@@ -95,26 +95,48 @@ describe('пулы рулетки из каталога', () => {
   })
 
   it('фиксированные пулы: только опубликованные, в наличии, не удалённые, не допы', async () => {
-    await seedProduct('ovr-nabor', 666)
-    await seedProduct('cvetnye-reaktivy', 777)
+    await seedProduct('mini-nabor', 555)
     await seedProduct('tri-kisloti', 555)
-    await seedProduct('mini-himichka', 1900)
     await seedProduct('himichka-30', 9000)
     await seedProduct('elektrohimichka', 7000)
     await seedProduct('bolshoi-nabor-dlya-oge', 8000)
     // выбывают
-    await products().update({ slug: 'cvetnye-reaktivy' }, { stockStatus: 'out_of_stock' })
+    await products().update({ slug: 'mini-nabor' }, { stockStatus: 'out_of_stock' })
     await products().update({ slug: 'elektrohimichka' }, { isPublished: false })
     await products().update({ slug: 'himichka-30' }, { isAddon: true })
     await products().softDelete({ slug: 'bolshoi-nabor-dlya-oge' })
     await seedProduct('other-product', 100)
 
     const pools = await loadRoulettePools(AppDataSource.manager)
-    expect(slugs(pools.rare)).toEqual(['ovr-nabor', 'tri-kisloti'])
-    expect(slugs(pools.epic)).toEqual(['mini-himichka'])
+    expect(slugs(pools.rare)).toEqual(['tri-kisloti'])
+    expect(pools.epic).toEqual([])
     expect(pools.legendary).toEqual([])
     expect(pools.common).toEqual([])
     expect(pools.uncommon).toEqual([])
+  })
+
+  it('11.12.2026: ОВР, «Цветные реактивы» и «Мини-Химичка» в призы не попадают; эпик — три месяца платформы', async () => {
+    // на проде комплекты лежат в категории reagents — в зелёный пул они попасть не должны
+    await seedReagent('ovr-nabor', 666)
+    await seedReagent('cvetnye-reaktivy', 777)
+    await seedProduct('mini-himichka', 1649)
+    await seedProduct('tri-kisloti', 555)
+    const threeMonths = await seedProduct('learn-platform-3-months', 2970)
+    await products().update(threeMonths.id, { isPublished: false })
+
+    const pools = await loadRoulettePools(AppDataSource.manager)
+    expect(slugs(pools.rare)).toEqual(['tri-kisloti'])
+    expect(slugs(pools.epic)).toEqual(['learn-platform-3-months'])
+    const all = [
+      ...pools.common,
+      ...pools.uncommon,
+      ...pools.rare,
+      ...pools.epic,
+      ...pools.legendary,
+    ]
+    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy', 'mini-himichka']) {
+      expect(slugs(all)).not.toContain(slug)
+    }
   })
 
   it('месяц платформы не опубликован, но в редком пуле; наличие и «не допа» проверяются', async () => {
@@ -172,64 +194,55 @@ describe('пулы рулетки из каталога', () => {
       await addImage(c, `/img/${slug}-b.jpg`, 9)
       await addImage(c, `/img/${slug}.jpg`, i)
     }
-    // пятого компонента нет в каталоге, у «Хлорида» картинок хватает; лишних сверх 4 не бывает
-    const ovr = await seedProduct('ovr-nabor', 666)
-    for (const slug of [
-      'permanganat-kaliya',
-      'dihromat-kaliya',
-      'perekis-vodoroda',
-      'iodid-kaliya',
-      'rastvor-iodata-kaliya',
-      'tiosulfat-natriya',
-    ]) {
-      const c = await seedProduct(slug, 100)
-      await addImage(c, `/img/${slug}.jpg`, 0)
-    }
-    await addImage(ovr, '/img/ovr-own.jpg', 0)
     await seedProduct('tri-kisloti', 555)
 
-    const pools = await loadRoulettePools(AppDataSource.manager)
+    let pools = await loadRoulettePools(AppDataSource.manager)
     const mini = pools.rare.find((x) => x.slug === 'mini-nabor')!
     expect(mini.imageUrl).toBeNull()
     expect(mini.collage).toEqual(comps.map((s) => `/img/${s}.jpg`))
-    const ovrCard = pools.rare.find((x) => x.slug === 'ovr-nabor')!
-    expect(ovrCard.imageUrl).toBe('/img/ovr-own.jpg')
-    expect(ovrCard.collage).toBeUndefined()
     const tri = pools.rare.find((x) => x.slug === 'tri-kisloti')!
     expect(tri.imageUrl).toBeNull()
     expect(tri.collage).toBeUndefined()
+
+    // своё фото у комплекта — коллаж не нужен
+    const miniProduct = await products().findOneByOrFail({ slug: 'mini-nabor' })
+    await addImage(miniProduct, '/img/mini-own.jpg', 0)
+    pools = await loadRoulettePools(AppDataSource.manager)
+    const miniWithPhoto = pools.rare.find((x) => x.slug === 'mini-nabor')!
+    expect(miniWithPhoto.imageUrl).toBe('/img/mini-own.jpg')
+    expect(miniWithPhoto.collage).toBeUndefined()
   })
 
-  it('коллаж ограничен 4 картинками и пропускает компоненты без фото', async () => {
-    await seedProduct('ovr-nabor', 666)
+  // Ограничение коллажа 4 картинками (COLLAGE_MAX) сейчас не проверить: с 11.12.2026 в
+  // пулах нет комплекта больше чем из 4 компонентов (ОВР и «Цветные» ушли из редкого).
+  it('коллаж пропускает компоненты без фото', async () => {
+    await seedProduct('mini-nabor', 555)
     const order = [
-      'permanganat-kaliya',
-      'dihromat-kaliya',
-      'perekis-vodoroda',
-      'iodid-kaliya',
-      'rastvor-iodata-kaliya',
-      'tiosulfat-natriya',
+      'nabor-dlya-elektroliza',
+      'hlorid-olova-ii',
+      'mednaya-provoloka',
+      'gidrosulfat-natriya',
     ]
     for (const slug of order) {
       const c = await seedProduct(slug, 100)
-      if (slug !== 'dihromat-kaliya') await addImage(c, `/img/${slug}.jpg`, 0)
+      if (slug !== 'hlorid-olova-ii') await addImage(c, `/img/${slug}.jpg`, 0)
     }
     const pools = await loadRoulettePools(AppDataSource.manager)
-    const ovr = pools.rare.find((x) => x.slug === 'ovr-nabor')!
-    expect(ovr.collage).toEqual(
-      ['permanganat-kaliya', 'perekis-vodoroda', 'iodid-kaliya', 'rastvor-iodata-kaliya'].map(
+    const mini = pools.rare.find((x) => x.slug === 'mini-nabor')!
+    expect(mini.collage).toEqual(
+      ['nabor-dlya-elektroliza', 'mednaya-provoloka', 'gidrosulfat-natriya'].map(
         (s) => `/img/${s}.jpg`,
       ),
     )
   })
 
-  it('эпик и легенда в категории reagents не попадают в серый и зелёный пулы', async () => {
+  it('легенда и бывший эпик «Мини-Химичка» в категории reagents не попадают в серый и зелёный пулы', async () => {
     await seedReagent('mini-himichka', 50)
     await seedReagent('himichka-30', 150)
     const pools = await loadRoulettePools(AppDataSource.manager)
     expect(pools.common).toEqual([])
     expect(pools.uncommon).toEqual([])
-    expect(slugs(pools.epic)).toEqual(['mini-himichka'])
+    expect(pools.epic).toEqual([])
     expect(slugs(pools.legendary)).toEqual(['himichka-30'])
   })
 
