@@ -1,11 +1,13 @@
-// Одноразово: приз рулетки «Месяц полного доступа к обучающей платформе»
-// (learn-platform-month) — неопубликованный товар редкого пула. Что и почему — в
-// _lib/roulette-learn-prize.ts. Идемпотентно: если товар уже есть, скрипт его не трогает.
+// Цифровые призы рулетки — неопубликованные товары-заглушки: «Месяц полного доступа к
+// обучающей платформе» (learn-platform-month, редкий пул) и «Три месяца полного доступа»
+// (learn-platform-3-months, эпический пул, с 11.12.2026). Что и почему — в
+// _lib/roulette-learn-prize.ts. Идемпотентно: уже существующий товар скрипт не трогает.
 //
 // Flags:
 //   --dry-run  читает БД и печатает план, но ничего не пишет.
 //
 // Откат: удалить товар в админке (или строку products по slug); из пула он выпадет сам.
+// Пока эпического товара нет, выпавший эпик отдаёт приз редкого пула (resolveTier).
 import 'reflect-metadata'
 import 'dotenv/config'
 import pino from 'pino'
@@ -24,12 +26,15 @@ async function main(): Promise<void> {
   const dryRun = args.includes('--dry-run')
 
   const { AppDataSource } = await import('../config/dataSource.js')
-  const { applyRouletteLearnPrize } = await import('./_lib/roulette-learn-prize.js')
+  const { applyRouletteLearnPrize, applyRouletteLearn3mPrize } =
+    await import('./_lib/roulette-learn-prize.js')
 
   await AppDataSource.initialize()
   try {
-    const report = await applyRouletteLearnPrize(AppDataSource, { dryRun })
-    logger.info(report, dryRun ? 'dry-run — в БД ничего не записано' : report.action)
+    for (const apply of [applyRouletteLearnPrize, applyRouletteLearn3mPrize]) {
+      const report = await apply(AppDataSource, { dryRun })
+      logger.info(report, dryRun ? 'dry-run — в БД ничего не записано' : report.action)
+    }
   } finally {
     await AppDataSource.destroy()
   }

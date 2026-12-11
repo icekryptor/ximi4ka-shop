@@ -1069,6 +1069,26 @@ SELECT s.id, s.tier, p.name AS prize, s.created_at, s.expires_at, s.expires_at >
 SQL
 ```
 
+### Шансы и призы с 11.12.2026
+
+Шансы 75 / 22 / 2,5 / 0,4 / 0,1 % (`ROULETTE_TIER_WEIGHTS` в `shared/src/types/roulette.ts`). Редкий пул — «Три
+кислоты», «Мини-набор» и месяц платформы learn; «ОВР-набор» и «Цветные реактивы» из призов убраны. Эпик — три месяца
+платформы learn (`learn-platform-3-months`, SKU `LEARN3M`, не опубликован) вместо «Мини-Химички». Спины, выпавшие до
+выкатки, остаются в силе со своими призами.
+
+После деплоя — один раз создать товар-заглушку эпика (из `/opt/ximishop/app`; месячный приз уже есть, его скрипт не
+трогает). Пока товара нет, выпавший эпик отдаёт приз редкого пула:
+
+```bash
+C="docker compose --env-file deploy/web.env -f deploy/docker-compose.yml"
+# 1. Dry-run: learn-platform-month — exists, learn-platform-3-months — created
+$C exec -T ximishop-api node api/dist/seeds/apply-roulette-learn-prize.js --dry-run
+# 2. Запись
+$C exec -T ximishop-api node api/dist/seeds/apply-roulette-learn-prize.js
+```
+
+Доступ к платформе на 3 месяца менеджер выдаёт вручную, как и месячный: в Telegram-карточке заказа та же подсказка.
+
 Откат. Порядок: выключить рулетку в админке (новые спины перестают выдаваться), затем откатить мёрж-коммит (revert) или выкатить коммит до него. Старый
 код таблицу `roulette_spins` и колонку `gift_source` игнорирует, так что откат безопасен без правок схемы. Выданные и
 ещё не использованные призы старый код **не применяет** — покупателям, которые обратятся, сказать об этом вручную.

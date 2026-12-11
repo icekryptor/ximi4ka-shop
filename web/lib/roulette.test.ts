@@ -39,11 +39,11 @@ describe('formatOddsPercent', () => {
 
   it('шансы всех редкостей форматируются', () => {
     expect(ROULETTE_TIERS.map((t) => formatOddsPercent(ROULETTE_TIER_WEIGHTS[t]))).toEqual([
-      '60 %',
-      '32,8 %',
-      '5 %',
-      '2 %',
-      '0,2 %',
+      '75 %',
+      '22 %',
+      '2,5 %',
+      '0,4 %',
+      '0,1 %',
     ])
   })
 })
