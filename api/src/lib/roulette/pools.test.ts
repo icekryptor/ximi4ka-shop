@@ -115,7 +115,7 @@ describe('пулы рулетки из каталога', () => {
     expect(pools.uncommon).toEqual([])
   })
 
-  it('11.12.2026: ОВР, «Цветные реактивы» и «Мини-Химичка» в призы не попадают; эпик — три месяца платформы', async () => {
+  it('ОВР и «Цветные реактивы» в призы не попадают; эпик — «Мини-Химичка» и три месяца платформы', async () => {
     // на проде комплекты лежат в категории reagents — в зелёный пул они попасть не должны
     await seedReagent('ovr-nabor', 666)
     await seedReagent('cvetnye-reaktivy', 777)
@@ -126,7 +126,7 @@ describe('пулы рулетки из каталога', () => {
 
     const pools = await loadRoulettePools(AppDataSource.manager)
     expect(slugs(pools.rare)).toEqual(['tri-kisloti'])
-    expect(slugs(pools.epic)).toEqual(['learn-platform-3-months'])
+    expect(slugs(pools.epic)).toEqual(['learn-platform-3-months', 'mini-himichka'])
     const all = [
       ...pools.common,
       ...pools.uncommon,
@@ -134,7 +134,7 @@ describe('пулы рулетки из каталога', () => {
       ...pools.epic,
       ...pools.legendary,
     ]
-    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy', 'mini-himichka']) {
+    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy']) {
       expect(slugs(all)).not.toContain(slug)
     }
   })
@@ -236,13 +236,13 @@ describe('пулы рулетки из каталога', () => {
     )
   })
 
-  it('легенда и бывший эпик «Мини-Химичка» в категории reagents не попадают в серый и зелёный пулы', async () => {
+  it('эпик и легенда в категории reagents не попадают в серый и зелёный пулы', async () => {
     await seedReagent('mini-himichka', 50)
     await seedReagent('himichka-30', 150)
     const pools = await loadRoulettePools(AppDataSource.manager)
     expect(pools.common).toEqual([])
     expect(pools.uncommon).toEqual([])
-    expect(pools.epic).toEqual([])
+    expect(slugs(pools.epic)).toEqual(['mini-himichka'])
     expect(slugs(pools.legendary)).toEqual(['himichka-30'])
   })
 

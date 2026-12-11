@@ -5,7 +5,6 @@ import {
   ROULETTE_EPIC_SLUGS,
   ROULETTE_GREY_MAX_PRICE_RUB,
   ROULETTE_LEGENDARY_SLUGS,
-  ROULETTE_NEVER_PRIZE_SLUGS,
   ROULETTE_RARE_SLUGS,
 } from '@ximi4ka-shop/shared/types/roulette'
 import { Product } from '../../entities/Product.js'
@@ -31,7 +30,6 @@ export async function loadRoulettePools(em: EntityManager): Promise<RoulettePool
       ...ROULETTE_RARE_SLUGS,
       ...ROULETTE_EPIC_SLUGS,
       ...ROULETTE_LEGENDARY_SLUGS,
-      ...ROULETTE_NEVER_PRIZE_SLUGS,
     ]),
   ]
 
