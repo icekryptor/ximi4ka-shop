@@ -712,7 +712,7 @@ describe('processDueNotifications', () => {
   it('за тик не больше лимита доставок на канал, остальное ждёт следующего тика', async () => {
     // 3 за тик (10 с) — около 18 в минуту: Telegram пускает ~20 сообщений в
     // минуту в группу, Google — ~60 запросов в минуту (upsert — 2–3 запроса).
-    expect(MAX_DELIVERIES_PER_TICK).toEqual({ sheets: 3, telegram: 3, email: 3 })
+    expect(MAX_DELIVERIES_PER_TICK).toEqual({ sheets: 3, telegram: 3, email: 3, partner: 3 })
     const perTick = Math.max(...Object.values(MAX_DELIVERIES_PER_TICK))
     const orders: Order[] = []
     for (let i = 0; i < 2 * perTick + 1; i += 1) {

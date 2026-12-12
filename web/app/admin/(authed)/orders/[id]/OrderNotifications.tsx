@@ -10,6 +10,7 @@ const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   sheets: 'Google Таблица',
   telegram: 'Telegram',
   email: 'Почта покупателю',
+  partner: 'Telegram партнёра',
 }
 
 const EVENT_LABELS: Record<OrderEventKey, string> = {
