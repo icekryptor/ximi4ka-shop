@@ -4,9 +4,8 @@
 //
 // Два вида кодов:
 // — percent: процент от суммы товаров (RENATA2026);
-// — per_unit: партнёрский код — фиксированная скидка с каждой штуки товара по его
-//   категории и такое же вознаграждение партнёру (решение владельца 12.12.2026:
-//   MARKOV — 200 ₽ с набора, 400 ₽ с комбо, реактивы и оборудование без скидки).
+// — partner: партнёрский код — фиксированная скидка с каждой штуки по слагу товара
+//   и вознаграждение партнёру процентом от оплаченного за все товары заказа.
 //   Вознаграждение пишется в заказ (partner_reward_rub), сводка — в админке «Партнёры».
 
 export interface PercentPromo {
@@ -15,36 +14,41 @@ export interface PercentPromo {
   percent: number
 }
 
-export interface PerUnitRule {
-  /** Слаг категории товара. */
-  category: string
-  /** Скидка покупателю с одной штуки, ₽. */
-  offRub: number
-  /** Вознаграждение партнёру с одной штуки, ₽. */
-  rewardRub: number
-  /** Для подписи у поля промокода: «−400 ₽ на комбо». */
+export interface PartnerPromo {
+  kind: 'partner'
+  code: string
+  /** Скидка покупателю с одной штуки по слагу товара, ₽; остальные товары без скидки. */
+  offRubBySlug: Readonly<Record<string, number>>
+  /** Вознаграждение партнёру: процент от оплаченного за ВСЕ товары заказа (после скидок, без доставки). */
+  rewardPercent: number
+  /** Подпись у поля промокода. */
   label: string
 }
 
-export interface PerUnitPromo {
-  kind: 'per_unit'
-  code: string
-  /** По порядку: товар считается по первой совпавшей категории. */
-  rules: readonly PerUnitRule[]
-}
-
-export type Promo = PercentPromo | PerUnitPromo
+export type Promo = PercentPromo | PartnerPromo
 
 const PROMOS: Record<string, Promo> = {
   RENATA2026: { kind: 'percent', code: 'RENATA2026', percent: 5 },
-  // Первый партнёр. Комбо раньше наборов: товар в обеих категориях — по ставке комбо.
+  // Первый партнёр — Марков (решение владельца 12.12.2026). Слаги — как на проде;
+  // «Все четыре набора» и «Запас по 1 шт» не во всех категориях, поэтому по слагу.
   MARKOV: {
-    kind: 'per_unit',
+    kind: 'partner',
     code: 'MARKOV',
-    rules: [
-      { category: 'combo', offRub: 400, rewardRub: 400, label: 'на комбо' },
-      { category: 'kits', offRub: 200, rewardRub: 200, label: 'на наборы' },
-    ],
+    offRubBySlug: {
+      'mini-himichka': 150,
+      'himichka-30': 200,
+      elektrohimichka: 200,
+      'bolshoi-nabor-dlya-oge': 250,
+      'himichka-i-elektrohimichka': 300,
+      'vse-tri-nabora': 400,
+      'all-4-kits': 500,
+      'himichka-elektro-oge': 450,
+      // «Запас всех реактивов по 1 шт» и «Запас всех реактивов» (по 2 шт)
+      'zapas-reaktivov-1': 300,
+      'zapas-vseh-reaktivov': 500,
+    },
+    rewardPercent: 10,
+    label: 'скидка на наборы, комбо и запасы реактивов',
   },
 }
 
@@ -64,11 +68,11 @@ export function promoDiscountRub(goodsRub: number, percent: number): number {
 }
 
 export interface PromoLine {
+  /** Слаг товара. */
+  slug: string
   quantity: number
   /** Сумма строки после оптовых скидок, ₽. */
   lineTotalRub: number
-  /** Слаги категорий товара. */
-  categories: readonly string[]
 }
 
 export interface PromoAmounts {
@@ -85,28 +89,27 @@ export function promoAmounts(promo: Promo, lines: readonly PromoLine[]): PromoAm
     return { discountRub: promoDiscountRub(goodsRub, promo.percent), rewardRub: 0 }
   }
   let discountRub = 0
-  let rewardRub = 0
+  let paidRub = 0
   for (const line of lines) {
-    const rule = promo.rules.find((r) => line.categories.includes(r.category))
-    if (!rule || line.quantity <= 0) continue
+    const offRub = Object.hasOwn(promo.offRubBySlug, line.slug) ? promo.offRubBySlug[line.slug] : 0
     // Каждая штука остаётся не дешевле 1 ₽ — как у оптовых скидок; иначе чек
     // получил бы позицию за 0 ₽.
     const maxOffRub = Math.max(0, line.lineTotalRub - line.quantity)
-    discountRub += Math.min(rule.offRub * line.quantity, maxOffRub)
-    rewardRub += rule.rewardRub * line.quantity
+    const lineOffRub = line.quantity > 0 ? Math.min(offRub * line.quantity, maxOffRub) : 0
+    discountRub += lineOffRub
+    paidRub += Math.max(0, line.lineTotalRub - lineOffRub)
   }
-  return { discountRub, rewardRub }
+  return { discountRub, rewardRub: Math.round((paidRub * promo.rewardPercent) / 100) }
 }
 
-/** Подпись к применённому коду: «−5%» или «−400 ₽ на комбо, −200 ₽ на наборы». */
+/** Подпись к применённому коду: «−5%» или подпись партнёрского кода. */
 export function promoLabel(promo: Promo): string {
-  if (promo.kind === 'percent') return `−${promo.percent}%`
-  return promo.rules.map((r) => `−${r.offRub} ₽ ${r.label}`).join(', ')
+  return promo.kind === 'percent' ? `−${promo.percent}%` : promo.label
 }
 
 /** Партнёрские коды (с вознаграждением) — по ним строится отчёт в админке. */
 export const PARTNER_PROMO_CODES: readonly string[] = Object.values(PROMOS)
-  .filter((p) => p.kind === 'per_unit')
+  .filter((p) => p.kind === 'partner')
   .map((p) => p.code)
 
 // Отчёт «Партнёры» (GET /api/admin/partners?from&to): оплаченные заказы по

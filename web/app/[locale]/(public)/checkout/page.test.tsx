@@ -521,19 +521,17 @@ describe('/checkout page', () => {
     describe('партнёрский код MARKOV', () => {
       const kitItem: CartItem = {
         productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c01',
-        slug: 'kit-x',
-        name: 'Набор X',
-        priceRub: 3990,
+        slug: 'himichka-30',
+        name: 'Химичка 3.0',
+        priceRub: 2990,
         quantity: 2,
-        categories: ['kits'],
       }
       const comboItem: CartItem = {
         productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c02',
-        slug: 'combo-x',
-        name: 'Комбо X',
-        priceRub: 6990,
+        slug: 'himichka-elektro-oge',
+        name: 'Химичка 3.0 + Электро + ОГЭ',
+        priceRub: 7770,
         quantity: 1,
-        categories: ['combo'],
       }
       const reagentItem: CartItem = {
         productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c03',
@@ -544,33 +542,24 @@ describe('/checkout page', () => {
         categories: ['reagents'],
       }
 
-      it('200 ₽ с набора, 400 ₽ с комбо — как посчитает сервер', () => {
+      it('скидка по товару за каждую штуку — как посчитает сервер', () => {
         seedCart([kitItem, comboItem])
         render(<CheckoutPage />)
         applyPromo('markov')
-        expect(screen.getByTestId('summary-promo')).toHaveTextContent('800')
+        // 2 × 200 + 450
+        expect(screen.getByTestId('summary-promo')).toHaveTextContent('850')
         expect(screen.getByTestId('summary-promo')).toHaveTextContent('MARKOV')
-        expect(screen.getByText(/−400 ₽ на комбо, −200 ₽ на наборы/)).toBeInTheDocument()
-        expect(screen.getByTestId('summary-total')).toHaveTextContent('14 170') // 2 × 3990 + 6990 − 800
+        expect(screen.getByText(/скидка на наборы, комбо и запасы реактивов/)).toBeInTheDocument()
+        // 2 × 2990 + 7770 − 850
+        expect(screen.getByTestId('summary-total')).toHaveTextContent('12 900')
       })
 
-      it('без наборов и комбо — скидки нет, подсказка у поля', () => {
+      it('без товаров из списка — скидки нет, подсказка у поля', () => {
         seedCart([reagentItem])
         render(<CheckoutPage />)
         applyPromo('MARKOV')
         expect(screen.queryByTestId('summary-promo')).not.toBeInTheDocument()
-        expect(screen.getByText(/нет товаров, на которые действует код/)).toBeInTheDocument()
-      })
-
-      it('старая корзина без категорий докачивает их и получает скидку', async () => {
-        mockGetPublishedProduct.mockImplementation(async () => ({ categorySlugs: ['kits'] }))
-        const legacy: CartItem = { ...kitItem, quantity: 1 }
-        delete legacy.categories
-        seedCart([legacy])
-        render(<CheckoutPage />)
-        applyPromo('MARKOV')
-        await vi.waitFor(() => expect(screen.getByTestId('summary-promo')).toHaveTextContent('200'))
-        expect(mockGetPublishedProduct).toHaveBeenCalledWith('kit-x')
+        expect(screen.getByText(/нет товаров со скидкой по этому коду/)).toBeInTheDocument()
       })
     })
 

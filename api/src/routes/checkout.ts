@@ -330,14 +330,14 @@ checkoutRouter.post('/', async (req, res, next) => {
     }
     // Промо берётся с сумм строк товаров после оптовых скидок (добавки не участвуют).
     // Доставка и порог бесплатной доставки выше посчитаны от суммы ДО промокода и не
-    // меняются. Партнёрский код (per_unit) даёт ещё и вознаграждение партнёру.
+    // меняются. Партнёрский код даёт ещё и вознаграждение партнёру.
     const promoResult = promo
       ? promoAmounts(
           promo,
           lines.map((l) => ({
+            slug: l.product.slug,
             quantity: l.quantity,
             lineTotalRub: l.lineTotalRub,
-            categories: (l.product.categories ?? []).map((c) => c.slug),
           })),
         )
       : { discountRub: 0, rewardRub: 0 }
