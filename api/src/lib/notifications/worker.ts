@@ -15,9 +15,14 @@ import {
   type Mailer,
 } from '../mail/mailer.js'
 import { TelegramBot, TelegramConfigError } from '../telegram/bot.js'
+import { PAID_ORDER_STATUSES } from '@ximi4ka-shop/shared/types/order'
+import { normalizePromoCode } from '@ximi4ka-shop/shared/types/promo'
+import { partnerMonthTotals, partnerRewardRub } from '../partners/reward.js'
+import { partnerChatFor } from '../partners/telegram.js'
 import {
   allReagentsPerSet,
   managerAlertText,
+  partnerOrderText,
   sheetRow,
   telegramCard,
   trackEmail,
@@ -46,9 +51,10 @@ export const MAX_DELIVERIES_PER_TICK: Record<NotificationChannel, number> = {
   sheets: 3,
   telegram: 3,
   email: 3,
+  partner: 3,
 }
 // Каналы, которые обходит обработчик, — по порядку.
-const WORKER_CHANNELS: NotificationChannel[] = ['sheets', 'telegram', 'email']
+const WORKER_CHANNELS: NotificationChannel[] = ['sheets', 'telegram', 'email', 'partner']
 // SMTP не пускает ящик (EAUTH: 17.11.2026 Яндекс отключал SMTP на дни) — письма
 // ждут почту, не тратя попытки, но не дольше недели: трек после вручения не нужен.
 export const MAIL_DOWN_PAUSE_MS = 15 * 60_000
@@ -59,6 +65,7 @@ const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   sheets: 'Google Таблицы',
   telegram: 'Telegram',
   email: 'почты',
+  partner: 'Telegram партнёра',
 }
 
 export function nextDelayMs(attempts: number): number {
@@ -81,6 +88,9 @@ export interface NotificationChannels {
   telegram: Pick<TelegramBot, 'sendMessage'> | null
   // Почта покупателю. null — SMTP не настроен (в проде без SMTP_HOST): письма ждут.
   email: Pick<Mailer, 'send'> | null
+  // Бот магазина в группу партнёра (chatId — из lib/partners/telegram.ts).
+  // Не задан или null — уведомления партнёрам ждут.
+  partner?: ((chatId: string) => Pick<TelegramBot, 'sendMessage'>) | null
 }
 
 // Битый ключ Google не должен ронять api: канал выключается, причина — в лог.
@@ -94,7 +104,9 @@ export function channelsFromEnv(env: NodeJS.ProcessEnv = process.env): Notificat
   // Письма покупателям — только через настоящий SMTP: в dev без SMTP_HOST
   // getMailer отдал бы ящик в памяти, и письма отмечались бы доставленными.
   const email = env.SMTP_HOST?.trim() ? getMailer(env) : null
-  return { sheets, telegram: TelegramBot.fromEnv(env), email }
+  const token = env.TELEGRAM_BOT_TOKEN
+  const partner = token ? (chatId: string) => new TelegramBot({ token, chatId }) : null
+  return { sheets, telegram: TelegramBot.fromEnv(env), email, partner }
 }
 
 // Письмо, которое нельзя доставить по существу: нет данных для письма.
@@ -199,6 +211,10 @@ async function deliver(
     }
     return {}
   }
+  if (row.channel === 'partner') {
+    await deliverToPartner(row, order, channels, now)
+    return {}
+  }
   const bot = channels.telegram!
   if (isManagerAlert(row.eventKey)) {
     // Сигнал менеджеру — отдельное сообщение, не карточка: id не сохраняем.
@@ -219,6 +235,43 @@ async function deliver(
   const reagentNames = needsReagents ? await loadReagentNames() : []
   const telegramMessageId = await bot.sendMessage(telegramCard(order, reagentNames))
   return { telegramMessageId }
+}
+
+// Партнёр видит только заказы со своим кодом: чат берётся из кода самого заказа,
+// а не из записи очереди, и заказ без партнёрского кода в чат не уходит никогда.
+async function deliverToPartner(
+  row: OrderNotification,
+  order: Order,
+  channels: NotificationChannels,
+  now: Date,
+): Promise<void> {
+  if (row.eventKey !== TELEGRAM_EVENT) {
+    throw new TelegramConfigError('Партнёру уходят только оплаченные заказы')
+  }
+  const chat = partnerChatFor(order.promoCode)
+  if (!chat || !order.promoCode) {
+    throw new TelegramConfigError('У заказа нет партнёрского кода — партнёру не отправляем')
+  }
+  if (!(PAID_ORDER_STATUSES as readonly string[]).includes(order.status) || !order.paidAt) {
+    throw new TelegramConfigError('Заказ уже не оплачен — партнёру не отправляем')
+  }
+  const code = normalizePromoCode(order.promoCode)
+  const [rewardRub, month] = await Promise.all([
+    partnerRewardRub(order.id),
+    partnerMonthTotals(code, now),
+  ])
+  const text = partnerOrderText({
+    orderNumber: order.orderNumber,
+    paidAt: order.paidAt,
+    displayCode: chat.displayCode,
+    items: order.items
+      .filter((i) => !i.isGift && !i.giftSource)
+      .map((i) => ({ name: i.productSnapshot.name, quantity: i.quantity })),
+    promoDiscountRub: order.promoDiscountRub,
+    rewardRub,
+    month,
+  })
+  await channels.partner!(chat.chatId).sendMessage(text)
 }
 
 type RowOutcome = 'sent' | 'retried' | 'failed' | 'rateLimited'
@@ -352,7 +405,7 @@ export async function processDueNotifications(
   const repo = AppDataSource.getRepository(OrderNotification)
 
   for (const channel of WORKER_CHANNELS) {
-    if (channels[channel] === null) continue
+    if (!channels[channel]) continue
     // Ящик не пускает (вход отклонён или сервер недоступен) — письма ждут, пока
     // проверка почты (startMailHealthProbe, раз в 5 мин) не увидит её живой:
     // не долбим SMTP попыткой каждые 10 с.
@@ -394,7 +447,7 @@ export function startNotificationWorker(
   channels: NotificationChannels = channelsFromEnv(),
   intervalMs: number = WORKER_INTERVAL_MS,
 ): NodeJS.Timeout | null {
-  if (!channels.sheets && !channels.telegram && !channels.email) return null
+  if (!channels.sheets && !channels.telegram && !channels.email && !channels.partner) return null
   let running = false
   const timer = setInterval(() => {
     if (running) return

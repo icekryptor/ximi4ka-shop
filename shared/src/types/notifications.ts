@@ -1,6 +1,8 @@
 // Очередь уведомлений о заказах (docs/superpowers/specs/2026-09-25-order-notifications-design.md).
 // email — письма покупателю (трек СДЭК), не менеджерам.
-export type NotificationChannel = 'sheets' | 'telegram' | 'email'
+// partner — оплаченный заказ по коду партнёра в Telegram-группу этого партнёра
+// (api/src/lib/partners/telegram.ts); другие заказы туда не уходят.
+export type NotificationChannel = 'sheets' | 'telegram' | 'email' | 'partner'
 
 export type OrderEventKey =
   | 'created'

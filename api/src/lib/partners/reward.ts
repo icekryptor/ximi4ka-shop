@@ -130,3 +130,34 @@ export async function getPartnerReport(from: string, to: string): Promise<Partne
   })
   return { from, to, codes: result }
 }
+
+const MONTHS = [
+  'январь',
+  'февраль',
+  'март',
+  'апрель',
+  'май',
+  'июнь',
+  'июль',
+  'август',
+  'сентябрь',
+  'октябрь',
+  'ноябрь',
+  'декабрь',
+]
+
+/** Итог по коду с начала текущего месяца по Москве до сегодня — для уведомления партнёру. */
+export async function partnerMonthTotals(
+  code: string,
+  now: Date,
+): Promise<{ label: string; rewardRub: number; orders: number }> {
+  // en-CA даёт YYYY-MM-DD — формат периода отчёта.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)
+  const report = await getPartnerReport(`${today.slice(0, 8)}01`, today)
+  const row = report.codes.find((c) => c.code === code)
+  return {
+    label: MONTHS[Number(today.slice(5, 7)) - 1],
+    rewardRub: row?.rewardRub ?? 0,
+    orders: row?.orders.length ?? 0,
+  }
+}

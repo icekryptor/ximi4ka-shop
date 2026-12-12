@@ -517,3 +517,37 @@ export function trackEmail(
 function escapeAttr(s: string): string {
   return escapeHtml(s).replace(/"/g, '&quot;')
 }
+
+/**
+ * Что показываем партнёру об оплаченном заказе по его коду. Отдельный узкий тип,
+ * а не NotifiableOrder: имя, контакты и адрес покупателя сюда не передаются вовсе,
+ * поэтому и в текст попасть не могут.
+ */
+export interface PartnerOrderNotice {
+  orderNumber: string
+  paidAt: Date
+  /** Код так, как его выдали партнёру («MarkovC»). */
+  displayCode: string
+  /** Купленные товары; подарки и призы сюда не передаются. */
+  items: { name: string; quantity: number }[]
+  promoDiscountRub: number
+  rewardRub: number
+  /** Итог по коду за текущий месяц по Москве, этот заказ включён. */
+  month: { label: string; rewardRub: number; orders: number }
+}
+
+export function partnerOrderText(n: PartnerOrderNotice): string {
+  const lines = [
+    `🤝 <b>Оплачен заказ по промокоду ${escapeHtml(n.displayCode)}</b>`,
+    `Заказ ${escapeHtml(n.orderNumber)} · ${formatDateTime(n.paidAt)}`,
+    '',
+    ...n.items.map((i) => `• ${escapeHtml(clip(i.name, CARD_NAME_LIMIT))} × ${i.quantity}`),
+    '',
+  ]
+  if (n.promoDiscountRub > 0) lines.push(`Скидка покупателю по коду: ${rub(n.promoDiscountRub)}`)
+  lines.push(
+    `<b>Ваше вознаграждение: ${rub(n.rewardRub)}</b>`,
+    `За ${n.month.label}: ${rub(n.month.rewardRub)} · заказов: ${n.month.orders}`,
+  )
+  return lines.join('\n')
+}

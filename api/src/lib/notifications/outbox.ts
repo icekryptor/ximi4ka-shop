@@ -7,6 +7,7 @@ import { enqueueCdekShipment } from '../cdek/queue.js'
 import { enqueueMetrikaConversion } from '../metrika/queue.js'
 import { accrueCashbackForOrder, revokeCashbackForOrder } from '../coins/cashback.js'
 import { grantMaterialsForOrder } from '../materials/grants.js'
+import { partnerChatFor } from '../partners/telegram.js'
 import { isDoublePrize, reclaimRoulettePrize, releaseRoulettePrize } from '../roulette/claim.js'
 
 // Куда сообщаем о каждом событии заказа.
@@ -39,6 +40,19 @@ export const MANAGER_ALERT_EVENTS: readonly OrderEventKey[] = [
 // Письма покупателю. Трек СДЭК раньше был только на странице «спасибо» и в
 // кабинете — гость, закрывший вкладку, его не видел.
 export const CUSTOMER_EMAIL_EVENTS: readonly OrderEventKey[] = ['cdek:track']
+
+// Партнёру — только оплаченный заказ с его кодом, в его группу (решение владельца
+// 13.12.2026). Не через channelsForEvent: канал зависит от заказа, а не от события.
+export async function enqueuePartnerNotification(em: EntityManager, order: Order): Promise<void> {
+  if (!partnerChatFor(order.promoCode)) return
+  await em
+    .createQueryBuilder()
+    .insert()
+    .into(OrderNotification)
+    .values({ orderId: order.id, channel: 'partner', eventKey: TELEGRAM_EVENT })
+    .orIgnore()
+    .execute()
+}
 
 export function isManagerAlert(eventKey: OrderEventKey): boolean {
   return MANAGER_ALERT_EVENTS.includes(eventKey)
@@ -129,6 +143,7 @@ export async function writeOrderStatusEvent(
     if (!holdCdek) await enqueueCdekShipment(em, order)
     await enqueueMetrikaConversion(em, order)
     await grantMaterialsForOrder(em, order)
+    await enqueuePartnerNotification(em, order)
   }
 }
 
