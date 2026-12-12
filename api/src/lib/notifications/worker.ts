@@ -261,7 +261,6 @@ async function deliverToPartner(
     partnerMonthTotals(code, now),
   ])
   const text = partnerOrderText({
-    orderNumber: order.orderNumber,
     paidAt: order.paidAt,
     displayCode: chat.displayCode,
     items: order.items

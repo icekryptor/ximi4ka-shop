@@ -111,9 +111,8 @@ describe('partnerChatFor', () => {
 })
 
 describe('partnerOrderText', () => {
-  it('номер, состав, скидка покупателю, вознаграждение и итог месяца', () => {
+  it('свой номер за месяц, состав, скидка покупателю, вознаграждение и итог месяца', () => {
     const text = partnerOrderText({
-      orderNumber: 'XM-2026-00321',
       paidAt: new Date('2026-12-13T11:05:00Z'),
       displayCode: 'MarkovC',
       items: [
@@ -127,7 +126,7 @@ describe('partnerOrderText', () => {
     expect(text).toBe(
       [
         '🤝 <b>Оплачен заказ по промокоду MarkovC</b>',
-        'Заказ XM-2026-00321 · 13.12.2026 14:05',
+        'Заказ № 2 за декабрь · 13.12.2026 14:05',
         '',
         '• Химичка 3.0 × 2',
         '• Все три набора × 1',
@@ -141,7 +140,6 @@ describe('partnerOrderText', () => {
 
   it('экранирует HTML в названиях товаров', () => {
     const text = partnerOrderText({
-      orderNumber: 'XM-1',
       paidAt: NOW,
       displayCode: 'MarkovC',
       items: [{ name: 'Набор <b>&</b>', quantity: 1 }],
@@ -199,7 +197,9 @@ describe('уведомление партнёру об оплаченном за
     expect(partner).toHaveBeenCalledWith(PARTNER_CHAT)
     expect(sendMessage).toHaveBeenCalledTimes(1)
     const [text] = sendMessage.mock.calls[0]
-    expect(text).toContain(`Заказ ${order.orderNumber}`)
+    expect(text).toContain('Заказ № 1 за декабрь')
+    // Сквозной номер магазина партнёру не показываем — ни этого заказа, ни чужого.
+    expect(text).not.toContain(order.orderNumber)
     expect(text).toContain('• Химичка 3.0 × 1')
     expect(text).toContain('Скидка покупателю по коду: 200 ₽')
     expect(text).toContain('Ваше вознаграждение: 289 ₽')

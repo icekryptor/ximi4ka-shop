@@ -524,7 +524,9 @@ function escapeAttr(s: string): string {
  * поэтому и в текст попасть не могут.
  */
 export interface PartnerOrderNotice {
-  orderNumber: string
+  // Номера заказа магазина здесь нет: он сквозной — по соседним номерам партнёр
+  // видел бы на публичной странице статуса чужие заказы и по разнице номеров —
+  // сколько заказов у магазина. Партнёр видит свой счётчик за месяц.
   paidAt: Date
   /** Код так, как его выдали партнёру («MarkovC»). */
   displayCode: string
@@ -539,7 +541,7 @@ export interface PartnerOrderNotice {
 export function partnerOrderText(n: PartnerOrderNotice): string {
   const lines = [
     `🤝 <b>Оплачен заказ по промокоду ${escapeHtml(n.displayCode)}</b>`,
-    `Заказ ${escapeHtml(n.orderNumber)} · ${formatDateTime(n.paidAt)}`,
+    `Заказ № ${n.month.orders} за ${n.month.label} · ${formatDateTime(n.paidAt)}`,
     '',
     ...n.items.map((i) => `• ${escapeHtml(clip(i.name, CARD_NAME_LIMIT))} × ${i.quantity}`),
     '',
