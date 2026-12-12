@@ -12,6 +12,7 @@ import { startLoginBotPolling } from './lib/telegram/loginPoller.js'
 import { startMailHealthProbe } from './lib/mail/mailer.js'
 import { flagDefaultPasswordUsers } from './lib/auth/passwordMaintenance.js'
 import { startWebVitalsRetentionJob } from './lib/analytics/retention.js'
+import { backfillImageTransparency } from './seeds/_lib/image-transparency.js'
 
 const logger = pino()
 const port = Number(process.env.PORT ?? 3001)
@@ -69,6 +70,30 @@ async function bootstrap() {
   flagDefaultPasswordUsers().catch((err) => {
     logger.error(err, 'проверка паролей по умолчанию не удалась')
   })
+
+  // Отметка «фото без фона» (product_images.transparent) у фото, которые ещё не
+  // проверены: загружены до колонки или переставлены сидами (те пишут null).
+  // По ней карточка набора или комбо выбирает фото из админки вместо
+  // статичного запасного (web/lib/kitCutouts.ts). Раньше это делал только
+  // ручной apply:image-transparency — его не запустили, и замена фото в
+  // админке не доходила до каталога. Не блокирует старт.
+  backfillImageTransparency(AppDataSource)
+    .then((report) => {
+      const count = (v: boolean | null) => report.filter((r) => r.transparent === v).length
+      logger.info(
+        {
+          checked: report.length,
+          cutout: count(true),
+          withBackground: count(false),
+          unreadable: count(null),
+          cutouts: report.filter((r) => r.transparent === true).map((r) => r.slug),
+        },
+        'фото без фона: пересчёт непроверенных',
+      )
+    })
+    .catch((err) => {
+      logger.error(err, 'пересчёт фото без фона не удался')
+    })
 
   // Бот входа в кабинет забирает update сам. No-op без TELEGRAM_LOGIN_POLLING=1.
   if (startLoginBotPolling()) {

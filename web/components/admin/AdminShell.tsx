@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ADMIN_API_URL_CLIENT,
   readCsrfTokenFromDocument,
@@ -47,6 +47,21 @@ export function AdminShell({ admin, children }: Props) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, setLoggingOut] = useState(false)
+
+  // Файл, брошенный мимо зоны загрузки, браузер по умолчанию открывает вместо
+  // админки — несохранённая форма товара пропадает, а фото не загружается.
+  // Гасим это для перетаскивания файлов; зоны загрузки обрабатывают drop сами.
+  useEffect(() => {
+    const swallowFileDrag = (e: DragEvent) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault()
+    }
+    window.addEventListener('dragover', swallowFileDrag)
+    window.addEventListener('drop', swallowFileDrag)
+    return () => {
+      window.removeEventListener('dragover', swallowFileDrag)
+      window.removeEventListener('drop', swallowFileDrag)
+    }
+  }, [])
 
   async function handleLogout() {
     if (loggingOut) return

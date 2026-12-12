@@ -14,7 +14,7 @@ import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
 import { AddToCartButton } from '@/components/AddToCartButton'
 import { HolidayTag } from '@/components/decor/HolidayTag'
-import { hasHolidayTag } from '@/lib/holidayTag'
+import { hasHolidayTag, isKitOrCombo } from '@/lib/holidayTag'
 
 interface Stats {
   reagents: number
@@ -112,7 +112,11 @@ export function ProductCard({
   // карточки в ряду одной высоты, лишнее место уходит под текст.
   // Фото без фона: первое фото из админки, если оно прозрачное (замена фото в
   // админке сразу видна в каталоге), иначе — статичный файл набора или комбо.
-  const cutout = images[0]?.transparent ? images[0].url : kitCutout(product.slug)
+  // Наборы и комбо всегда стоят так, без белой рамки: у комбо без статичного
+  // файла (оба «Запаса реактивов») берём фото из админки как есть.
+  const cutout = images[0]?.transparent
+    ? images[0].url
+    : (kitCutout(product.slug) ?? (isKitOrCombo(product) ? images[0]?.url : undefined))
   const href = `/product/${product.slug}`
   // Синтетический товар главной (слаг не нашёлся в базе) в корзину класть
   // нельзя — у него нет настоящего id. Тогда основная кнопка ведёт на товар.
