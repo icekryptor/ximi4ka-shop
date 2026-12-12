@@ -35,6 +35,7 @@ import { CheckoutEtaChip } from '@/components/delivery/CheckoutEtaChip'
 import { PaymentMethodField } from '@/components/checkout/PaymentMethodField'
 import { CisPaymentMethodField } from '@/components/checkout/CisPaymentMethodField'
 import { loadPublicYandexPay, reloadPublicYandexPay } from '@/lib/yandexPay'
+import { rememberOrderToken } from '@/lib/orderToken'
 import {
   isCloudPaymentsPreviewRequested,
   loadCloudPaymentsAdminPreview,
@@ -347,6 +348,9 @@ export default function CheckoutPage() {
           quantity: i.quantity,
         })),
       )
+      // Секрет заказа — в этот браузер: старые платёжные ссылки возвращают на /success без
+      // него, а форма «Отследить заказ» спрашивает только номер (lib/orderToken.ts).
+      rememberOrderToken(result.orderNumber, result.publicToken)
       setPlaced(result.paymentUrl ? 'payment' : 'order')
       clear()
       saveGiftChoice(null)

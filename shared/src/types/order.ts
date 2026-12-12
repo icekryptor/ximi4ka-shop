@@ -274,16 +274,22 @@ export interface PublicOrderShipment {
   trackingUrl: string | null
 }
 
-// Public status endpoint payload — deliberately PII-free. `paymentProvider`
-// is included so the status page knows whether to poll for a payment result
-// (tbank) or show the "менеджер свяжется" manual-order copy.
+// Ответ публичного статуса заказа — без персональных данных. Без верного секрета
+// заказа (?t=) в нём только номер и статус: номера идут подряд и перебираются, а сумма,
+// способ оплаты и даты чужого заказа — не для посторонних. Все поля ниже статуса — только
+// с секретом. По `paymentProvider` страница решает, ждать ли результат платежа (опрос)
+// или показать текст ручного заказа «менеджер свяжется».
 export interface PublicOrderStatus {
   orderNumber: string
   status: OrderStatus
-  totalRub: number
-  paymentProvider: PaymentProvider
-  createdAt: string
-  paidAt: string | null
+  /** Только при верном секрете заказа (?t=). */
+  totalRub?: number
+  /** Только при верном секрете заказа (?t=). */
+  paymentProvider?: PaymentProvider
+  /** Только при верном секрете заказа (?t=). */
+  createdAt?: string
+  /** Только при верном секрете заказа (?t=). */
+  paidAt?: string | null
   /**
    * Только при верном секрете заказа (?t=). null — заказ не уходит в СДЭК
    * (флаг выключен, не оплачен или доставка не СДЭК).
