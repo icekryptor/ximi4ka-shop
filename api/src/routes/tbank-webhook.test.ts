@@ -299,26 +299,51 @@ describe('GET /api/public/orders/:number/status', () => {
     )
   })
 
-  it('returns the status payload without any PII', async () => {
-    const order = await seedOrder()
+  it('without the order secret returns only the number and status', async () => {
+    const order = await seedOrder({ status: 'paid', paidAt: new Date() })
     const res = await request(app).get(`/api/public/orders/${order.orderNumber}/status`)
+    expect(res.status).toBe(200)
+    // Номера заказов идут подряд и перебираются: без секрета ни суммы, ни способа
+    // оплаты, ни дат — иначе по соседним номерам видны чужие суммы и объём заказов.
+    expect(res.body.data).toEqual({ orderNumber: order.orderNumber, status: 'paid' })
+  })
+
+  it('with a wrong secret answers exactly as without one', async () => {
+    const order = await seedOrder({ status: 'paid', paidAt: new Date() })
+    const url = `/api/public/orders/${order.orderNumber}/status`
+    const anon = await request(app).get(url)
+    for (const t of ['x'.repeat(order.publicToken.length), 'short', '']) {
+      const res = await request(app).get(url).query({ t })
+      expect(res.status).toBe(200)
+      expect(res.body.data).toEqual(anon.body.data)
+    }
+  })
+
+  it('with the order secret returns the amount, provider and dates, still without PII', async () => {
+    const paidAt = new Date('2026-12-01T10:00:00Z')
+    const order = await seedOrder({ status: 'paid', paidAt })
+    const res = await request(app)
+      .get(`/api/public/orders/${order.orderNumber}/status`)
+      .query({ t: order.publicToken })
     expect(res.status).toBe(200)
     expect(res.body.data).toMatchObject({
       orderNumber: order.orderNumber,
-      status: 'pending',
+      status: 'paid',
       totalRub: 2350,
-      paidAt: null,
-      // The provider is not PII — the status page needs it to decide
-      // whether to poll (tbank) or show the "менеджер свяжется" copy (manual).
       paymentProvider: 'tbank',
+      paidAt: paidAt.toISOString(),
     })
     expect(res.body.data.createdAt).toBeTruthy()
-    // PII must never leak through the public endpoint.
+    // PII must never leak through the public endpoint, even with the secret.
     expect(Object.keys(res.body.data).sort()).toEqual([
       'createdAt',
+      'materials',
       'orderNumber',
       'paidAt',
+      'paymentOptions',
       'paymentProvider',
+      'paymentStarted',
+      'shipment',
       'status',
       'totalRub',
     ])

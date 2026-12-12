@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { recallOrderToken } from '@/lib/orderToken'
 import { resetPublicYandexPayCacheForTests } from '@/lib/yandexPay'
 import { resetPublicCloudPaymentsCacheForTests } from '@/lib/cloudPayments'
 import { CIS_PAYMENT_NOTE } from '@/lib/orderProcess'
@@ -671,6 +672,8 @@ describe('/checkout page', () => {
       expect(mockPush).toHaveBeenCalledWith('/order/XM-2026-00042?new=1#t=tok123')
     })
     expect(loadCart()).toEqual([])
+    // Секрет остаётся в браузере: старый возврат из банка на /success его не передаёт.
+    expect(recallOrderToken('XM-2026-00042')).toBe('tok123')
   })
 
   describe('исход приза рулетки — для строки на странице заказа', () => {

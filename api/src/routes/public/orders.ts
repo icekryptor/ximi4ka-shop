@@ -67,15 +67,15 @@ async function shipmentFor(orderId: string): Promise<PublicOrderShipment | null>
   }
 }
 
-// Public order-status lookup for the "спасибо за заказ" page. The payload is
-// deliberately PII-free: order numbers travel in URLs, referrers and support
-// chats, so knowing one must not expose the customer's name/phone/address.
-// Трек СДЭК (по нему видны город и пункт выдачи) — только с секретом заказа
-// `?t=`, который получает оформивший заказ: номера идут подряд и
-// перебираются. Лимит — против перебора номеров; с запасом, потому что у
-// мобильных операторов много покупателей за одним IP, а открытая страница
-// заказа опрашивает статус 12 раз в минуту.
-// Материалы (методички и т. п.) — тоже только с секретом заказа.
+// Публичный статус заказа для страницы «спасибо за заказ» и формы «Отследить заказ».
+// Персональных данных (имя, телефон, адрес) нет никогда: номера заказов гуляют по
+// адресам, реферерам и чатам поддержки. Номера к тому же идут подряд и
+// перебираются, поэтому без секрета заказа `?t=` (его получает оформивший заказ)
+// ответ — только номер и статус. Сумма, способ оплаты, даты, трек СДЭК (по нему
+// видны город и пункт выдачи) и материалы — только с верным секретом; неверный
+// секрет — как без него. Лимит — против перебора номеров; с запасом, потому что у
+// мобильных операторов много покупателей за одним IP, а открытая страница заказа
+// опрашивает статус 12 раз в минуту.
 publicOrdersRouter.get(
   '/:number/status',
   rateLimit({ limit: 300, windowMs: 60_000 }),
@@ -84,27 +84,30 @@ publicOrdersRouter.get(
       const repo = AppDataSource.getRepository(Order)
       const order = await repo.findOneBy({ orderNumber: req.params.number })
       if (!order) throw notFound('order_not_found', 'Заказ не найден')
-      const withSecret = tokenMatches(req.query.t, order.publicToken)
-      // Кнопка «Оплатить» со ссылкой — только у CloudPayments, с секретом и пока заказ не
-      // оплачен: после отказа карты его ссылка рабочая. Т-Касса и Яндекс Пэй платятся через
-      // POST /pay — там же выбор способа (paymentOptions).
+      if (!tokenMatches(req.query.t, order.publicToken)) {
+        res.json({ data: { orderNumber: order.orderNumber, status: order.status } })
+        return
+      }
+      // Кнопка «Оплатить» со ссылкой — только у CloudPayments и пока заказ не оплачен: после
+      // отказа карты его ссылка рабочая. Т-Касса и Яндекс Пэй платятся через POST /pay — там
+      // же выбор способа (paymentOptions).
       const payLink =
-        withSecret && order.status === 'pending' && order.paymentProvider === 'cloudpayments'
+        order.status === 'pending' && order.paymentProvider === 'cloudpayments'
           ? order.paymentUrl
           : null
-      const retryable = withSecret && isRetryProvider(order.paymentProvider)
+      const retryable = isRetryProvider(order.paymentProvider)
       res.json({
         data: {
           orderNumber: order.orderNumber,
           status: order.status,
           totalRub: order.totalRub,
-          // Not PII: the status page uses the provider to decide whether to
-          // poll for a payment result (tbank) or render the manual-order copy.
+          // По способу оплаты страница решает, ждать ли результат платежа (опрос) или
+          // показать текст ручного заказа «менеджер свяжется».
           paymentProvider: order.paymentProvider,
           createdAt: order.createdAt,
           paidAt: order.paidAt,
-          ...(withSecret ? { shipment: await shipmentFor(order.id) } : {}),
-          ...(withSecret ? { materials: await listOrderMaterials(order.id) } : {}),
+          shipment: await shipmentFor(order.id),
+          materials: await listOrderMaterials(order.id),
           ...(payLink ? { paymentUrl: payLink } : {}),
           ...(retryable
             ? {

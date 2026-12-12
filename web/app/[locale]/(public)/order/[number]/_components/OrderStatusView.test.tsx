@@ -4,12 +4,21 @@ import type { PublicOrderStatus } from '@ximi4ka-shop/shared'
 import { OrderStatusView } from './OrderStatusView'
 import { rememberPendingPurchase, setMetrikaCounterId } from '@/lib/metrika'
 import { rememberRouletteOutcome } from '@/lib/rouletteOutcome'
+import { recallOrderToken, rememberOrderToken } from '@/lib/orderToken'
 
 // Рулетка без прокрутки: результат сразу после ответа спина (R9 — LazyMotion настоящий).
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
   useReducedMotion: () => true,
 }))
+
+// Секреты заказов, запомненные прошлыми тестами (lib/orderToken.ts), не должны
+// подставляться в запросы следующих.
+beforeEach(() => {
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith('ximi4ka-order-token:')) window.localStorage.removeItem(key)
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -365,14 +374,47 @@ describe('<OrderStatusView>', () => {
     expect(screen.queryByText(/письме|SMS/)).toBeNull()
   })
 
-  it('reads the order secret from the URL fragment', async () => {
+  it('reads the order secret from the URL fragment and remembers it in this browser', async () => {
     window.history.replaceState(null, '', '/order/XM-2026-00042?new=1#t=frag123')
     const fetchMock = fetchReturning(statusPayload())
     vi.stubGlobal('fetch', fetchMock)
     render(<OrderStatusView orderNumber="XM-2026-00042" celebrate />)
     await screen.findByTestId('order-status-label')
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('status?t=frag123')
+    expect(recallOrderToken('XM-2026-00042')).toBe('frag123')
     window.history.replaceState(null, '', '/')
+  })
+
+  it('без секрета в адресе берёт запомненный при оформлении (старый /success, «Отследить заказ»)', async () => {
+    rememberOrderToken('XM-2026-00042', 'stored42')
+    const fetchMock = fetchReturning(statusPayload())
+    vi.stubGlobal('fetch', fetchMock)
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate />)
+    await screen.findByTestId('order-status-label')
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('status?t=stored42')
+  })
+
+  it('чужой заказ без секрета: только статус — без суммы и дат, с подсказкой про ссылку', async () => {
+    const fetchMock = fetchReturning({ orderNumber: 'XM-2026-00042', status: 'pending' })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} />)
+
+    expect(await screen.findByTestId('order-status-label')).toHaveTextContent('Принят')
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).not.toContain('?t=')
+    expect(screen.queryByTestId('order-total')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-date')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-paid-at')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-retry-pay')).not.toBeInTheDocument()
+    expect(screen.getByTestId('order-details-hidden')).toHaveTextContent(/по ссылке на заказ/)
+    const steps = screen.getByTestId('order-timeline').querySelectorAll('li')
+    expect(steps[1]).toHaveTextContent('Принят')
+  })
+
+  it('с секретом подсказки про скрытые подробности нет', async () => {
+    vi.stubGlobal('fetch', fetchReturning(statusPayload()))
+    render(<OrderStatusView orderNumber="XM-2026-00042" celebrate={false} token="tok123" />)
+    await screen.findByTestId('order-total')
+    expect(screen.queryByTestId('order-details-hidden')).not.toBeInTheDocument()
   })
   it('Яндекс Пэй: опрашивает статус как онлайн-оплату и показывает «Оплатить»', async () => {
     vi.useFakeTimers()

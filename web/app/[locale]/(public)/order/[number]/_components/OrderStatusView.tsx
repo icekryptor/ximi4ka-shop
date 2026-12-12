@@ -8,6 +8,7 @@ import { MaterialsDownloads } from '@/components/MaterialsDownloads'
 import { CheckoutAccountNotice } from './CheckoutAccountNotice'
 import { ApiError, getOrderStatus, retryOrderPayment } from '@/lib/api'
 import { orderMaterialDownloadUrl } from '@/lib/materialUrls'
+import { recallOrderToken, rememberOrderToken } from '@/lib/orderToken'
 import { formatRub } from '@/lib/stockLabel'
 import { forgetPendingPurchase, reportPurchaseOnce } from '@/lib/metrika'
 import { readRouletteOutcome, rouletteOutcomeText } from '@/lib/rouletteOutcome'
@@ -25,9 +26,11 @@ interface Props {
   /** true при переходе с чекаута (?new=1) — праздничный хедер «Заказ принят!» */
   celebrate: boolean
   /**
-   * Секрет заказа — с ним страница показывает трек СДЭК. По умолчанию
-   * берётся из фрагмента адреса (#t=…): фрагмент не уходит ни серверу, ни
-   * в Метрику/GA4.
+   * Секрет заказа — без него api отдаёт только статус, а с ним ещё сумму, даты, трек СДЭК
+   * и материалы. По умолчанию берётся из фрагмента адреса (#t=…): фрагмент не уходит ни
+   * серверу, ни в Метрику/GA4. Нет во фрагменте — из браузера, где заказ оформляли
+   * (lib/orderToken.ts): так работают старый возврат из банка на /success и форма
+   * «Отследить заказ».
    */
   token?: string | null
   /** Возврат из банка по FailURL (?payment=failed). */
@@ -50,7 +53,7 @@ function formatDate(iso: string): string {
 
 // Онлайн-оплата: статус приходит вебхуком провайдера, поэтому страница опрашивает
 // статус, а покупка в Метрику уходит только после подтверждения оплаты.
-function isOnlinePayment(provider: PaymentProvider): boolean {
+function isOnlinePayment(provider: PaymentProvider | undefined): boolean {
   return provider === 'tbank' || provider === 'yandex_pay' || provider === 'cloudpayments'
 }
 
@@ -138,7 +141,12 @@ export function OrderStatusView({
   onNavigateToPayment = goToPayment,
 }: Props) {
   // Секрет не влияет на разметку первого рендера — расхождения гидратации нет.
-  const [token] = useState(() => tokenProp ?? tokenFromHash())
+  const [token] = useState(() => tokenProp ?? tokenFromHash() ?? recallOrderToken(orderNumber))
+  // Открыли по ссылке с секретом (письмо, кабинет) — запоминаем: потом этот браузер увидит
+  // заказ целиком и через «Отследить заказ», где спрашивают только номер.
+  useEffect(() => {
+    if (token && tokenProp == null) rememberOrderToken(orderNumber, token)
+  }, [orderNumber, token, tokenProp])
   const [order, setOrder] = useState<PublicOrderStatus | null>(null)
   const [error, setError] = useState<'not_found' | 'network' | null>(null)
 
@@ -410,12 +418,16 @@ export function OrderStatusView({
                 <MetaRow label="Статус" testId="order-status-label">
                   {orderStatusLabel(order.status, order.paymentProvider)}
                 </MetaRow>
-                <MetaRow label="Сумма" testId="order-total">
-                  {formatRub(order.totalRub)}
-                </MetaRow>
-                <MetaRow label="Дата" testId="order-date">
-                  {formatDate(order.createdAt)}
-                </MetaRow>
+                {order.totalRub !== undefined && (
+                  <MetaRow label="Сумма" testId="order-total">
+                    {formatRub(order.totalRub)}
+                  </MetaRow>
+                )}
+                {order.createdAt && (
+                  <MetaRow label="Дата" testId="order-date">
+                    {formatDate(order.createdAt)}
+                  </MetaRow>
+                )}
                 {order.paidAt && (
                   <MetaRow label="Оплачен" testId="order-paid-at">
                     {formatDate(order.paidAt)}
@@ -503,6 +515,15 @@ export function OrderStatusView({
                 </button>
               )}
               <div aria-live="polite" className="flex flex-col gap-3">
+                {order.totalRub === undefined && (
+                  <p
+                    data-testid="order-details-hidden"
+                    className="text-base text-[var(--color-lj-bone)] opacity-80 m-0 max-w-[52ch]"
+                  >
+                    Сумма, трек-номер и материалы видны по ссылке на заказ из письма и в личном
+                    кабинете.
+                  </p>
+                )}
                 {retry === 'error' && (
                   <p
                     data-testid="order-retry-error"

@@ -12,12 +12,13 @@ export const TRACK_POLL_MAX_ATTEMPTS = 180
 /**
  * Human status for the meta row. `pending` reads differently per provider:
  * a manual order is simply «Принят» (менеджер свяжется), while a tbank order
- * is waiting for the payment to clear.
+ * is waiting for the payment to clear. Без способа оплаты (статус открыт без секрета
+ * заказа) — нейтральное «Принят»: верно и для ручного, и для онлайн-заказа.
  */
-export function orderStatusLabel(status: OrderStatus, provider: PaymentProvider): string {
+export function orderStatusLabel(status: OrderStatus, provider?: PaymentProvider): string {
   switch (status) {
     case 'pending':
-      return provider === 'manual' ? 'Принят' : 'Ожидает оплаты'
+      return provider === undefined || provider === 'manual' ? 'Принят' : 'Ожидает оплаты'
     case 'paid':
       return 'Оплачен'
     case 'shipped':
@@ -47,9 +48,9 @@ export interface OrderTimelineStep {
  */
 export function orderTimelineSteps(
   status: OrderStatus,
-  provider: PaymentProvider,
+  provider?: PaymentProvider,
 ): OrderTimelineStep[] {
-  const middleLabel = provider === 'manual' ? 'Принят' : 'Ожидает оплаты'
+  const middleLabel = provider === undefined || provider === 'manual' ? 'Принят' : 'Ожидает оплаты'
 
   switch (status) {
     case 'pending':
