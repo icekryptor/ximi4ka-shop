@@ -54,21 +54,19 @@ export function isRouletteDigitalPrize(slug: string): boolean {
 }
 
 /**
- * 11.12.2026 из редкого убраны «ОВР-набор» (666 ₽) и «Цветные реактивы» (777 ₽), эпик
- * «Мини-Химичка» (1649 ₽) заменён цифровым призом. Уже выпавшие спины с ними остаются
- * в силе: claim проверяет товар, а не состав пула.
+ * 11.12.2026 из редкого убраны «ОВР-набор» (666 ₽) и «Цветные реактивы» (777 ₽). Уже
+ * выпавшие спины с ними остаются в силе: claim проверяет товар, а не состав пула.
+ * Эпик (0,4 %) — «Мини-Химичка» или три месяца платформы, поровну (12.12.2026).
  */
 export const ROULETTE_RARE_SLUGS: readonly string[] = [
   'tri-kisloti',
   'mini-nabor',
   ROULETTE_LEARN_PRIZE_SLUG,
 ]
-export const ROULETTE_EPIC_SLUGS: readonly string[] = [ROULETTE_LEARN_3M_PRIZE_SLUG]
-/**
- * Не призы ни в одной редкости, даже если товар окажется в категории reagents: бывший
- * эпик «Мини-Химичка» (1649 ₽) не должен выпасть зелёным реактивом.
- */
-export const ROULETTE_NEVER_PRIZE_SLUGS: readonly string[] = ['mini-himichka']
+export const ROULETTE_EPIC_SLUGS: readonly string[] = [
+  'mini-himichka',
+  ROULETTE_LEARN_3M_PRIZE_SLUG,
+]
 
 export const ROULETTE_LEGENDARY_SLUGS: readonly string[] = [
   'himichka-30',
@@ -89,7 +87,7 @@ export const ROULETTE_POOL_RULES: Record<RouletteTier, string> = {
   common: `Любой одиночный реактив из каталога ценой до ${ROULETTE_GREY_MAX_PRICE_RUB} ₽ включительно, который есть в наличии.`,
   uncommon: `Любой одиночный реактив из каталога ценой дороже ${ROULETTE_GREY_MAX_PRICE_RUB} ₽, который есть в наличии.`,
   rare: 'Мини-комплект «Три кислоты» или «Мини-набор» — либо месяц полного доступа к обучающей платформе learn.ximi4ka.ru.',
-  epic: 'Три месяца полного доступа к обучающей платформе learn.ximi4ka.ru.',
+  epic: 'Набор «Мини-химичка» или три месяца полного доступа к обучающей платформе learn.ximi4ka.ru.',
   legendary:
     'Один из больших наборов: «Химичка 3.0», «Электрохимичка» или «Большой набор для ОГЭ».',
 }

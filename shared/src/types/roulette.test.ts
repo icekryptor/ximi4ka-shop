@@ -8,7 +8,6 @@ import {
   ROULETTE_LEARN_3M_PRIZE_SLUG,
   ROULETTE_LEARN_PRIZE_SLUG,
   ROULETTE_LEGENDARY_SLUGS,
-  ROULETTE_NEVER_PRIZE_SLUGS,
   ROULETTE_POOL_RULES,
   ROULETTE_PRIZE_TTL_DAYS,
   ROULETTE_RARE_SLUGS,
@@ -42,7 +41,7 @@ describe('контракт рулетки', () => {
 
   it('пулы фиксированных редкостей', () => {
     expect(ROULETTE_RARE_SLUGS).toEqual(['tri-kisloti', 'mini-nabor', 'learn-platform-month'])
-    expect(ROULETTE_EPIC_SLUGS).toEqual(['learn-platform-3-months'])
+    expect(ROULETTE_EPIC_SLUGS).toEqual(['mini-himichka', 'learn-platform-3-months'])
     expect(ROULETTE_LEGENDARY_SLUGS).toEqual([
       'himichka-30',
       'elektrohimichka',
@@ -67,19 +66,19 @@ describe('контракт рулетки', () => {
       ROULETTE_LEARN_PRIZE_SLUG,
       ROULETTE_LEARN_3M_PRIZE_SLUG,
     ])
-    expect(ROULETTE_EPIC_SLUGS).toEqual([ROULETTE_LEARN_3M_PRIZE_SLUG])
+    expect(ROULETTE_EPIC_SLUGS).toEqual(['mini-himichka', ROULETTE_LEARN_3M_PRIZE_SLUG])
     expect(isRouletteDigitalPrize('learn-platform-3-months')).toBe(true)
-    expect(ROULETTE_POOL_RULES.epic).toContain('Три месяца полного доступа к обучающей платформе')
+    expect(isRouletteDigitalPrize('mini-himichka')).toBe(false)
+    expect(ROULETTE_POOL_RULES.epic).toContain('«Мини-химичка»')
+    expect(ROULETTE_POOL_RULES.epic).toContain('три месяца полного доступа к обучающей платформе')
   })
 
-  it('дорогие наборы ушли из редкого и эпического пулов (11.12.2026)', () => {
-    const cheap = [...ROULETTE_RARE_SLUGS, ...ROULETTE_EPIC_SLUGS]
-    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy', 'mini-himichka']) {
-      expect(cheap).not.toContain(slug)
+  it('ОВР-набор и «Цветные реактивы» ушли из призов (11.12.2026)', () => {
+    const fixed = [...ROULETTE_RARE_SLUGS, ...ROULETTE_EPIC_SLUGS, ...ROULETTE_LEGENDARY_SLUGS]
+    for (const slug of ['ovr-nabor', 'cvetnye-reaktivy']) {
+      expect(fixed).not.toContain(slug)
     }
-    expect(ROULETTE_NEVER_PRIZE_SLUGS).toEqual(['mini-himichka'])
     expect(ROULETTE_POOL_RULES.rare).not.toMatch(/ОВР|Цветные/)
-    expect(ROULETTE_POOL_RULES.epic).not.toMatch(/Мини-химичка/i)
   })
 
   it('порог серого пула', () => {
