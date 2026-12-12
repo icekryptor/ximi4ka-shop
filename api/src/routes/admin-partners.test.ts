@@ -66,7 +66,7 @@ describe('GET /api/admin/partners', () => {
   it('считает только оплаченные заказы по коду партнёра с оплатой в периоде', async () => {
     const inside = await seedPartnerOrder({
       status: 'paid',
-      promoCode: 'MARKOV',
+      promoCode: 'MARKOVC',
       rewardRub: 600,
       discountRub: 600,
       paidAt: '2026-12-10T12:00:00+03:00',
@@ -74,7 +74,7 @@ describe('GET /api/admin/partners', () => {
     // Отгружен, оплачен ровно в 00:00 первого дня периода — входит.
     await seedPartnerOrder({
       status: 'shipped',
-      promoCode: 'MARKOV',
+      promoCode: 'MARKOVC',
       rewardRub: 400,
       discountRub: 400,
       paidAt: '2026-12-01T00:00:00+03:00',
@@ -82,7 +82,7 @@ describe('GET /api/admin/partners', () => {
     // Оплачен до периода — только во «всё время».
     await seedPartnerOrder({
       status: 'delivered',
-      promoCode: 'MARKOV',
+      promoCode: 'MARKOVC',
       rewardRub: 200,
       discountRub: 200,
       paidAt: '2026-11-30T23:59:59+03:00',
@@ -90,7 +90,7 @@ describe('GET /api/admin/partners', () => {
     // Отменён после оплаты — нигде.
     await seedPartnerOrder({
       status: 'cancelled',
-      promoCode: 'MARKOV',
+      promoCode: 'MARKOVC',
       rewardRub: 200,
       discountRub: 200,
       paidAt: '2026-12-05T12:00:00+03:00',
@@ -98,7 +98,7 @@ describe('GET /api/admin/partners', () => {
     // Не оплачен — в счётчик ожидающих.
     await seedPartnerOrder({
       status: 'pending',
-      promoCode: 'MARKOV',
+      promoCode: 'MARKOVC',
       rewardRub: 200,
       discountRub: 200,
       paidAt: null,
@@ -115,7 +115,7 @@ describe('GET /api/admin/partners', () => {
     const res = await get('from=2026-12-01&to=2026-12-31')
     expect(res.status).toBe(200)
     const report = res.body.data as PartnerReport
-    expect(report.codes.map((c) => c.code)).toEqual(['MARKOV'])
+    expect(report.codes.map((c) => c.code)).toEqual(['MARKOVC'])
     const markov = report.codes[0]!
     expect(markov.orders).toHaveLength(2)
     expect(markov.orders[0]!.id).toBe(inside) // новые сверху
@@ -130,7 +130,7 @@ describe('GET /api/admin/partners', () => {
     expect(res.status).toBe(200)
     expect(res.body.data.codes).toEqual([
       {
-        code: 'MARKOV',
+        code: 'MARKOVC',
         orders: [],
         rewardRub: 0,
         discountRub: 0,

@@ -21,10 +21,12 @@ describe('findPromo', () => {
     expect(findPromo(' renata2026 ')?.code).toBe('RENATA2026')
   })
 
-  it('finds the partner code MARKOV in any case', () => {
-    const promo = findPromo('markov')
-    expect(promo?.code).toBe('MARKOV')
-    expect(promo?.kind).toBe('per_unit')
+  it('finds the partner code MARKOVC in any case', () => {
+    const promo = findPromo('MarkovC')
+    expect(promo?.code).toBe('MARKOVC')
+    expect(promo?.kind).toBe('partner')
+    // Код выдан партнёру как MarkovC; прежний MARKOV не действует.
+    expect(findPromo('MARKOV')).toBeNull()
   })
 
   it('returns null for unknown or empty codes', () => {
@@ -52,77 +54,97 @@ describe('promoDiscountRub', () => {
   })
 })
 
-const kit = (quantity: number, lineTotalRub = 3990 * quantity): PromoLine => ({
+const line = (slug: string, quantity: number, priceRub: number): PromoLine => ({
+  slug,
   quantity,
-  lineTotalRub,
-  categories: ['kits'],
-})
-const combo = (quantity: number, lineTotalRub = 6990 * quantity): PromoLine => ({
-  quantity,
-  lineTotalRub,
-  categories: ['combo'],
-})
-const reagent = (quantity: number): PromoLine => ({
-  quantity,
-  lineTotalRub: 290 * quantity,
-  categories: ['reagents'],
+  lineTotalRub: priceRub * quantity,
 })
 
 describe('promoAmounts — percent code', () => {
   it('takes the percent of all goods and pays no partner reward', () => {
     const promo = findPromo('RENATA2026')!
-    expect(promoAmounts(promo, [kit(1, 3099)])).toEqual({ discountRub: 155, rewardRub: 0 })
-    expect(promoAmounts(promo, [kit(1, 2000), reagent(5)])).toEqual({
+    expect(promoAmounts(promo, [line('himichka-30', 1, 3099)])).toEqual({
+      discountRub: 155,
+      rewardRub: 0,
+    })
+    expect(promoAmounts(promo, [line('himichka-30', 1, 2000), line('copper', 5, 290)])).toEqual({
       discountRub: Math.round((2000 + 1450) * 0.05),
       rewardRub: 0,
     })
   })
 })
 
-describe('promoAmounts — partner code MARKOV', () => {
-  const markov = findPromo('MARKOV')!
+describe('promoAmounts — partner code MARKOVC', () => {
+  const markov = findPromo('MARKOVC')!
 
-  it('gives 200 ₽ off and 200 ₽ reward for each kit', () => {
-    expect(promoAmounts(markov, [kit(1)])).toEqual({ discountRub: 200, rewardRub: 200 })
-    expect(promoAmounts(markov, [kit(3)])).toEqual({ discountRub: 600, rewardRub: 600 })
+  it.each([
+    ['mini-himichka', 150],
+    ['himichka-30', 200],
+    ['elektrohimichka', 200],
+    ['bolshoi-nabor-dlya-oge', 250],
+    ['himichka-i-elektrohimichka', 300],
+    ['vse-tri-nabora', 400],
+    ['all-4-kits', 500],
+    ['himichka-elektro-oge', 450],
+    ['zapas-reaktivov-1', 300],
+    ['zapas-vseh-reaktivov', 500],
+  ])('%s: −%i ₽ с каждой штуки', (slug, off) => {
+    expect(promoAmounts(markov, [line(slug, 1, 5000)]).discountRub).toBe(off)
+    expect(promoAmounts(markov, [line(slug, 3, 5000)]).discountRub).toBe(off * 3)
   })
 
-  it('gives 400 ₽ off and 400 ₽ reward for each combo', () => {
-    expect(promoAmounts(markov, [combo(1)])).toEqual({ discountRub: 400, rewardRub: 400 })
-    expect(promoAmounts(markov, [combo(2)])).toEqual({ discountRub: 800, rewardRub: 800 })
-  })
-
-  it('sums kits and combos, ignoring reagents and equipment', () => {
-    expect(promoAmounts(markov, [kit(2), combo(1), reagent(10)])).toEqual({
-      discountRub: 800,
-      rewardRub: 800,
+  it('reward is 10% of what the buyer paid for all goods, after the code discount', () => {
+    // Химичка 3.0 2990 − 200 = 2790 → 279 ₽.
+    expect(promoAmounts(markov, [line('himichka-30', 1, 2990)])).toEqual({
+      discountRub: 200,
+      rewardRub: 279,
     })
   })
 
-  it('gives nothing when the cart has no kits or combos', () => {
-    expect(promoAmounts(markov, [reagent(3)])).toEqual({ discountRub: 0, rewardRub: 0 })
-    expect(promoAmounts(markov, [])).toEqual({ discountRub: 0, rewardRub: 0 })
+  it('goods without a discount still earn the reward', () => {
+    // 2 × Химичка 3.0 (2990, −200 каждая) + реактив 290 без скидки:
+    // оплачено 5580 + 290 = 5870 → 587 ₽.
+    expect(
+      promoAmounts(markov, [line('himichka-30', 2, 2990), line('copper-sulfate', 1, 290)]),
+    ).toEqual({ discountRub: 400, rewardRub: 587 })
+    expect(promoAmounts(markov, [line('copper-sulfate', 3, 290)])).toEqual({
+      discountRub: 0,
+      rewardRub: 87,
+    })
   })
 
-  it('counts a product in both categories once, at the combo rate', () => {
-    const both: PromoLine = { quantity: 1, lineTotalRub: 6990, categories: ['kits', 'combo'] }
-    expect(promoAmounts(markov, [both])).toEqual({ discountRub: 400, rewardRub: 400 })
+  it('rounds the reward to whole rubles', () => {
+    // 1649 − 150 = 1499 → 149,9 → 150.
+    expect(promoAmounts(markov, [line('mini-himichka', 1, 1649)]).rewardRub).toBe(150)
+  })
+
+  it('counts the line total after wholesale discounts', () => {
+    // 5 Химичек с оптовой скидкой: строка 5 × 2691 = 13 455; −1000 по коду → 12 455 → 1246.
+    const wholesale: PromoLine = { slug: 'himichka-30', quantity: 5, lineTotalRub: 13455 }
+    expect(promoAmounts(markov, [wholesale])).toEqual({ discountRub: 1000, rewardRub: 1246 })
   })
 
   it('keeps at least 1 ₽ per unit when the line is cheaper than the discount', () => {
-    expect(promoAmounts(markov, [kit(2, 300)])).toEqual({ discountRub: 298, rewardRub: 400 })
+    expect(promoAmounts(markov, [line('himichka-30', 2, 150)])).toEqual({
+      discountRub: 298,
+      rewardRub: 0,
+    })
+  })
+
+  it('empty cart gives nothing', () => {
+    expect(promoAmounts(markov, [])).toEqual({ discountRub: 0, rewardRub: 0 })
   })
 })
 
 describe('promoLabel', () => {
   it('describes percent and partner codes', () => {
     expect(promoLabel(findPromo('RENATA2026')!)).toBe('−5%')
-    expect(promoLabel(findPromo('MARKOV')!)).toBe('−400 ₽ на комбо, −200 ₽ на наборы')
+    expect(promoLabel(findPromo('MARKOVC')!)).toBe('скидка на наборы, комбо и запасы реактивов')
   })
 })
 
 describe('PARTNER_PROMO_CODES', () => {
   it('lists only partner codes', () => {
-    expect(PARTNER_PROMO_CODES).toEqual(['MARKOV'])
+    expect(PARTNER_PROMO_CODES).toEqual(['MARKOVC'])
   })
 })

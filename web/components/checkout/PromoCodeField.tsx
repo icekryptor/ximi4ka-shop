@@ -7,7 +7,7 @@ import { ERROR_CLASS, FIELD_CLASS, HINT_CLASS, LABEL_CLASS } from './fieldStyles
 interface Props {
   /** Применённый код; null — поле ввода. */
   applied: Promo | null
-  /** Код применён, но к товарам в корзине не подходит (партнёрский — без наборов и комбо). */
+  /** Код применён, но к товарам в корзине не подходит (у партнёрского — без товаров из его списка). */
   noEffect?: boolean
   error: string | null
   onApply: (code: string) => void
@@ -30,9 +30,7 @@ export function PromoCodeField({ applied, noEffect, error, onApply, onRemove }: 
         <p className={`${HINT_CLASS} !opacity-100`}>
           Промокод {applied.code} · {promoLabel(applied)}
           {noEffect && (
-            <span className="block opacity-70">
-              В корзине нет товаров, на которые действует код
-            </span>
+            <span className="block opacity-70">В корзине нет товаров со скидкой по этому коду</span>
           )}
         </p>
         <button
