@@ -11,7 +11,7 @@ function report(overrides: Partial<PartnerReport['codes'][number]> = {}): Partne
     to: period.to,
     codes: [
       {
-        code: 'MARKOV',
+        code: 'MARKOVC',
         orders: [],
         rewardRub: 0,
         discountRub: 0,
@@ -47,7 +47,7 @@ describe('<PartnersReport>', () => {
         })}
       />,
     )
-    const card = screen.getByTestId('partner-MARKOV')
+    const card = screen.getByTestId('partner-MARKOVC')
     expect(within(card).getByTestId('partner-reward')).toHaveTextContent('800')
     expect(within(card).getByRole('link', { name: 'XM-2026-00300' })).toHaveAttribute(
       'href',

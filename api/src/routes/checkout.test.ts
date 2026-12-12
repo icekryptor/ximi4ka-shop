@@ -470,7 +470,7 @@ describe('POST /api/checkout', () => {
       expect(await AppDataSource.getRepository(Order).count()).toBe(0)
     })
 
-    describe('партнёрский код MARKOV', () => {
+    describe('партнёрский код MARKOVC', () => {
       async function rewardOf(orderId: string): Promise<number> {
         const rows: Array<{ partner_reward_rub: number }> = await AppDataSource.query(
           'SELECT partner_reward_rub FROM orders WHERE id = $1',
@@ -493,11 +493,11 @@ describe('POST /api/checkout', () => {
               { productId: combo.id, quantity: 1 },
               { productId: reagent.id, quantity: 1 },
             ]),
-            promoCode: 'markov',
+            promoCode: 'MarkovC',
           })
         expect(res.status).toBe(201)
         const order = await orderFor(res)
-        expect(order.promoCode).toBe('MARKOV')
+        expect(order.promoCode).toBe('MARKOVC')
         // 2 × 200 (Химичка 3.0) + 500 («Все четыре набора», вне категорий); реактив без скидки.
         expect(order.promoDiscountRub).toBe(900)
         const paidGoods = 2 * 2990 + 8880 + 290 - 900
@@ -512,7 +512,7 @@ describe('POST /api/checkout', () => {
           .post('/api/checkout')
           .send({
             ...checkoutBody([{ productId: reagent.id, quantity: 1 }]),
-            promoCode: 'MARKOV',
+            promoCode: 'MARKOVC',
           })
         expect(res.status).toBe(201)
         const order = await orderFor(res)

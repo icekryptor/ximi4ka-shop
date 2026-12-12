@@ -29,11 +29,11 @@ export type Promo = PercentPromo | PartnerPromo
 
 const PROMOS: Record<string, Promo> = {
   RENATA2026: { kind: 'percent', code: 'RENATA2026', percent: 5 },
-  // Первый партнёр — Марков (решение владельца 12.12.2026). Слаги — как на проде;
+  // Первый партнёр — Марков (12.12.2026), код MarkovC (13.12). Слаги — как на проде;
   // «Все четыре набора» и «Запас по 1 шт» не во всех категориях, поэтому по слагу.
-  MARKOV: {
+  MARKOVC: {
     kind: 'partner',
-    code: 'MARKOV',
+    code: 'MARKOVC',
     offRubBySlug: {
       'mini-himichka': 150,
       'himichka-30': 200,

@@ -518,7 +518,7 @@ describe('/checkout page', () => {
       expect(screen.getByTestId('summary-total')).toHaveTextContent('2 944')
     })
 
-    describe('партнёрский код MARKOV', () => {
+    describe('партнёрский код MARKOVC', () => {
       const kitItem: CartItem = {
         productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c01',
         slug: 'himichka-30',
@@ -545,10 +545,10 @@ describe('/checkout page', () => {
       it('скидка по товару за каждую штуку — как посчитает сервер', () => {
         seedCart([kitItem, comboItem])
         render(<CheckoutPage />)
-        applyPromo('markov')
+        applyPromo('MarkovC')
         // 2 × 200 + 450
         expect(screen.getByTestId('summary-promo')).toHaveTextContent('850')
-        expect(screen.getByTestId('summary-promo')).toHaveTextContent('MARKOV')
+        expect(screen.getByTestId('summary-promo')).toHaveTextContent('MARKOVC')
         expect(screen.getByText(/скидка на наборы, комбо и запасы реактивов/)).toBeInTheDocument()
         // 2 × 2990 + 7770 − 850
         expect(screen.getByTestId('summary-total')).toHaveTextContent('12 900')
@@ -557,7 +557,7 @@ describe('/checkout page', () => {
       it('без товаров из списка — скидки нет, подсказка у поля', () => {
         seedCart([reagentItem])
         render(<CheckoutPage />)
-        applyPromo('MARKOV')
+        applyPromo('MARKOVC')
         expect(screen.queryByTestId('summary-promo')).not.toBeInTheDocument()
         expect(screen.getByText(/нет товаров со скидкой по этому коду/)).toBeInTheDocument()
       })

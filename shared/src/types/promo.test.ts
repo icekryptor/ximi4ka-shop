@@ -21,10 +21,12 @@ describe('findPromo', () => {
     expect(findPromo(' renata2026 ')?.code).toBe('RENATA2026')
   })
 
-  it('finds the partner code MARKOV in any case', () => {
-    const promo = findPromo('markov')
-    expect(promo?.code).toBe('MARKOV')
+  it('finds the partner code MARKOVC in any case', () => {
+    const promo = findPromo('MarkovC')
+    expect(promo?.code).toBe('MARKOVC')
     expect(promo?.kind).toBe('partner')
+    // Код выдан партнёру как MarkovC; прежний MARKOV не действует.
+    expect(findPromo('MARKOV')).toBeNull()
   })
 
   it('returns null for unknown or empty codes', () => {
@@ -72,8 +74,8 @@ describe('promoAmounts — percent code', () => {
   })
 })
 
-describe('promoAmounts — partner code MARKOV', () => {
-  const markov = findPromo('MARKOV')!
+describe('promoAmounts — partner code MARKOVC', () => {
+  const markov = findPromo('MARKOVC')!
 
   it.each([
     ['mini-himichka', 150],
@@ -137,12 +139,12 @@ describe('promoAmounts — partner code MARKOV', () => {
 describe('promoLabel', () => {
   it('describes percent and partner codes', () => {
     expect(promoLabel(findPromo('RENATA2026')!)).toBe('−5%')
-    expect(promoLabel(findPromo('MARKOV')!)).toBe('скидка на наборы, комбо и запасы реактивов')
+    expect(promoLabel(findPromo('MARKOVC')!)).toBe('скидка на наборы, комбо и запасы реактивов')
   })
 })
 
 describe('PARTNER_PROMO_CODES', () => {
   it('lists only partner codes', () => {
-    expect(PARTNER_PROMO_CODES).toEqual(['MARKOV'])
+    expect(PARTNER_PROMO_CODES).toEqual(['MARKOVC'])
   })
 })
