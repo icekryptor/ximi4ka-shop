@@ -55,6 +55,7 @@ describe('AdminShell', () => {
       ['Блог', '/admin/blog'],
       ['Заказы', '/admin/orders'],
       ['Покупатели', '/admin/customers'],
+      ['Партнёры', '/admin/partners'],
       ['Редиректы', '/admin/redirects'],
       ['Медиа', '/admin/media'],
       ['Дизайн-система', '/admin/design-system'],

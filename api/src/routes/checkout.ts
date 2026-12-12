@@ -18,7 +18,7 @@ import {
 } from '@ximi4ka-shop/shared/types/cis'
 import { GIFT_CARD_SLUG, normalizeGiftMessage } from '@ximi4ka-shop/shared/types/giftAddons'
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
-import { findPromo, promoDiscountRub } from '@ximi4ka-shop/shared/types/promo'
+import { findPromo, promoAmounts } from '@ximi4ka-shop/shared/types/promo'
 import { AppDataSource } from '../config/dataSource.js'
 import { promisedCashback } from '../lib/coins/cashback.js'
 import { getSettings } from '../lib/settings.js'
@@ -58,6 +58,7 @@ import { isUniqueViolation } from '../lib/pgErrors.js'
 import { findCustomerSession, startCustomerSession } from '../lib/account/session.js'
 import { createUnverifiedCustomer, lookupEmailOwner } from '../lib/account/emailVerification.js'
 import { normalizeEmail } from '../lib/account/emailCodes.js'
+import { savePartnerReward } from '../lib/partners/reward.js'
 import { badRequest } from './errors.js'
 import { findAdminSession } from './middleware/requireAdminAuth.js'
 import { CheckoutSchema } from './checkout.schemas.js'
@@ -327,9 +328,20 @@ checkoutRouter.post('/', async (req, res, next) => {
       }
       shippingRub = quote.customerPriceRub
     }
-    // Промо берётся с суммы товаров после оптовых скидок. Доставка и порог
-    // бесплатной доставки выше посчитаны от суммы ДО промокода и не меняются.
-    const promoRub = promo ? promoDiscountRub(subtotalRub - discountRub, promo.percent) : 0
+    // Промо берётся с сумм строк товаров после оптовых скидок (добавки не участвуют).
+    // Доставка и порог бесплатной доставки выше посчитаны от суммы ДО промокода и не
+    // меняются. Партнёрский код (per_unit) даёт ещё и вознаграждение партнёру.
+    const promoResult = promo
+      ? promoAmounts(
+          promo,
+          lines.map((l) => ({
+            quantity: l.quantity,
+            lineTotalRub: l.lineTotalRub,
+            categories: (l.product.categories ?? []).map((c) => c.slug),
+          })),
+        )
+      : { discountRub: 0, rewardRub: 0 }
+    const promoRub = promoResult.discountRub
     // Надбавка за оплату через CloudPayments — от суммы к оплате без неё самой (B6),
     // добавки в эту сумму входят; порог бесплатной доставки и промокод выше её не учитывают.
     const baseTotalRub = subtotalRub - discountRub - promoRub + shippingRub + addonsRub
@@ -447,6 +459,7 @@ checkoutRouter.post('/', async (req, res, next) => {
             statusHistory: [],
           }),
         )
+        await savePartnerReward(em, created.id, promoResult.rewardRub)
         const itemRepo = em.getRepository(OrderItem)
         // items нужны провайдеру оплаты: из них собирается чек.
         created.items = await itemRepo.save(

@@ -15,6 +15,7 @@ import { requireAdminAuth, requireCsrfToken, requireRole } from '../middleware/r
 import { cdekOrdersEnabled } from '../../lib/cdek/orders.js'
 import { enqueueCdekShipment, isCdekDelivery } from '../../lib/cdek/queue.js'
 import { cdekWorkerStatus } from '../../lib/cdek/worker.js'
+import { partnerRewardRub } from '../../lib/partners/reward.js'
 
 export const adminOrdersRouter: Router = Router()
 
@@ -132,6 +133,7 @@ adminOrdersRouter.get('/:id', async (req, res, next) => {
       data: {
         ...withoutSecret(order),
         cashbackAccruedCoins: await cashbackAccruedCoins(order.id),
+        partnerRewardRub: await partnerRewardRub(order.id),
         notifications: await orderNotifications(order.id),
         cdekShipment: await cdekShipment(order.id),
         metrikaConversion: await metrikaConversion(order.id),

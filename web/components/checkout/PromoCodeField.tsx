@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import type { Promo } from '@ximi4ka-shop/shared/types/promo'
+import { promoLabel, type Promo } from '@ximi4ka-shop/shared/types/promo'
 import { ERROR_CLASS, FIELD_CLASS, HINT_CLASS, LABEL_CLASS } from './fieldStyles'
 
 interface Props {
   /** Применённый код; null — поле ввода. */
   applied: Promo | null
+  /** Код применён, но к товарам в корзине не подходит (партнёрский — без наборов и комбо). */
+  noEffect?: boolean
   error: string | null
   onApply: (code: string) => void
   onRemove: () => void
@@ -19,14 +21,19 @@ const BUTTON_CLASS =
  * Поле промокода в сводке заказа. Форму заказа оно не отправляет: Enter в поле
  * применяет код. Размер скидки показывает сводка, а сервер всё равно пересчитает.
  */
-export function PromoCodeField({ applied, error, onApply, onRemove }: Props) {
+export function PromoCodeField({ applied, noEffect, error, onApply, onRemove }: Props) {
   const [value, setValue] = useState('')
 
   if (applied) {
     return (
       <div className="flex items-center justify-between gap-4">
         <p className={`${HINT_CLASS} !opacity-100`}>
-          Промокод {applied.code} · −{applied.percent}%
+          Промокод {applied.code} · {promoLabel(applied)}
+          {noEffect && (
+            <span className="block opacity-70">
+              В корзине нет товаров, на которые действует код
+            </span>
+          )}
         </p>
         <button
           type="button"

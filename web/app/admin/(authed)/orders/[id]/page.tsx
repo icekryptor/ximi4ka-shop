@@ -143,6 +143,19 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
                     </td>
                   </tr>
                 )}
+                {(order.partnerRewardRub ?? 0) > 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-2 text-right text-brand-text-secondary">
+                      Вознаграждение партнёру {order.promoCode} (в сумму заказа не входит)
+                    </td>
+                    <td
+                      data-testid="order-partner-reward"
+                      className="px-4 py-2 text-right tabular-nums text-brand-text-secondary"
+                    >
+                      {formatRub(order.partnerRewardRub ?? 0)}
+                    </td>
+                  </tr>
+                )}
                 <tr>
                   <td colSpan={4} className="px-4 py-2 text-right text-brand-text-secondary">
                     Доставка
