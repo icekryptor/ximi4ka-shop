@@ -10,11 +10,12 @@ import type {
   PublicYandexPay,
 } from '@ximi4ka-shop/shared'
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
-import { findPromo, promoDiscountRub, type Promo } from '@ximi4ka-shop/shared/types/promo'
+import { findPromo, promoAmounts, type Promo } from '@ximi4ka-shop/shared/types/promo'
 import { getMeOrNull } from '@/lib/accountApi'
 import { saveCheckoutAccountNotice } from '@/lib/checkoutAccountNotice'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
-import { useCart } from '@/lib/cart'
+import { backfillCartCategories, useCart } from '@/lib/cart'
+import { wholesaleLineTotals } from '@/lib/wholesale'
 import {
   giftRemainingRub,
   saveGiftChoice,
@@ -231,13 +232,29 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, cartKey])
 
+  // Корзины, сохранённые до поля categories: без них не посчитать партнёрский код.
+  useEffect(() => {
+    if (hydrated && items.some((i) => i.categories === undefined)) void backfillCartCategories()
+  }, [hydrated, items])
+
   const quote = delivery.quote
   const cisShippingRub = isCis ? cis.shippingRub(totals.totalRub) : null
   const hasShippingPrice = isCis ? cisShippingRub !== null : quote !== null
   const shippingRub = isCis ? (cisShippingRub ?? 0) : (quote?.customerPriceRub ?? 0)
-  // Промо — с суммы товаров после скидок. Доставка (и порог бесплатной) выше
-  // считаются от суммы до промокода, как на сервере.
-  const promoRub = promo ? promoDiscountRub(totals.totalRub, promo.percent) : 0
+  // Промо — с сумм строк после оптовых скидок, тем же расчётом, что на сервере.
+  // Доставка (и порог бесплатной) выше считаются от суммы до промокода.
+  // Партнёрскому коду нужны категории строк; у старых корзин их докачивает эффект ниже.
+  const lineTotals = wholesaleLineTotals(items)
+  const promoRub = promo
+    ? promoAmounts(
+        promo,
+        items.map((i) => ({
+          quantity: i.quantity,
+          lineTotalRub: lineTotals.get(i.slug) ?? i.priceRub * i.quantity,
+          categories: i.categories ?? [],
+        })),
+      ).discountRub
+    : 0
   // Надбавку считает сервер; здесь та же функция только для показа до оформления.
   const surchargePercent = cloudPayments?.surchargePercent ?? 0
   const surchargeRub =
@@ -650,6 +667,7 @@ export default function CheckoutPage() {
 
                 <PromoCodeField
                   applied={promo}
+                  noEffect={promo !== null && promoRub === 0}
                   error={promoError}
                   onApply={applyPromo}
                   onRemove={() => {

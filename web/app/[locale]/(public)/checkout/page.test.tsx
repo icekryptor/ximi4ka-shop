@@ -13,7 +13,7 @@ import type {
 } from '@ximi4ka-shop/shared'
 import CheckoutPage from './page'
 import { loadGiftChoice, saveGiftChoice, saveGiftMode } from '@/lib/gift'
-import { loadCart, saveCart, type CartItem } from '@/lib/cart'
+import { loadCart, resetCategoryCacheForTests, saveCart, type CartItem } from '@/lib/cart'
 import { reportPurchaseOnce, setMetrikaCounterId } from '@/lib/metrika'
 import { ApiError } from '@/lib/api'
 import { readRouletteOutcome } from '@/lib/rouletteOutcome'
@@ -144,6 +144,10 @@ const mockGetPublicSettings = vi.fn<(opts?: { fresh?: boolean }) => Promise<unkn
 }))
 // Админ-превью CloudPayments (?cp_test=1) — тоже мимо fetch.
 const mockCloudPaymentsPreview = vi.fn<() => Promise<unknown>>(async () => null)
+// Докачка категорий старых корзин (партнёрский промокод) — мимо fetch.
+const mockGetPublishedProduct = vi.fn<(slug: string) => Promise<unknown>>(async () => ({
+  categorySlugs: [],
+}))
 
 // Виджет Сплита грузит pay.js — в тестах скрипта нет, остаётся текст.
 vi.mock('next/script', () => ({ default: () => null }))
@@ -157,6 +161,7 @@ vi.mock('@/lib/api', async (importActual) => {
     getCdekPoints: (cityCode: number) => mockGetPoints(cityCode),
     getPublicSettings: (opts?: { fresh?: boolean }) => mockGetPublicSettings(opts),
     getCloudPaymentsCheckoutPreview: () => mockCloudPaymentsPreview(),
+    getPublishedProduct: (slug: string) => mockGetPublishedProduct(slug),
     // Чип срока в сводке: общий запрос срока — мимо fetch, срока нет.
     getDeliveryEta: async () => null,
   }
@@ -167,6 +172,9 @@ beforeEach(() => {
   mockGetPublicSettings.mockImplementation(async () => ({ yandexPay: null }))
   mockCloudPaymentsPreview.mockReset()
   mockCloudPaymentsPreview.mockImplementation(async () => null)
+  mockGetPublishedProduct.mockReset()
+  mockGetPublishedProduct.mockImplementation(async () => ({ categorySlugs: [] }))
+  resetCategoryCacheForTests()
   resetPublicYandexPayCacheForTests()
   resetPublicCloudPaymentsCacheForTests()
   coinsProgram.value = { percent: null, signedIn: false }
@@ -508,6 +516,62 @@ describe('/checkout page', () => {
       await chooseCity()
       expect(screen.getByTestId('summary-shipping')).toHaveTextContent(/бесплатно/i)
       expect(screen.getByTestId('summary-total')).toHaveTextContent('2 944')
+    })
+
+    describe('партнёрский код MARKOV', () => {
+      const kitItem: CartItem = {
+        productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c01',
+        slug: 'kit-x',
+        name: 'Набор X',
+        priceRub: 3990,
+        quantity: 2,
+        categories: ['kits'],
+      }
+      const comboItem: CartItem = {
+        productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c02',
+        slug: 'combo-x',
+        name: 'Комбо X',
+        priceRub: 6990,
+        quantity: 1,
+        categories: ['combo'],
+      }
+      const reagentItem: CartItem = {
+        productId: '5d6c508a-9f55-4d0f-a53e-0f0e0a0b0c03',
+        slug: 'reagent-x',
+        name: 'Реактив X',
+        priceRub: 3500,
+        quantity: 1,
+        categories: ['reagents'],
+      }
+
+      it('200 ₽ с набора, 400 ₽ с комбо — как посчитает сервер', () => {
+        seedCart([kitItem, comboItem])
+        render(<CheckoutPage />)
+        applyPromo('markov')
+        expect(screen.getByTestId('summary-promo')).toHaveTextContent('800')
+        expect(screen.getByTestId('summary-promo')).toHaveTextContent('MARKOV')
+        expect(screen.getByText(/−400 ₽ на комбо, −200 ₽ на наборы/)).toBeInTheDocument()
+        expect(screen.getByTestId('summary-total')).toHaveTextContent('14 170') // 2 × 3990 + 6990 − 800
+      })
+
+      it('без наборов и комбо — скидки нет, подсказка у поля', () => {
+        seedCart([reagentItem])
+        render(<CheckoutPage />)
+        applyPromo('MARKOV')
+        expect(screen.queryByTestId('summary-promo')).not.toBeInTheDocument()
+        expect(screen.getByText(/нет товаров, на которые действует код/)).toBeInTheDocument()
+      })
+
+      it('старая корзина без категорий докачивает их и получает скидку', async () => {
+        mockGetPublishedProduct.mockImplementation(async () => ({ categorySlugs: ['kits'] }))
+        const legacy: CartItem = { ...kitItem, quantity: 1 }
+        delete legacy.categories
+        seedCart([legacy])
+        render(<CheckoutPage />)
+        applyPromo('MARKOV')
+        await vi.waitFor(() => expect(screen.getByTestId('summary-promo')).toHaveTextContent('200'))
+        expect(mockGetPublishedProduct).toHaveBeenCalledWith('kit-x')
+      })
     })
 
     it('неизвестный код — ошибка у поля, скидки нет', () => {

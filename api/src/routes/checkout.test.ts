@@ -469,6 +469,65 @@ describe('POST /api/checkout', () => {
       expect(res.body.error.code).toBe('promo_invalid')
       expect(await AppDataSource.getRepository(Order).count()).toBe(0)
     })
+
+    describe('партнёрский код MARKOV', () => {
+      async function rewardOf(orderId: string): Promise<number> {
+        const rows: Array<{ partner_reward_rub: number }> = await AppDataSource.query(
+          'SELECT partner_reward_rub FROM orders WHERE id = $1',
+          [orderId],
+        )
+        return rows[0]!.partner_reward_rub
+      }
+
+      it('200 ₽ с каждого набора и 400 ₽ с комбо; реактивы без скидки; вознаграждение = скидке', async () => {
+        const kitA = await seedProduct({ slug: 'kit-a', sku: 'KA', priceRub: 3990 })
+        const comboA = await seedProduct({ slug: 'combo-a', sku: 'CA', priceRub: 6990 })
+        const reagent = await seedProduct({ slug: 'reagent-a', sku: 'RA', priceRub: 290 })
+        await seedCategory('kits', [kitA])
+        await seedCategory('combo', [comboA])
+        await seedCategory('reagents', [reagent])
+        const res = await request(app)
+          .post('/api/checkout')
+          .send({
+            ...checkoutBody([
+              { productId: kitA.id, quantity: 2 },
+              { productId: comboA.id, quantity: 1 },
+              { productId: reagent.id, quantity: 1 },
+            ]),
+            promoCode: 'markov',
+          })
+        expect(res.status).toBe(201)
+        const order = await orderFor(res)
+        expect(order.promoCode).toBe('MARKOV')
+        expect(order.promoDiscountRub).toBe(2 * 200 + 400)
+        expect(order.totalRub).toBe(2 * 3990 + 6990 + 290 - 800 + order.shippingRub)
+        expect(await rewardOf(order.id)).toBe(800)
+      })
+
+      it('без наборов и комбо код принимается, но скидки и вознаграждения нет', async () => {
+        const reagent = await seedProduct({ slug: 'reagent-b', sku: 'RB', priceRub: 3000 })
+        await seedCategory('reagents', [reagent])
+        const res = await request(app)
+          .post('/api/checkout')
+          .send({
+            ...checkoutBody([{ productId: reagent.id, quantity: 1 }]),
+            promoCode: 'MARKOV',
+          })
+        expect(res.status).toBe(201)
+        const order = await orderFor(res)
+        expect(order.promoDiscountRub).toBe(0)
+        expect(await rewardOf(order.id)).toBe(0)
+      })
+
+      it('RENATA2026 вознаграждения не даёт', async () => {
+        const p = await seedProduct({ priceRub: 3000 })
+        const res = await request(app)
+          .post('/api/checkout')
+          .send({ ...checkoutBody([{ productId: p.id, quantity: 1 }]), promoCode: 'RENATA2026' })
+        expect(res.status).toBe(201)
+        expect(await rewardOf((await orderFor(res)).id)).toBe(0)
+      })
+    })
   })
 
   describe('доставка в страны ЕАЭС: адрес ПВЗ вручную', () => {

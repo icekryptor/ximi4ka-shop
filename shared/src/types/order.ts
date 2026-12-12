@@ -210,6 +210,8 @@ export interface OrderDto {
   customerId?: string | null
   cashbackPromisedCoins?: number
   cashbackAccruedCoins?: number
+  /** Вознаграждение партнёру по партнёрскому промокоду, ₽ (0 — без него). */
+  partnerRewardRub?: number
   cashbackShortfallCoins?: number
   /** Когда заказ вручён (СДЭК) и проблема с доставкой, если есть. */
   deliveredAt?: string | null
