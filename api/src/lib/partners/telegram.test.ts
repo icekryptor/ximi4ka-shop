@@ -79,6 +79,17 @@ async function pay(order: Order): Promise<void> {
   await saveOrderWithStatusEvent(order, 'pending')
 }
 
+// Очередь ставит записи по часам БД, а тест обрабатывает её на зафиксированный
+// NOW: без сдвига после NOW записи «ещё не наступили» и тест зависел бы от
+// времени запуска.
+async function processQueueAtNow(channels: NotificationChannels) {
+  await AppDataSource.query(
+    'UPDATE order_notifications SET next_attempt_at = $1 WHERE sent_at IS NULL AND failed_at IS NULL',
+    [NOW],
+  )
+  return processDueNotifications(channels, { now: NOW })
+}
+
 function partnerRows(orderId: string) {
   return AppDataSource.getRepository(OrderNotification).findBy({ orderId, channel: 'partner' })
 }
@@ -191,7 +202,7 @@ describe('уведомление партнёру об оплаченном за
     await pay(other)
     const { channels, partner, sendMessage } = fakeChannels()
 
-    await processDueNotifications(channels, { now: NOW })
+    await processQueueAtNow(channels)
 
     expect(partner).toHaveBeenCalledTimes(1)
     expect(partner).toHaveBeenCalledWith(PARTNER_CHAT)
@@ -235,7 +246,7 @@ describe('уведомление партнёру об оплаченном за
     const { channels, partner } = fakeChannels()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    const result = await processDueNotifications(channels, { now: NOW })
+    const result = await processQueueAtNow(channels)
 
     expect(partner).not.toHaveBeenCalled()
     expect(result.failed).toBe(1)
@@ -252,7 +263,7 @@ describe('уведомление партнёру об оплаченном за
     const { channels, partner } = fakeChannels()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    await processDueNotifications(channels, { now: NOW })
+    await processQueueAtNow(channels)
 
     expect(partner).not.toHaveBeenCalled()
     expect((await partnerRows(order.id))[0].failedAt).not.toBeNull()
@@ -264,7 +275,7 @@ describe('уведомление партнёру об оплаченном за
     await pay(order)
     const { channels } = fakeChannels()
 
-    await processDueNotifications({ ...channels, partner: null }, { now: NOW })
+    await processQueueAtNow({ ...channels, partner: null })
 
     const [row] = await partnerRows(order.id)
     expect(row.sentAt).toBeNull()

@@ -29,6 +29,13 @@ describe('findPromo', () => {
     expect(findPromo('MARKOV')).toBeNull()
   })
 
+  it('finds the second partner code MARKOVO with the same terms as MARKOVC', () => {
+    const o = findPromo(' MarkovO ')
+    const c = findPromo('MARKOVC')
+    expect(o?.code).toBe('MARKOVO')
+    expect({ ...o, code: '' }).toEqual({ ...c, code: '' })
+  })
+
   it('returns null for unknown or empty codes', () => {
     expect(findPromo('NOPE')).toBeNull()
     expect(findPromo('')).toBeNull()
@@ -74,8 +81,8 @@ describe('promoAmounts — percent code', () => {
   })
 })
 
-describe('promoAmounts — partner code MARKOVC', () => {
-  const markov = findPromo('MARKOVC')!
+describe.each(['MARKOVC', 'MARKOVO'])('promoAmounts — partner code %s', (code) => {
+  const markov = findPromo(code)!
 
   it.each([
     ['mini-himichka', 150],
@@ -145,6 +152,6 @@ describe('promoLabel', () => {
 
 describe('PARTNER_PROMO_CODES', () => {
   it('lists only partner codes', () => {
-    expect(PARTNER_PROMO_CODES).toEqual(['MARKOVC'])
+    expect(PARTNER_PROMO_CODES).toEqual(['MARKOVC', 'MARKOVO'])
   })
 })
