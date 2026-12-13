@@ -42,6 +42,7 @@
     "migrate:tilda-images": "tsx src/scripts/migrate-tilda-images.ts",
     "import:tilda-shipping": "tsx src/seeds/import-tilda-shipping.ts",
     "telegram:set-webhook": "tsx src/scripts/telegram-set-webhook.ts",
+    "partner:test-message": "tsx src/scripts/partner-test-message.ts",
     "search-stats:probe": "tsx src/scripts/search-stats-probe.ts"
   },
   "dependencies": {

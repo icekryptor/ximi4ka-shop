@@ -8,7 +8,7 @@ import { enqueuePartnerNotification, saveOrderWithStatusEvent } from '../notific
 import { partnerOrderText } from '../notifications/format.js'
 import { processDueNotifications, type NotificationChannels } from '../notifications/worker.js'
 import { savePartnerReward } from './reward.js'
-import { partnerChatFor } from './telegram.js'
+import { partnerChatFor, partnerTestText } from './telegram.js'
 
 // Уведомления партнёру в его Telegram-группу (решение владельца 13.12.2026):
 // только оплаченные заказы с его кодом и без данных покупателя.
@@ -79,6 +79,17 @@ async function pay(order: Order): Promise<void> {
   await saveOrderWithStatusEvent(order, 'pending')
 }
 
+// Очередь ставит записи по часам БД, а тест обрабатывает её на зафиксированный
+// NOW: без сдвига после NOW записи «ещё не наступили» и тест зависел бы от
+// времени запуска.
+async function processQueueAtNow(channels: NotificationChannels) {
+  await AppDataSource.query(
+    'UPDATE order_notifications SET next_attempt_at = $1 WHERE sent_at IS NULL AND failed_at IS NULL',
+    [NOW],
+  )
+  return processDueNotifications(channels, { now: NOW })
+}
+
 function partnerRows(orderId: string) {
   return AppDataSource.getRepository(OrderNotification).findBy({ orderId, channel: 'partner' })
 }
@@ -101,12 +112,27 @@ describe('partnerChatFor', () => {
     expect(partnerChatFor(' markovc ')?.chatId).toBe(PARTNER_CHAT)
   })
 
+  it('MarkovO — в ту же группу Маркова, со своим кодом в сообщении', () => {
+    expect(partnerChatFor(' markovo ')).toEqual({ chatId: PARTNER_CHAT, displayCode: 'MarkovO' })
+    expect(partnerChatFor('MARKOVC')?.displayCode).toBe('MarkovC')
+  })
+
   it('другие коды и заказ без кода — никуда', () => {
     expect(partnerChatFor('RENATA2026')).toBeNull()
     expect(partnerChatFor('MARKOV')).toBeNull()
     expect(partnerChatFor(null)).toBeNull()
     expect(partnerChatFor('')).toBeNull()
     expect(partnerChatFor('__proto__')).toBeNull()
+  })
+})
+
+describe('partnerTestText', () => {
+  it('помечено как тест, формат заказа, код партнёра и месяц по Москве', () => {
+    const text = partnerTestText(partnerChatFor('MarkovO')!, NOW)
+    expect(text.split('\n')[0]).toContain('Тестовое сообщение — это не заказ')
+    expect(text).toContain('Оплачен заказ по промокоду MarkovO')
+    expect(text).toContain('Заказ № 1 за декабрь')
+    expect(text).toContain('Ваше вознаграждение: 279 ₽')
   })
 })
 
@@ -191,7 +217,7 @@ describe('уведомление партнёру об оплаченном за
     await pay(other)
     const { channels, partner, sendMessage } = fakeChannels()
 
-    await processDueNotifications(channels, { now: NOW })
+    await processQueueAtNow(channels)
 
     expect(partner).toHaveBeenCalledTimes(1)
     expect(partner).toHaveBeenCalledWith(PARTNER_CHAT)
@@ -235,7 +261,7 @@ describe('уведомление партнёру об оплаченном за
     const { channels, partner } = fakeChannels()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    const result = await processDueNotifications(channels, { now: NOW })
+    const result = await processQueueAtNow(channels)
 
     expect(partner).not.toHaveBeenCalled()
     expect(result.failed).toBe(1)
@@ -252,7 +278,7 @@ describe('уведомление партнёру об оплаченном за
     const { channels, partner } = fakeChannels()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    await processDueNotifications(channels, { now: NOW })
+    await processQueueAtNow(channels)
 
     expect(partner).not.toHaveBeenCalled()
     expect((await partnerRows(order.id))[0].failedAt).not.toBeNull()
@@ -264,7 +290,7 @@ describe('уведомление партнёру об оплаченном за
     await pay(order)
     const { channels } = fakeChannels()
 
-    await processDueNotifications({ ...channels, partner: null }, { now: NOW })
+    await processQueueAtNow({ ...channels, partner: null })
 
     const [row] = await partnerRows(order.id)
     expect(row.sentAt).toBeNull()

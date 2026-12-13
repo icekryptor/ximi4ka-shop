@@ -27,29 +27,34 @@ export interface PartnerPromo {
 
 export type Promo = PercentPromo | PartnerPromo
 
+// Партнёрские условия Маркова — общие для кодов MarkovC и MarkovO: скидка с каждой штуки по
+// слагу и 10% партнёру. Слаги — как на проде; «Все четыре набора» и «Запас по 1 шт»
+// не во всех категориях, поэтому по слагу.
+const MARKOV_TERMS: Omit<PartnerPromo, 'code'> = {
+  kind: 'partner',
+  offRubBySlug: {
+    'mini-himichka': 150,
+    'himichka-30': 200,
+    elektrohimichka: 200,
+    'bolshoi-nabor-dlya-oge': 250,
+    'himichka-i-elektrohimichka': 300,
+    'vse-tri-nabora': 400,
+    'all-4-kits': 500,
+    'himichka-elektro-oge': 450,
+    // «Запас всех реактивов по 1 шт» и «Запас всех реактивов» (по 2 шт)
+    'zapas-reaktivov-1': 300,
+    'zapas-vseh-reaktivov': 500,
+  },
+  rewardPercent: 10,
+  label: 'скидка на наборы, комбо и запасы реактивов',
+}
+
 const PROMOS: Record<string, Promo> = {
   RENATA2026: { kind: 'percent', code: 'RENATA2026', percent: 5 },
-  // Первый партнёр — Марков (12.12.2026), код MarkovC (13.12). Слаги — как на проде;
-  // «Все четыре набора» и «Запас по 1 шт» не во всех категориях, поэтому по слагу.
-  MARKOVC: {
-    kind: 'partner',
-    code: 'MARKOVC',
-    offRubBySlug: {
-      'mini-himichka': 150,
-      'himichka-30': 200,
-      elektrohimichka: 200,
-      'bolshoi-nabor-dlya-oge': 250,
-      'himichka-i-elektrohimichka': 300,
-      'vse-tri-nabora': 400,
-      'all-4-kits': 500,
-      'himichka-elektro-oge': 450,
-      // «Запас всех реактивов по 1 шт» и «Запас всех реактивов» (по 2 шт)
-      'zapas-reaktivov-1': 300,
-      'zapas-vseh-reaktivov': 500,
-    },
-    rewardPercent: 10,
-    label: 'скидка на наборы, комбо и запасы реактивов',
-  },
+  // Первый партнёр — Марков (12.12.2026), код MarkovC (13.12).
+  MARKOVC: { ...MARKOV_TERMS, code: 'MARKOVC' },
+  // MarkovO (13.12.2026) — условия те же; в отчёте «Партнёры» — отдельной карточкой.
+  MARKOVO: { ...MARKOV_TERMS, code: 'MARKOVO' },
 }
 
 export function normalizePromoCode(raw: string): string {

@@ -103,6 +103,14 @@ describe('GET /api/admin/partners', () => {
       discountRub: 200,
       paidAt: null,
     })
+    // Второй код партнёра — своя карточка, в MARKOVC не попадает.
+    const markovO = await seedPartnerOrder({
+      status: 'paid',
+      promoCode: 'MARKOVO',
+      rewardRub: 300,
+      discountRub: 150,
+      paidAt: '2026-12-11T12:00:00+03:00',
+    })
     // Другой код — не партнёрский.
     await seedPartnerOrder({
       status: 'paid',
@@ -115,7 +123,7 @@ describe('GET /api/admin/partners', () => {
     const res = await get('from=2026-12-01&to=2026-12-31')
     expect(res.status).toBe(200)
     const report = res.body.data as PartnerReport
-    expect(report.codes.map((c) => c.code)).toEqual(['MARKOVC'])
+    expect(report.codes.map((c) => c.code)).toEqual(['MARKOVC', 'MARKOVO'])
     const markov = report.codes[0]!
     expect(markov.orders).toHaveLength(2)
     expect(markov.orders[0]!.id).toBe(inside) // новые сверху
@@ -123,21 +131,27 @@ describe('GET /api/admin/partners', () => {
     expect(markov.discountRub).toBe(1000)
     expect(markov.lifetimeRewardRub).toBe(1200)
     expect(markov.pendingOrders).toBe(1)
+    const second = report.codes[1]!
+    expect(second.orders.map((o) => o.id)).toEqual([markovO])
+    expect(second.rewardRub).toBe(300)
+    expect(second.discountRub).toBe(150)
+    expect(second.lifetimeRewardRub).toBe(300)
+    expect(second.pendingOrders).toBe(0)
   })
 
   it('пустой период — нули, код всё равно в отчёте', async () => {
     const res = await get('from=2026-12-01&to=2026-12-07')
     expect(res.status).toBe(200)
-    expect(res.body.data.codes).toEqual([
-      {
-        code: 'MARKOVC',
+    expect(res.body.data.codes).toEqual(
+      ['MARKOVC', 'MARKOVO'].map((code) => ({
+        code,
         orders: [],
         rewardRub: 0,
         discountRub: 0,
         lifetimeRewardRub: 0,
         pendingOrders: 0,
-      },
-    ])
+      })),
+    )
   })
 })
 

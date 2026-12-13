@@ -460,6 +460,16 @@ docker exec -i supabase-db psql -U supabase_admin -d ximi4ka_shop \
   -c "UPDATE order_notifications SET failed_at = NULL, attempts = 0, last_error = NULL, next_attempt_at = now() WHERE failed_at IS NOT NULL AND last_error IS DISTINCT FROM 'пропущено при включении';"
 ```
 
+**Группы партнёров.** Оплаченные заказы по партнёрскому коду тот же бот
+(`TELEGRAM_BOT_TOKEN`) пишет в группу партнёра: без данных покупателя, только
+состав, скидка и вознаграждение. Группы — в `api/src/lib/partners/telegram.ts`
+(MarkovC и MarkovO — обе в группу Маркова). Пробное сообщение в группу после
+выкатки или подключения нового кода — БД не трогает, помечено «это не заказ»:
+
+```bash
+docker compose exec ximishop-api node api/dist/scripts/partner-test-message.js MarkovO
+```
+
 ## Яндекс Пэй и Сплит
 
 Спек: `docs/superpowers/specs/2026-10-24-yandex-pay-split-design.md`. Т-Касса не меняется. Пока в `deploy/app.env`
