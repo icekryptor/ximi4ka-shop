@@ -6,6 +6,7 @@ import { LabSection } from '@/components/ui/LabSection'
 import { GridOverlay } from '@/components/ui/GridOverlay'
 import { CoinIcon } from '@/components/CoinIcon'
 import { formatCoins } from '@/lib/coins'
+import { EMAIL, PHONE, PHONE_DISPLAY, SUPPORT_URL } from '@/lib/contacts'
 
 interface NavItem {
   href: string
@@ -148,12 +149,29 @@ export function MobileMenuOverlay({
             {cartCount > 0 ? `КОРЗИНА · ${cartCount} →` : 'КОРЗИНА (0) →'}
           </Link>
 
-          <div className="font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] opacity-65 flex flex-wrap gap-x-3 gap-y-1">
-            <span>telegram</span>
+          <div className="font-lj-mono text-[length:var(--text-lj-mono-xs)] tracking-[0.06em] opacity-80 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-6 items-center uppercase hover:text-[var(--color-lj-brand-deep)]"
+            >
+              Поддержка в Telegram
+            </a>
             <span className="text-[var(--color-lj-brand)]">·</span>
-            <span>whatsapp</span>
+            <a
+              href={`tel:${PHONE}`}
+              className="inline-flex min-h-6 items-center hover:text-[var(--color-lj-brand-deep)]"
+            >
+              {PHONE_DISPLAY}
+            </a>
             <span className="text-[var(--color-lj-brand)]">·</span>
-            <span>phone</span>
+            <a
+              href={`mailto:${EMAIL}`}
+              className="inline-flex min-h-6 items-center hover:text-[var(--color-lj-brand-deep)]"
+            >
+              {EMAIL}
+            </a>
           </div>
         </div>
       </LabSection>

@@ -79,4 +79,23 @@ describe('<Footer> v3 colophon', () => {
     const methane = Array.from(svgs).find((s) => s.querySelectorAll('line').length === 4)
     expect(methane).toBeDefined()
   })
+
+  it('строка СВЯЗЬ — живые контакты: Telegram поддержки, телефон, почта', () => {
+    render(<Footer />)
+    const tg = screen.getByRole('link', { name: /@ximi4ka_support/ })
+    expect(tg).toHaveAttribute('href', 'https://t.me/ximi4ka_support')
+    expect(tg).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('link', { name: '+7 985 993-83-11' })).toHaveAttribute(
+      'href',
+      'tel:+79859938311',
+    )
+    expect(screen.getByRole('link', { name: 'info@ximi4ka.ru' })).toHaveAttribute(
+      'href',
+      'mailto:info@ximi4ka.ru',
+    )
+    // Слова-заглушки без ссылок больше не выводим.
+    expect(screen.queryByText('whatsapp')).toBeNull()
+    expect(screen.queryByText('phone')).toBeNull()
+    expect(screen.queryByText('email')).toBeNull()
+  })
 })

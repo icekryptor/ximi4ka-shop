@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useCart } from '@/lib/cart'
+import { SUPPORT_URL } from '@/lib/contacts'
 import { Ticker } from '@/components/ui'
 import { AccountLink } from './AccountLink'
 import { CartButton } from './CartButton'
@@ -99,7 +100,7 @@ export function Header({ headerPromoText = null, coinsEnabled = false }: HeaderP
       >
         <div
           data-testid="header-pill"
-          className="pointer-events-auto mx-auto flex w-full items-center justify-between gap-4 lg:w-fit lg:max-w-full lg:justify-start lg:gap-8 x-glass x-glass-thin rounded-full py-2.5 pl-4 pr-3 md:pl-6 md:pr-2.5"
+          className="pointer-events-auto mx-auto flex w-full items-center justify-between gap-4 lg:w-fit lg:max-w-full lg:justify-start lg:gap-6 xl:gap-8 x-glass x-glass-thin rounded-full py-2.5 pl-4 pr-3 md:pl-6 md:pr-2.5"
         >
           {/* На мобильном логотип (~199px при 1.75rem) — единственное, что
               может сжиматься: лупа, корзина и «МЕНЮ» вместе с ним не помещались
@@ -122,7 +123,7 @@ export function Header({ headerPromoText = null, coinsEnabled = false }: HeaderP
 
           <nav
             aria-label="Основная навигация"
-            className="hidden lg:flex shrink-0 items-center gap-8"
+            className="hidden lg:flex shrink-0 items-center gap-6 xl:gap-8"
           >
             {NAV.map((item) => {
               const active = isActive(pathname, item)
@@ -149,7 +150,7 @@ export function Header({ headerPromoText = null, coinsEnabled = false }: HeaderP
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {/* Иконка-лупа (до xl): раскрывает поле поиска отдельной плашкой. */}
             <button
               type="button"
@@ -171,6 +172,32 @@ export function Header({ headerPromoText = null, coinsEnabled = false }: HeaderP
                 <line x1="10.5" y1="10.5" x2="14" y2="14" strokeLinecap="round" />
               </svg>
             </button>
+
+            {/* Поддержка — чат @ximi4ka_support в Telegram. Видна всегда,
+                подпись — только там, где есть место: на мобильном рядом
+                с логотипом, корзиной и «МЕНЮ» её некуда деть (там иконка без
+                обводки, как лупа, — иначе сжимается логотип), а с lg до 1440
+                в пилюле ещё и шесть пунктов меню (с подписью она вылезала
+                за край на 1024 и 1280). */}
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Поддержка в Telegram"
+              data-testid="header-support"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full sm:border sm:border-[var(--color-lj-rule)] sm:p-2 sm:max-lg:px-3.5 min-[1440px]:px-3.5 font-lj-mono text-[length:var(--text-lj-mono-sm)] uppercase tracking-[0.06em] text-[var(--color-lj-ink)] hover:border-[var(--color-lj-brand)] hover:text-[var(--color-lj-brand)] transition-colors"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M21.94 4.3a1.2 1.2 0 0 0-1.62-1.3L2.84 9.73c-1.2.47-1.13 2.2.1 2.57l4.43 1.33 1.7 5.36c.3.95 1.5 1.24 2.2.53l2.45-2.48 4.62 3.4c.83.6 2 .15 2.21-.85zM9.8 13.78l7.9-6.97c.2-.18-.04-.48-.27-.33L7.94 12.6l.94 3.5z" />
+              </svg>
+              <span className="hidden sm:max-lg:inline min-[1440px]:inline">Поддержка</span>
+            </a>
 
             <AccountLink coinsEnabled={coinsEnabled} onBalanceChange={setCoinBalance} />
 

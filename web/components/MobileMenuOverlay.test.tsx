@@ -86,4 +86,21 @@ describe('<MobileMenuOverlay>', () => {
     rerender(<MobileMenuOverlay {...base} />)
     expect(screen.queryByText(/Химикоины/)).toBeNull()
   })
+
+  it('контакты внизу меню — живые ссылки: поддержка в Telegram, телефон, почта', () => {
+    render(<MobileMenuOverlay open onClose={() => {}} pathname="/" navItems={NAV} cartCount={0} />)
+    expect(screen.getByRole('link', { name: /поддержка/i })).toHaveAttribute(
+      'href',
+      'https://t.me/ximi4ka_support',
+    )
+    expect(screen.getByRole('link', { name: '+7 985 993-83-11' })).toHaveAttribute(
+      'href',
+      'tel:+79859938311',
+    )
+    expect(screen.getByRole('link', { name: 'info@ximi4ka.ru' })).toHaveAttribute(
+      'href',
+      'mailto:info@ximi4ka.ru',
+    )
+    expect(screen.queryByText('whatsapp')).toBeNull()
+  })
 })

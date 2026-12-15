@@ -1,9 +1,12 @@
 // Контакты магазина (предоставлены владельцем). Единственный источник для
-// JSON-LD; футер потом берёт значения отсюда же. Адрес и юрлицо не добавляем.
+// JSON-LD, шапки, футера и мобильного меню. Адрес и юрлицо не добавляем.
 export const PHONE = '+79859938311'
+/** Телефон для показа людям; ссылка — всегда tel:${PHONE}. */
+export const PHONE_DISPLAY = '+7 985 993-83-11'
 export const EMAIL = 'info@ximi4ka.ru'
 
 /** Чат поддержки в Telegram. */
+export const SUPPORT_HANDLE = '@ximi4ka_support'
 export const SUPPORT_URL = 'https://t.me/ximi4ka_support'
 
 /** Публичный Telegram-канал бренда. */

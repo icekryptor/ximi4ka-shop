@@ -286,4 +286,15 @@ describe('Header v3', () => {
     render(<Header />)
     expect(screen.getByRole('link', { name: 'Личный кабинет' })).toHaveAttribute('href', '/account')
   })
+
+  it('кнопка «Поддержка» ведёт в Telegram-чат @ximi4ka_support в новой вкладке', () => {
+    render(<Header />)
+    const pill = screen.getByTestId('header-pill')
+    const support = within(pill).getByRole('link', { name: /поддержка/i })
+    expect(support).toHaveAttribute('href', 'https://t.me/ximi4ka_support')
+    expect(support).toHaveAttribute('target', '_blank')
+    expect(support).toHaveAttribute('rel', expect.stringContaining('noopener'))
+    // Видна и на мобильном: иконка всегда, подпись — когда хватает места.
+    expect(support.className).not.toMatch(/(^|\s)hidden(\s|$)/)
+  })
 })

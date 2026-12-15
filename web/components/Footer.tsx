@@ -2,12 +2,18 @@ import Link from 'next/link'
 import { HeaderLogo } from './HeaderLogo'
 import { MoleculeMotifLJ } from '@/components/decor/MoleculeMotif.lj'
 import { ElementOfDayCell } from './ElementOfDayCell'
+import { EMAIL, PHONE, PHONE_DISPLAY, SUPPORT_HANDLE, SUPPORT_URL } from '@/lib/contacts'
 
-// Элемент колофона: обычный текст или внутренняя ссылка.
-type ColophonItem = string | { label: string; href: string }
+// Элемент колофона: обычный текст, внутренняя ссылка или внешняя (external:
+// t.me, tel:, mailto: — обычный <a>, Telegram — в новой вкладке).
+type ColophonItem = string | { label: string; href: string; external?: 'tab' | 'same' }
 
 const ROW_OT: ColophonItem[] = ['Химичка', 'с 2023', 'Москва', '161 опыт', '⌀ 4.9/5']
-const ROW_SVYAZ: ColophonItem[] = ['telegram', 'whatsapp', 'phone', 'email']
+const ROW_SVYAZ: ColophonItem[] = [
+  { label: `поддержка в telegram ${SUPPORT_HANDLE}`, href: SUPPORT_URL, external: 'tab' },
+  { label: PHONE_DISPLAY, href: `tel:${PHONE}`, external: 'same' },
+  { label: EMAIL, href: `mailto:${EMAIL}`, external: 'same' },
+]
 const ROW_STRANITSY: ColophonItem[] = [
   'каталог',
   { label: 'оптом', href: '/opt' },
@@ -22,6 +28,9 @@ const ROW_STRANITSY: ColophonItem[] = [
   { label: 'политика конфиденциальности', href: '/policy' },
   { label: 'сертификаты', href: '/cert' },
 ]
+
+const LINK_CLASS =
+  'inline-flex min-h-6 items-center hover:text-[var(--color-lj-brand-deep)] underline-offset-4 hover:underline'
 
 interface ColophonRowProps {
   label: string
@@ -42,11 +51,18 @@ function ColophonRow({ label, items, className = '' }: ColophonRowProps) {
             <span key={`${label}-${i}`} className="inline-flex items-center gap-3">
               {typeof item === 'string' ? (
                 item
-              ) : (
-                <Link
+              ) : item.external ? (
+                <a
                   href={item.href}
-                  className="inline-flex min-h-6 items-center hover:text-[var(--color-lj-brand-deep)] underline-offset-4 hover:underline"
+                  {...(item.external === 'tab'
+                    ? { target: '_blank', rel: 'noopener noreferrer' }
+                    : {})}
+                  className={LINK_CLASS}
                 >
+                  {item.label}
+                </a>
+              ) : (
+                <Link href={item.href} className={LINK_CLASS}>
                   {item.label}
                 </Link>
               )}
