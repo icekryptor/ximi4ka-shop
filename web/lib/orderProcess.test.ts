@@ -97,8 +97,14 @@ describe('ORDER_STEPS', () => {
     }
   })
 
-  it('шаг 3 говорит про отправку в течение суток', () => {
-    expect(ORDER_STEPS[2].summary).toMatch(/в течение суток/)
+  it('шаг 3 называет время сборки, отправки в СДЭК и выходной', () => {
+    const text = [ORDER_STEPS[2].summary, ...ORDER_STEPS[2].details].join(' ')
+    expect(text).toMatch(/до 20:00/)
+    expect(text).toMatch(/после 20:00/)
+    expect(text).toMatch(/до 21:00/)
+    expect(text).toMatch(/СДЭК/)
+    expect(text).toMatch(/воскресенье/i)
+    expect(text).toMatch(/в понедельник до 21:00/)
   })
 
   it('четыре скриншота: два у шага 1, два у шага 2', () => {

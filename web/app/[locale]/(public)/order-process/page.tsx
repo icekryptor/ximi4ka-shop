@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return buildMetadata({
     title: `${PAGE_TITLE} — Химичка`,
     metaDescription:
-      'Как оформить заказ, оплатить и получить: условия бесплатной доставки в Россию, Беларусь и страны ЕАЭС, отправка в течение суток и сроки СДЭК по регионам.',
+      'Как оформить заказ, оплатить и получить: условия бесплатной доставки в Россию, Беларусь и страны ЕАЭС, часы отправки в СДЭК и сроки по регионам.',
     pathname: orderProcessPath(locale),
     type: 'website',
     locale,
