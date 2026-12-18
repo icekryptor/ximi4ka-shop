@@ -113,6 +113,19 @@ export class SiteSettings {
   @Column({ type: 'boolean', name: 'roulette_enabled', default: false })
   rouletteEnabled!: boolean
 
+  // Бонус за отзыв в Яндексе: выключатель (по умолчанию выключен) и ссылка на форму
+  // отзыва. Пустая ссылка скрывает блок; админский роут пускает только https на yandex.ru.
+  @Column({ type: 'boolean', name: 'review_bonus_enabled', default: false })
+  reviewBonusEnabled!: boolean
+
+  @Column({
+    type: 'varchar',
+    length: 500,
+    name: 'review_bonus_yandex_url',
+    default: 'https://reviews.yandex.ru/shop/ximi4ka.ru',
+  })
+  reviewBonusYandexUrl!: string
+
   // --- Marketing (homepage redesign) ---
   // Free-text promo strip rendered in the site header. Null hides the strip.
   @Column({ type: 'text', name: 'header_promo_text', nullable: true })
