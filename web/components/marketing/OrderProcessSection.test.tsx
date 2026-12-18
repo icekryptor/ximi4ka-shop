@@ -10,7 +10,7 @@ describe('<OrderProcessSection>', () => {
     expect(steps).toHaveLength(4)
     expect(steps[0]).toHaveTextContent('01')
     expect(steps[0]).toHaveTextContent('Соберите корзину, оформите заказ и оплатите')
-    expect(steps[2]).toHaveTextContent('Отправляем в течение суток')
+    expect(steps[2]).toHaveTextContent('Собираем и передаём в СДЭК')
     expect(steps[3]).toHaveTextContent('Средние сроки доставки СДЭК')
   })
 
