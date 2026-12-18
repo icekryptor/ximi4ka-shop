@@ -34,6 +34,7 @@ import { publicOrdersRouter } from './routes/public/orders.js'
 import { createPublicRouletteRouter } from './routes/public/roulette.js'
 import { adminOrdersRouter } from './routes/admin/orders.js'
 import { adminCustomersRouter } from './routes/admin/customers.js'
+import { adminReviewBonusRouter } from './routes/admin/reviewBonus.js'
 import { adminStatsRouter } from './routes/admin/stats.js'
 import { adminTrafficRouter } from './routes/admin/traffic.js'
 import { adminPartnersRouter } from './routes/admin/partners.js'
@@ -177,6 +178,7 @@ export function createApp(): Express {
   app.use('/api/public/roulette', createPublicRouletteRouter())
   app.use('/api/admin/orders', adminOrdersRouter)
   app.use('/api/admin/customers', adminCustomersRouter)
+  app.use('/api/admin/review-bonus', adminReviewBonusRouter)
   app.use('/api/admin/stats', adminStatsRouter)
   app.use('/api/admin/traffic', adminTrafficRouter)
   app.use('/api/admin/partners', adminPartnersRouter)
