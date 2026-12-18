@@ -54,7 +54,7 @@ async function sendDecisionMail(msg: MailMessage): Promise<void> {
 }
 
 function webOrigin(): string {
-  return process.env.WEB_ORIGIN ?? ''
+  return (process.env.WEB_ORIGIN ?? '').replace(/\/+$/, '')
 }
 
 adminReviewBonusRouter.get('/', async (req, res, next) => {

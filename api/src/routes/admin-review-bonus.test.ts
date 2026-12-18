@@ -45,6 +45,7 @@ describe('админка: заявки на бонус за отзыв', () => {
   afterEach(() => {
     setMailerForTests(null)
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   const repo = () => AppDataSource.getRepository(Customer)
@@ -213,6 +214,15 @@ describe('админка: заявки на бонус за отзыв', () => {
         subject: '500 химикоинов за отзыв начислены',
       })
       expect(mailer.sent[0].text).toContain('на балансе сейчас 500')
+    })
+
+    it('WEB_ORIGIN со слешем на конце — ссылка в письме без двойного слеша', async () => {
+      vi.stubEnv('WEB_ORIGIN', 'https://shop.test/')
+      const c = await mkCustomer({ email: 'a@test.local' })
+      expect((await approve(await mkClaim(c.id))).status).toBe(200)
+      expect(mailer.sent).toHaveLength(1)
+      expect(mailer.sent[0].text).toContain('https://shop.test/catalog')
+      expect(mailer.sent[0].text).not.toContain('//catalog')
     })
 
     it('два параллельных подтверждения: оба 200, одна запись журнала, одно письмо', async () => {

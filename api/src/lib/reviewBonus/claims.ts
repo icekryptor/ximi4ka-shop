@@ -228,6 +228,10 @@ export async function approveReviewBonusClaim(
     throw conflict('not_pending', 'Заявка уже отклонена')
   }
   const customerId = locked.customer_id
+  // Строку покупателя — до проверки журнала (порядок как у слияния: заявки, потом
+  // покупатели): иначе параллельное слияние успеет перенести сюда review_bonus между
+  // проверкой и начислением.
+  await em.query('SELECT 1 FROM customers WHERE id = $1 FOR UPDATE', [customerId])
 
   const existing: { id: string }[] = await em.query(
     `SELECT id FROM coin_transactions
@@ -292,4 +296,39 @@ export async function rejectReviewBonusClaim(
     [claimId, adminUserId, reason],
   )
   return { claim: await readAdminClaim(em, claimId), changed: true, balance: null }
+}
+
+// ---------------------------------------------------------------------------
+// Слияние аккаунтов (спека «Слияние аккаунтов»), по образцу mergeRouletteSpins.
+
+const STATUS_RANK: Record<ReviewBonusStatus, number> = { approved: 2, pending: 1, rejected: 0 }
+
+// Заявка только у удаляемого — переезжает к оставшемуся. У обоих — выживает лучший
+// статус (approved > pending > rejected), при равенстве — заявка оставшегося; вторая
+// удаляется. Выжившая approved удаляемого приносит свой coin_transaction_id — второго
+// начисления не будет (журнал переносит mergeCustomers). Две approved — оба начисления
+// честные, химикоины не снимаем. Вызывать внутри транзакции слияния, до удаления drop.
+export async function mergeReviewBonusClaims(
+  em: EntityManager,
+  keepId: string,
+  dropId: string,
+): Promise<void> {
+  const rows: { id: string; customer_id: string; status: ReviewBonusStatus }[] = await em.query(
+    `SELECT id, customer_id, status FROM review_bonus_claims
+      WHERE customer_id IN ($1, $2) AND platform = $3 ORDER BY id FOR UPDATE`,
+    [keepId, dropId, REVIEW_BONUS_PLATFORM],
+  )
+  const keep = rows.find((r) => r.customer_id === keepId)
+  const drop = rows.find((r) => r.customer_id === dropId)
+  if (!drop) return
+  const dropWins = !keep || STATUS_RANK[drop.status] > STATUS_RANK[keep.status]
+  const loser = dropWins ? keep : drop
+  // Сначала удаляем проигравшую — иначе перенос столкнётся с UQ (customer_id, platform).
+  if (loser) await em.query('DELETE FROM review_bonus_claims WHERE id = $1', [loser.id])
+  if (dropWins) {
+    await em.query(
+      'UPDATE review_bonus_claims SET customer_id = $1, updated_at = now() WHERE id = $2',
+      [keepId, drop.id],
+    )
+  }
 }
