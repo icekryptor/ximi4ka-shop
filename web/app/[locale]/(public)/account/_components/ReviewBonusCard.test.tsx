@@ -126,6 +126,31 @@ describe('ReviewBonusCard', () => {
     expect(screen.queryByRole('link')).toBeNull()
   })
 
+  it('approved при eligible=false (заказ отменён позже): показано «Спасибо»', async () => {
+    getReviewBonus.mockResolvedValue(state({ status: 'approved', eligible: false }))
+    render(<ReviewBonusCard bonus={BONUS} />)
+    expect(
+      await screen.findByText('Спасибо за отзыв! 500 химикоинов начислены.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Станет доступно/)).toBeNull()
+  })
+
+  it('pending при eligible=false: показано состояние проверки', async () => {
+    getReviewBonus.mockResolvedValue(
+      state({ status: 'pending', eligible: false, proof: 'Иван П.' }),
+    )
+    render(<ReviewBonusCard bonus={BONUS} />)
+    expect(await screen.findByText(/Проверяем отзыв/)).toBeInTheDocument()
+    expect(screen.queryByText(/Станет доступно/)).toBeNull()
+  })
+
+  it('rejected при eligible=false: только пояснение, без формы', async () => {
+    getReviewBonus.mockResolvedValue(state({ status: 'rejected', eligible: false }))
+    render(<ReviewBonusCard bonus={BONUS} />)
+    expect(await screen.findByText(/Станет доступно/)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
   it('404 review_bonus_disabled: «сейчас недоступен»', async () => {
     getReviewBonus.mockRejectedValue(new ApiError(404, 'review_bonus_disabled', 'off'))
     render(<ReviewBonusCard bonus={BONUS} />)
@@ -148,8 +173,59 @@ describe('ReviewBonusCard', () => {
     const input = await screen.findByLabelText(/Имя, под которым/)
     fireEvent.change(input, { target: { value: 'Иван П.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Отправить на проверку' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Слишком часто')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Слишком много попыток. Попробуйте через минуту.',
+    )
     expect(screen.getByLabelText(/Имя, под которым/)).toHaveValue('Иван П.')
+  })
+
+  async function submitWith(err: unknown) {
+    getReviewBonus.mockResolvedValue(state())
+    submitReviewBonus.mockRejectedValue(err)
+    render(<ReviewBonusCard bonus={BONUS} />)
+    fireEvent.change(await screen.findByLabelText(/Имя, под которым/), {
+      target: { value: 'Иван П.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить на проверку' }))
+  }
+
+  it('сетевая ошибка: русский текст, без «Failed to fetch»', async () => {
+    await submitWith(new TypeError('Failed to fetch'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Не удалось отправить. Попробуйте ещё раз.')
+    expect(alert.textContent).not.toMatch(/Failed to fetch/)
+    expect(screen.getByLabelText(/Имя, под которым/)).toHaveValue('Иван П.')
+  })
+
+  it('400: подсказка про длину', async () => {
+    await submitWith(new ApiError(400, 'validation', 'Invalid request body'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Проверьте, что вы указали: от 2 до 300 символов.')
+    expect(alert.textContent).not.toMatch(/Invalid/)
+  })
+
+  it('no_paid_order и review_bonus_disabled: свои тексты', async () => {
+    await submitWith(new ApiError(403, 'no_paid_order', 'x'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Бонус доступен после первого оплаченного заказа.',
+    )
+    cleanup()
+    await submitWith(new ApiError(404, 'review_bonus_disabled', 'x'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Бонус за отзыв сейчас недоступен.')
+  })
+
+  it('409: без ошибки, карточка перечитывается и показывает approved', async () => {
+    getReviewBonus.mockResolvedValueOnce(state())
+    getReviewBonus.mockResolvedValue(state({ status: 'approved' }))
+    submitReviewBonus.mockRejectedValue(new ApiError(409, 'already_approved', 'x'))
+    render(<ReviewBonusCard bonus={BONUS} />)
+    fireEvent.change(await screen.findByLabelText(/Имя, под которым/), {
+      target: { value: 'Иван П.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить на проверку' }))
+    expect(await screen.findByText(/Спасибо за отзыв/)).toBeInTheDocument()
+    expect(getReviewBonus).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('ни в одном состоянии нет слов про звёзды, оценки и положительность', async () => {

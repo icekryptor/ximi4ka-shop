@@ -47,6 +47,18 @@ describe('<ReviewBonusActions>', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled())
   })
 
+  it('после успеха кнопки остаются неактивными, повторный клик не шлёт запрос', async () => {
+    approve.mockResolvedValue({})
+    render(<ReviewBonusActions id="r1" />)
+    const btn = screen.getByRole('button', { name: 'Подтвердить' })
+    fireEvent.click(btn)
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(btn).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Отклонить' })).toBeDisabled()
+    fireEvent.click(btn)
+    expect(approve).toHaveBeenCalledTimes(1)
+  })
+
   it('«Отклонить» раскрывает причину; обрезанная причина уходит в API', async () => {
     reject.mockResolvedValue({})
     render(<ReviewBonusActions id="r1" />)

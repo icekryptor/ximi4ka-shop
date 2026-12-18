@@ -14,6 +14,17 @@ const LINK_BUTTON_CLASS =
 const INPUT_CLASS =
   'w-full rounded-[0.75rem] border border-[var(--color-lj-rule)] bg-white px-4 py-2.5 text-base text-[var(--color-lj-ink)]'
 
+function submitErrorText(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'no_paid_order') return 'Бонус доступен после первого оплаченного заказа.'
+    if (err.code === 'review_bonus_disabled') return 'Бонус за отзыв сейчас недоступен.'
+    if (err.code === 'rate_limited' || err.status === 429)
+      return 'Слишком много попыток. Попробуйте через минуту.'
+    if (err.status === 400) return 'Проверьте, что вы указали: от 2 до 300 символов.'
+  }
+  return 'Не удалось отправить. Попробуйте ещё раз.'
+}
+
 interface Props {
   bonus: PublicReviewBonus
 }
@@ -74,7 +85,12 @@ export function ReviewBonusCard({ bonus }: Props) {
       setProof(next.proof ?? proof)
       setEditing(false)
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Не удалось отправить. Попробуйте позже.')
+      if (err instanceof ApiError && (err.code === 'already_approved' || err.status === 409)) {
+        // Уже подтверждено: перечитываем состояние, карточка переключится на «Спасибо».
+        await load()
+      } else {
+        setSubmitError(submitErrorText(err))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -142,11 +158,7 @@ export function ReviewBonusCard({ bonus }: Props) {
   )
 
   let body: React.ReactNode
-  if (!data.eligible) {
-    body = (
-      <p className="m-0 text-sm opacity-70">Станет доступно после первого оплаченного заказа.</p>
-    )
-  } else if (data.status === 'approved') {
+  if (data.status === 'approved') {
     body = <p className="m-0">Спасибо за отзыв! {data.coins} химикоинов начислены.</p>
   } else if (data.status === 'pending') {
     body = (
@@ -169,6 +181,10 @@ export function ReviewBonusCard({ bonus }: Props) {
           </div>
         )}
       </>
+    )
+  } else if (!data.eligible) {
+    body = (
+      <p className="m-0 text-sm opacity-70">Станет доступно после первого оплаченного заказа.</p>
     )
   } else {
     body = (

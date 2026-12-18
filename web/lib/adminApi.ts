@@ -13,7 +13,7 @@ import type {
   Product,
   ProductCategory,
 } from '@ximi4ka-shop/shared'
-import type { AdminReviewBonusClaim, AdminReviewBonusPage } from '@ximi4ka-shop/shared/types/coins'
+import type { AdminReviewBonusClaim } from '@ximi4ka-shop/shared/types/coins'
 import { ApiError, type Paginated } from './api'
 
 // Admin API client. Mirrors the public client in api.ts but:
@@ -726,19 +726,6 @@ export async function adminAdjustCoins(
 }
 
 // --- бонус за отзыв в Яндексе ---
-
-export async function adminListReviewBonus(
-  opts: { status?: 'pending' | 'approved' | 'rejected'; page?: number } = {},
-): Promise<AdminReviewBonusPage> {
-  const params = new URLSearchParams()
-  if (opts.status) params.set('status', opts.status)
-  if (opts.page != null) params.set('page', String(opts.page))
-  const qs = params.toString()
-  const body = await authedRequest<{ data: AdminReviewBonusPage }>(
-    `/api/admin/review-bonus${qs ? `?${qs}` : ''}`,
-  )
-  return body.data
-}
 
 export async function adminReviewBonusCount(): Promise<{ pending: number }> {
   const body = await authedRequest<{ data: { pending: number } }>(`/api/admin/review-bonus/count`)

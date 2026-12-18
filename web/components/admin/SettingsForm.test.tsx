@@ -339,6 +339,13 @@ describe('SettingsForm', () => {
     })
   })
 
+  it('Бонус за отзыв: поле ссылки не type=url (нативный пузырь не глушит русскую ошибку)', () => {
+    render(<SettingsForm initial={baseSettings} />)
+    const input = screen.getByLabelText('Ссылка на отзывы в Яндексе')
+    expect(input).not.toHaveAttribute('type', 'url')
+    expect(input).toHaveAttribute('inputmode', 'url')
+  })
+
   it.each(['https://evil.example', 'http://yandex.ru/x', 'https://notyandex.ru', 'не ссылка'])(
     'Бонус за отзыв: ссылка «%s» — ошибка, сохранение не уходит',
     async (value) => {

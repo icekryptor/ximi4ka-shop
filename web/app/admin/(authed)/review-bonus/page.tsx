@@ -109,7 +109,7 @@ async function ReviewBonusContent({ searchParams }: { searchParams?: Promise<Sea
         <table className="w-full text-sm">
           <thead className="bg-brand-bg-soft text-brand-text-secondary text-left">
             <tr>
-              <th className="px-4 py-3 font-medium">Подана</th>
+              <th className="px-4 py-3 font-medium">Обновлена</th>
               <th className="px-4 py-3 font-medium">Покупатель</th>
               <th className="px-4 py-3 font-medium">Что прислал</th>
               <th className="px-4 py-3 font-medium">Действия</th>
@@ -133,7 +133,12 @@ async function ReviewBonusContent({ searchParams }: { searchParams?: Promise<Sea
                 return (
                   <tr key={c.id} className="border-t border-brand-border align-top">
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {dateFmt.format(new Date(c.createdAt))}
+                      {dateFmt.format(new Date(c.updatedAt))}
+                      {c.createdAt !== c.updatedAt && (
+                        <div className="text-xs text-brand-text-secondary">
+                          подана {dateFmt.format(new Date(c.createdAt))}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Link

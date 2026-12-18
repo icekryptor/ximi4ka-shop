@@ -494,7 +494,8 @@ export function SettingsForm({ initial }: Props) {
         <Field label="Ссылка на отзывы в Яндексе" htmlFor="review-bonus-url">
           <input
             id="review-bonus-url"
-            type="url"
+            type="text"
+            inputMode="url"
             value={reviewBonusYandexUrl}
             onChange={(e) => setReviewBonusYandexUrl(e.target.value)}
             placeholder="https://yandex.ru/maps/org/.../reviews"

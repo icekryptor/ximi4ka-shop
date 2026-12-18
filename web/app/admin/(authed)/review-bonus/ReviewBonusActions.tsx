@@ -11,16 +11,19 @@ export function ReviewBonusActions({ id }: { id: string }) {
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  // После успеха кнопки заблокированы до перерисовки: router.refresh() уберёт строку.
+  const [done, setDone] = useState(false)
   const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function run(action: () => Promise<unknown>) {
-    if (inFlight.current) return
+    if (inFlight.current || done) return
     inFlight.current = true
     setBusy(true)
     setError(null)
     try {
       await action()
+      setDone(true)
       router.refresh()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Не удалось выполнить действие')
@@ -37,7 +40,7 @@ export function ReviewBonusActions({ id }: { id: string }) {
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || done}
           onClick={() => run(() => adminApproveReviewBonus(id))}
           className={`${btn} bg-brand text-white hover:bg-brand-dark`}
         >
@@ -45,7 +48,7 @@ export function ReviewBonusActions({ id }: { id: string }) {
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || done}
           onClick={() => setRejecting(true)}
           className={`${btn} bg-white border border-brand-border text-brand-text-secondary hover:bg-brand-bg-soft`}
         >
@@ -67,7 +70,7 @@ export function ReviewBonusActions({ id }: { id: string }) {
           />
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || done}
             onClick={() => run(() => adminRejectReviewBonus(id, reason.trim() || null))}
             className={`${btn} bg-red-600 text-white hover:bg-red-700`}
           >
