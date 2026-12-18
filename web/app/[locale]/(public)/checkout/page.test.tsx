@@ -1192,8 +1192,8 @@ describe('/checkout page', () => {
   })
 
   describe('отказ сервера по ловушке и лимиту', () => {
-    function errorResponse(status: number, code: string, message: string) {
-      return new Response(JSON.stringify({ error: { code, message } }), { status })
+    function errorResponse(status: number, code: string, message: string, details?: unknown) {
+      return new Response(JSON.stringify({ error: { code, message, details } }), { status })
     }
 
     it('bot_suspected: поле очищается, текст без дубля, повтор уходит без ловушки', async () => {
@@ -1230,7 +1230,28 @@ describe('/checkout page', () => {
       expect(JSON.parse(init.body as string)).not.toHaveProperty('hp_check')
     })
 
-    it('rate_limited: понятный текст вместо «Слишком много запросов»', async () => {
+    it('rate_limited: сколько ждать — из ответа сервера, и совет сменить сеть', async () => {
+      mapMock.available = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          errorResponse(429, 'rate_limited', 'Слишком много запросов', { retryAfterSec: 37 * 60 }),
+        ),
+      )
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+
+      submit()
+
+      expect(
+        await screen.findByText(
+          /слишком много попыток оформить заказ.*попробуйте через 37 минут.*другую сеть/i,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('rate_limited без срока от сервера: «попробуйте позже», без выдуманных минут', async () => {
       mapMock.available = false
       vi.stubGlobal(
         'fetch',
@@ -1242,9 +1263,9 @@ describe('/checkout page', () => {
 
       submit()
 
-      expect(
-        await screen.findByText(/слишком много попыток оформить заказ.*подождите несколько минут/i),
-      ).toBeInTheDocument()
+      const alert = await screen.findByText(/слишком много попыток оформить заказ/i)
+      expect(alert).toHaveTextContent(/попробуйте позже/i)
+      expect(alert).not.toHaveTextContent(/минут/i)
     })
 
     it('delivery_unavailable: СДЭК отказал в тарифе уже при оформлении — текст сервера', async () => {
