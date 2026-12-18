@@ -26,6 +26,7 @@ import {
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { ApiError, quoteShipping, submitCheckout, type ShippingQuoteResponse } from '@/lib/api'
 import { formatRub } from '@/lib/stockLabel'
+import { rateLimitWaitText } from '@/lib/rateLimitWait'
 import { METRIKA_GOALS, reachGoal, rememberPendingPurchase } from '@/lib/metrika'
 import { rememberRouletteOutcome } from '@/lib/rouletteOutcome'
 import { CdekDelivery } from '@/components/checkout/CdekDelivery'
@@ -372,8 +373,13 @@ export default function CheckoutPage() {
           setTrap('')
           setServerError(`${err.message}.`)
         } else if (err.code === 'rate_limited') {
+          // Лимит считается по IP: за одним адресом мобильного оператора бывает много
+          // покупателей, поэтому подсказываем сменить сеть, а не только ждать.
+          const wait = rateLimitWaitText(err.details)
           setServerError(
-            'Слишком много попыток оформить заказ. Подождите несколько минут и попробуйте снова.',
+            `Слишком много попыток оформить заказ с вашего интернет-адреса. Попробуйте ${
+              wait ?? 'позже'
+            } или переключитесь на другую сеть (например, с мобильного интернета на Wi‑Fi).`,
           )
         } else if (err.code === 'promo_invalid') {
           // Сервер не знает код (список разошёлся с витриной): снимаем скидку,
