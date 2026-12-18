@@ -411,10 +411,14 @@ describe('ProductCard images behavior', () => {
   })
 
   describe('фото без фона из админки', () => {
-    const renderWith = (slug: string, image: { url: string; transparent: boolean | null }) =>
+    const renderWith = (
+      slug: string,
+      image: { url: string; transparent: boolean | null },
+      sku: string = baseProduct.sku,
+    ) =>
       render(
         <ProductCard
-          product={{ ...baseProduct, slug }}
+          product={{ ...baseProduct, slug, sku }}
           stats={stats}
           statMaxes={statMaxes}
           images={[{ id: 'i1', productId: 'p1', alt: '', sortOrder: 0, ...image }]}
@@ -454,13 +458,62 @@ describe('ProductCard images behavior', () => {
       expect(srcOf(photoOf(container))).toContain('/img/kits/vse-tri-nabora.webp')
     })
 
-    it('фото с фоном и статичного нет — фото в белой рамке', () => {
-      const { container } = renderWith('zapas-vseh-reaktivov', {
-        url: '/uploads/2026/11/reg2.png',
+    it('комбо без статичного фото: фото из админки по правилам набора, даже если флаг не проставлен', () => {
+      for (const transparent of [false, null]) {
+        const { container, unmount } = renderWith(
+          'zapas-vseh-reaktivov',
+          { url: '/uploads/2026/11/reg2.png', transparent },
+          'RRR',
+        )
+        const photo = photoOf(container)
+        expect(srcOf(photo)).toContain('/uploads/2026/11/reg2.png')
+        expect(photo).toHaveClass('object-contain')
+        expect(photo.parentElement).not.toHaveClass('x-cut')
+        expect(photo.parentElement).not.toHaveClass('bg-white')
+        unmount()
+      }
+    })
+
+    it('комбо «Запас реактивов» узнаётся по артикулу, а не по слагу', () => {
+      const { container } = render(
+        <ProductCard
+          product={{ ...baseProduct, slug: 'novyi-slug-zapasa', sku: 'RRR1' }}
+          stats={stats}
+          statMaxes={statMaxes}
+          images={[
+            {
+              id: 'i1',
+              productId: 'p1',
+              alt: '',
+              sortOrder: 0,
+              url: '/uploads/z.png',
+              transparent: null,
+            },
+          ]}
+        />,
+      )
+      const photo = photoOf(container)
+      expect(photo).toHaveClass('object-contain')
+      expect(photo.parentElement).not.toHaveClass('bg-white')
+    })
+
+    it('«Запас реактивов по 1 шт» узнаётся по слагу при любом артикуле (на проде RR1)', () => {
+      const { container } = renderWith(
+        'zapas-reaktivov-1',
+        { url: '/uploads/2026/12/vse.png', transparent: null },
+        'RR1',
+      )
+      const photo = photoOf(container)
+      expect(photo).toHaveClass('object-contain')
+      expect(photo.parentElement).not.toHaveClass('bg-white')
+    })
+
+    it('обычный товар с фото с фоном — в белой рамке', () => {
+      const { container } = renderWith('hlorid-bariya', {
+        url: '/uploads/reagents/hlorid-bariya.webp',
         transparent: false,
       })
       const photo = photoOf(container)
-      expect(srcOf(photo)).toContain('/uploads/2026/11/reg2.png')
       expect(photo).toHaveClass('object-cover')
       expect(photo.parentElement).toHaveClass('x-cut', 'bg-white')
     })
