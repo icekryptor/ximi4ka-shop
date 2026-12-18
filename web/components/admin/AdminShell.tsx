@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { adminReviewBonusCount } from '@/lib/adminApi'
 import {
   ADMIN_API_URL_CLIENT,
   readCsrfTokenFromDocument,
@@ -20,6 +21,8 @@ interface NavItem {
   exact?: boolean
   /** Раздел только для роли admin (API закрыт для остальных, здесь лишь прячем пункт). */
   adminOnly?: boolean
+  /** Показать число заявок, ждущих проверки. */
+  badge?: boolean
 }
 
 const NAV: NavItem[] = [
@@ -32,6 +35,7 @@ const NAV: NavItem[] = [
   { href: '/admin/orders', label: 'Заказы', adminOnly: true },
   { href: '/admin/customers', label: 'Покупатели', adminOnly: true },
   { href: '/admin/partners', label: 'Партнёры', adminOnly: true },
+  { href: '/admin/review-bonus', label: 'Отзывы за химикоины', adminOnly: true, badge: true },
   { href: '/admin/redirects', label: 'Редиректы' },
   { href: '/admin/media', label: 'Медиа' },
   { href: '/admin/design-system', label: 'Дизайн-система' },
@@ -48,6 +52,22 @@ export function AdminShell({ admin, children }: Props) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, setLoggingOut] = useState(false)
+  const [pendingReviews, setPendingReviews] = useState(0)
+  const isAdmin = admin.role === 'admin'
+
+  // Счётчик — подсказка: ошибка запроса просто оставляет пункт без числа.
+  useEffect(() => {
+    if (!isAdmin) return
+    let cancelled = false
+    adminReviewBonusCount()
+      .then((r) => {
+        if (!cancelled) setPendingReviews(r.pending)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin])
 
   async function handleLogout() {
     if (loggingOut) return
@@ -93,6 +113,11 @@ export function AdminShell({ admin, children }: Props) {
                     }
                   >
                     {item.label}
+                    {item.badge && pendingReviews > 0 ? (
+                      <span className="ml-2 inline-block min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs font-semibold text-white">
+                        {pendingReviews}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               )
