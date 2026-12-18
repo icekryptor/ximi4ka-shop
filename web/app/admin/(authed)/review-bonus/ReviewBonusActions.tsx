@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { notifyReviewBonusChanged } from '@/lib/reviewBonusEvents'
 import { adminApproveReviewBonus, adminRejectReviewBonus, ApiError } from '@/lib/adminApi'
 
 // Действия над заявкой в очереди. После успеха страница перечитывается: заявка уходит из «Ждут проверки».
@@ -24,6 +25,7 @@ export function ReviewBonusActions({ id }: { id: string }) {
     try {
       await action()
       setDone(true)
+      notifyReviewBonusChanged()
       router.refresh()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Не удалось выполнить действие')

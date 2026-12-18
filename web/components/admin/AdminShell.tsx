@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { adminReviewBonusCount } from '@/lib/adminApi'
+import { REVIEW_BONUS_CHANGED } from '@/lib/reviewBonusEvents'
 import {
   ADMIN_API_URL_CLIENT,
   readCsrfTokenFromDocument,
@@ -59,13 +60,19 @@ export function AdminShell({ admin, children }: Props) {
   useEffect(() => {
     if (!isAdmin) return
     let cancelled = false
-    adminReviewBonusCount()
-      .then((r) => {
-        if (!cancelled) setPendingReviews(r.pending)
-      })
-      .catch(() => {})
+    const load = () => {
+      adminReviewBonusCount()
+        .then((r) => {
+          if (!cancelled) setPendingReviews(r.pending)
+        })
+        .catch(() => {})
+    }
+    load()
+    // Подтверждение/отклонение заявки сообщает событием, что число изменилось.
+    window.addEventListener(REVIEW_BONUS_CHANGED, load)
     return () => {
       cancelled = true
+      window.removeEventListener(REVIEW_BONUS_CHANGED, load)
     }
   }, [isAdmin])
 

@@ -221,8 +221,8 @@ describe('админка: заявки на бонус за отзыв', () => {
       const c = await mkCustomer({ email: 'a@test.local' })
       expect((await approve(await mkClaim(c.id))).status).toBe(200)
       expect(mailer.sent).toHaveLength(1)
-      expect(mailer.sent[0].text).toContain('https://shop.test/catalog')
-      expect(mailer.sent[0].text).not.toContain('//catalog')
+      expect(mailer.sent[0].text).toContain('https://shop.test/account')
+      expect(mailer.sent[0].text).not.toContain('//account')
     })
 
     it('два параллельных подтверждения: оба 200, одна запись журнала, одно письмо', async () => {

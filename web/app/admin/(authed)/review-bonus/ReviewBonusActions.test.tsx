@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ApiError } from '@/lib/api'
 
@@ -17,12 +17,34 @@ vi.mock('@/lib/adminApi', async () => {
 })
 
 import { ReviewBonusActions } from './ReviewBonusActions'
+import { REVIEW_BONUS_CHANGED } from '@/lib/reviewBonusEvents'
+
+const changed = vi.fn()
 
 describe('<ReviewBonusActions>', () => {
   beforeEach(() => {
     approve.mockReset()
     reject.mockReset()
     refresh.mockClear()
+    changed.mockClear()
+    window.addEventListener(REVIEW_BONUS_CHANGED, changed)
+  })
+
+  afterEach(() => {
+    window.removeEventListener(REVIEW_BONUS_CHANGED, changed)
+  })
+
+  it('успех подтверждения и отклонения шлёт событие для счётчика меню', async () => {
+    approve.mockResolvedValue({})
+    const { unmount } = render(<ReviewBonusActions id="r1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }))
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
+    unmount()
+    reject.mockResolvedValue({})
+    render(<ReviewBonusActions id="r2" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Отклонить' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Отклонить заявку' }))
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(2))
   })
 
   it('«Подтвердить» вызывает API и обновляет страницу', async () => {
@@ -91,6 +113,7 @@ describe('<ReviewBonusActions>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Заявка уже обработана')
     expect(refresh).not.toHaveBeenCalled()
+    expect(changed).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Подтвердить' })).toBeEnabled()
   })
 })

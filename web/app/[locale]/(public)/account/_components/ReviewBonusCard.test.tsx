@@ -200,7 +200,7 @@ describe('ReviewBonusCard', () => {
   it('400: подсказка про длину', async () => {
     await submitWith(new ApiError(400, 'validation', 'Invalid request body'))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Проверьте, что вы указали: от 2 до 300 символов.')
+    expect(alert).toHaveTextContent('Укажите от 2 до 300 символов.')
     expect(alert.textContent).not.toMatch(/Invalid/)
   })
 

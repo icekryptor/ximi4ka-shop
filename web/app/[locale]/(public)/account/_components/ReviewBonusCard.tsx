@@ -20,7 +20,7 @@ function submitErrorText(err: unknown): string {
     if (err.code === 'review_bonus_disabled') return 'Бонус за отзыв сейчас недоступен.'
     if (err.code === 'rate_limited' || err.status === 429)
       return 'Слишком много попыток. Попробуйте через минуту.'
-    if (err.status === 400) return 'Проверьте, что вы указали: от 2 до 300 символов.'
+    if (err.status === 400) return 'Укажите от 2 до 300 символов.'
   }
   return 'Не удалось отправить. Попробуйте ещё раз.'
 }

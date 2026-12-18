@@ -54,14 +54,14 @@ export function reviewBonusApprovedEmail(input: {
 }): MailMessage {
   const { to, webOrigin, coins, balance } = input
   const subject = `${coins} химикоинов за отзыв начислены`
-  const catalog = `${webOrigin}/catalog`
+  const account = `${webOrigin}/account`
   const thanks = `Спасибо за отзыв о Химичке в Яндексе! Мы начислили ${coins} химикоинов, на балансе сейчас ${balance}.`
-  const spend = 'Химикоины можно потратить на наборы и реактивы:'
+  const balanceNote = 'Баланс и историю операций видно в личном кабинете:'
   return {
     to,
     subject,
-    text: [thanks, `${spend} ${catalog}`, '', ...FOOTER_TEXT].join('\n'),
-    html: layout(subject, [escapeHtml(thanks), `${escapeHtml(spend)} ${link(catalog)}`]),
+    text: [thanks, `${balanceNote} ${account}`, '', ...FOOTER_TEXT].join('\n'),
+    html: layout(subject, [escapeHtml(thanks), `${escapeHtml(balanceNote)} ${link(account)}`]),
     headers: HEADERS,
   }
 }

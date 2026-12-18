@@ -7,7 +7,7 @@ const ORIGIN = 'https://ximi4ka.ru'
 const RATING_WORDS = /звёзд|звезд|оценк|положительн/i
 
 describe('письма о бонусе за отзыв', () => {
-  it('подтверждение: тема, сумма, баланс, ссылка в каталог', () => {
+  it('подтверждение: тема, сумма, баланс, ссылка в кабинет', () => {
     const m = reviewBonusApprovedEmail({
       to: 'a@test.local',
       webOrigin: ORIGIN,
@@ -20,9 +20,10 @@ describe('письма о бонусе за отзыв', () => {
       'Спасибо за отзыв о Химичке в Яндексе! Мы начислили 500 химикоинов, на балансе сейчас 1234.',
     )
     expect(m.text).toContain(
-      'Химикоины можно потратить на наборы и реактивы: https://ximi4ka.ru/catalog',
+      'Баланс и историю операций видно в личном кабинете: https://ximi4ka.ru/account',
     )
-    expect(m.html).toContain('href="https://ximi4ka.ru/catalog"')
+    expect(m.text).not.toContain('/catalog')
+    expect(m.html).toContain('href="https://ximi4ka.ru/account"')
     expect(m.headers?.['Auto-Submitted']).toBe('auto-generated')
     expect(`${m.subject}\n${m.text}\n${m.html}`).not.toMatch(RATING_WORDS)
   })

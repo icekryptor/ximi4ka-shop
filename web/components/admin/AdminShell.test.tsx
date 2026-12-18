@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AdminShell } from './AdminShell'
+import { notifyReviewBonusChanged } from '@/lib/reviewBonusEvents'
 
 const countMock = vi.fn<() => Promise<{ pending: number }>>()
 vi.mock('@/lib/adminApi', () => ({ adminReviewBonusCount: () => countMock() }))
@@ -261,6 +262,31 @@ describe('AdminShell', () => {
     await waitFor(() => expect(countMock).toHaveBeenCalled())
     const link = screen.getByRole('link', { name: /Отзывы за химикоины/ })
     expect(link).toHaveTextContent(/^Отзывы за химикоины$/)
+  })
+
+  it('после события «заявки изменились» счётчик перечитывается', async () => {
+    countMock.mockResolvedValue({ pending: 3 })
+    render(
+      <AdminShell admin={admin}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    const link = screen.getByRole('link', { name: /Отзывы за химикоины/ })
+    await waitFor(() => expect(link).toHaveTextContent('3'))
+    countMock.mockResolvedValue({ pending: 2 })
+    notifyReviewBonusChanged()
+    await waitFor(() => expect(link).toHaveTextContent('2'))
+    expect(countMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('редактор: событие не вызывает запрос счётчика', () => {
+    render(
+      <AdminShell admin={{ ...admin, role: 'editor' }}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    notifyReviewBonusChanged()
+    expect(countMock).not.toHaveBeenCalled()
   })
 
   it('редактор не видит пункт, запрос счётчика не уходит', () => {
