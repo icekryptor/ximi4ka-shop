@@ -13,6 +13,7 @@ import type {
   Product,
   ProductCategory,
 } from '@ximi4ka-shop/shared'
+import type { AdminReviewBonusClaim } from '@ximi4ka-shop/shared/types/coins'
 import { ApiError, type Paginated } from './api'
 
 // Admin API client. Mirrors the public client in api.ts but:
@@ -561,6 +562,8 @@ export interface SiteSettings {
   coinsEnabled: boolean
   coinsCashbackPercent: number
   rouletteEnabled: boolean
+  reviewBonusEnabled: boolean
+  reviewBonusYandexUrl: string
   headerPromoText: string | null
   trustStripItems: TrustStripItem[]
   testimonials: Testimonial[]
@@ -720,6 +723,32 @@ export async function adminAdjustCoins(
     { method: 'POST', body: JSON.stringify(input) },
   )
   return body.data
+}
+
+// --- бонус за отзыв в Яндексе ---
+
+export async function adminReviewBonusCount(): Promise<{ pending: number }> {
+  const body = await authedRequest<{ data: { pending: number } }>(`/api/admin/review-bonus/count`)
+  return body.data
+}
+
+export async function adminApproveReviewBonus(id: string): Promise<AdminReviewBonusClaim> {
+  const body = await authedRequest<{ data: { claim: AdminReviewBonusClaim } }>(
+    `/api/admin/review-bonus/${encodeURIComponent(id)}/approve`,
+    { method: 'POST' },
+  )
+  return body.data.claim
+}
+
+export async function adminRejectReviewBonus(
+  id: string,
+  reason: string | null,
+): Promise<AdminReviewBonusClaim> {
+  const body = await authedRequest<{ data: { claim: AdminReviewBonusClaim } }>(
+    `/api/admin/review-bonus/${encodeURIComponent(id)}/reject`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+  )
+  return body.data.claim
 }
 
 // --- design requests ---

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AdminShell } from './AdminShell'
+import { notifyReviewBonusChanged } from '@/lib/reviewBonusEvents'
+
+const countMock = vi.fn<() => Promise<{ pending: number }>>()
+vi.mock('@/lib/adminApi', () => ({ adminReviewBonusCount: () => countMock() }))
 
 const mockPathname = vi.fn<() => string>(() => '/admin')
 const mockReplace = vi.fn<(path: string) => void>()
@@ -12,6 +16,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 beforeEach(() => {
+  countMock.mockReset()
+  countMock.mockResolvedValue({ pending: 0 })
   mockPathname.mockReturnValue('/admin')
   mockReplace.mockReset()
   mockRefresh.mockReset()
@@ -39,7 +45,7 @@ describe('AdminShell', () => {
     }
   })
 
-  it('renders all 12 sidebar nav items with correct hrefs', () => {
+  it('renders all 13 sidebar nav items with correct hrefs', () => {
     render(
       <AdminShell admin={admin}>
         <div>content</div>
@@ -56,6 +62,7 @@ describe('AdminShell', () => {
       ['Заказы', '/admin/orders'],
       ['Покупатели', '/admin/customers'],
       ['Партнёры', '/admin/partners'],
+      ['Отзывы за химикоины', '/admin/review-bonus'],
       ['Редиректы', '/admin/redirects'],
       ['Медиа', '/admin/media'],
       ['Дизайн-система', '/admin/design-system'],
@@ -231,5 +238,64 @@ describe('AdminShell', () => {
       expect(mockReplace).toHaveBeenCalledWith('/admin/login')
     })
     expect(mockRefresh).toHaveBeenCalled()
+  })
+
+  it('админ видит «Отзывы за химикоины» с числом ожидающих', async () => {
+    countMock.mockResolvedValue({ pending: 3 })
+    render(
+      <AdminShell admin={admin}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    const link = screen.getByRole('link', { name: /Отзывы за химикоины/ })
+    expect(link).toHaveAttribute('href', '/admin/review-bonus')
+    await waitFor(() => expect(link).toHaveTextContent('3'))
+  })
+
+  it('нет ожидающих или ошибка запроса — числа нет', async () => {
+    countMock.mockRejectedValue(new Error('network'))
+    render(
+      <AdminShell admin={admin}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    await waitFor(() => expect(countMock).toHaveBeenCalled())
+    const link = screen.getByRole('link', { name: /Отзывы за химикоины/ })
+    expect(link).toHaveTextContent(/^Отзывы за химикоины$/)
+  })
+
+  it('после события «заявки изменились» счётчик перечитывается', async () => {
+    countMock.mockResolvedValue({ pending: 3 })
+    render(
+      <AdminShell admin={admin}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    const link = screen.getByRole('link', { name: /Отзывы за химикоины/ })
+    await waitFor(() => expect(link).toHaveTextContent('3'))
+    countMock.mockResolvedValue({ pending: 2 })
+    notifyReviewBonusChanged()
+    await waitFor(() => expect(link).toHaveTextContent('2'))
+    expect(countMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('редактор: событие не вызывает запрос счётчика', () => {
+    render(
+      <AdminShell admin={{ ...admin, role: 'editor' }}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    notifyReviewBonusChanged()
+    expect(countMock).not.toHaveBeenCalled()
+  })
+
+  it('редактор не видит пункт, запрос счётчика не уходит', () => {
+    render(
+      <AdminShell admin={{ ...admin, role: 'editor' }}>
+        <div>content</div>
+      </AdminShell>,
+    )
+    expect(screen.queryByRole('link', { name: /Отзывы за химикоины/ })).not.toBeInTheDocument()
+    expect(countMock).not.toHaveBeenCalled()
   })
 })

@@ -47,6 +47,8 @@ describe('Site settings', () => {
         coins_enabled = false,
         coins_cashback_percent = 10,
         roulette_enabled = false,
+        review_bonus_enabled = false,
+        review_bonus_yandex_url = 'https://reviews.yandex.ru/shop/ximi4ka.ru',
         header_promo_text = NULL,
         trust_strip_items = '[]'::jsonb,
         testimonials = '[]'::jsonb
@@ -398,6 +400,56 @@ describe('Site settings', () => {
       .patch('/api/admin/settings')
       .set(authHeaders(editor))
       .send({ rouletteEnabled: true })
+    expect(res.status).toBe(403)
+  })
+
+  it('бонус за отзыв: по умолчанию выключен, ссылка по умолчанию на отзывы Яндекса', async () => {
+    const admin = (await request(app).get('/api/admin/settings').set(authHeaders(auth))).body.data
+    expect(admin.reviewBonusEnabled).toBe(false)
+    expect(admin.reviewBonusYandexUrl).toBe('https://reviews.yandex.ru/shop/ximi4ka.ru')
+    expect((await request(app).get('/api/public/settings')).body.data.reviewBonus).toBeNull()
+  })
+
+  it('бонус за отзыв: публично null, пока выключен флаг или химикоины; иначе { yandexUrl, coins }', async () => {
+    const patch = (body: Record<string, unknown>) =>
+      request(app).patch('/api/admin/settings').set(authHeaders(auth)).send(body).expect(200)
+    const pub = async () => (await request(app).get('/api/public/settings')).body.data.reviewBonus
+
+    await patch({ reviewBonusEnabled: true, coinsEnabled: false })
+    expect(await pub()).toBeNull()
+    await patch({ reviewBonusEnabled: false, coinsEnabled: true })
+    expect(await pub()).toBeNull()
+    await patch({ reviewBonusEnabled: true, coinsEnabled: true })
+    expect(await pub()).toEqual({
+      yandexUrl: 'https://reviews.yandex.ru/shop/ximi4ka.ru',
+      coins: 500,
+    })
+  })
+
+  it('бонус за отзыв: ссылка — только https и yandex.ru; пустая допустима и скрывает блок', async () => {
+    const patch = (body: Record<string, unknown>) =>
+      request(app).patch('/api/admin/settings').set(authHeaders(auth)).send(body)
+    await patch({ reviewBonusEnabled: true, coinsEnabled: true }).expect(200)
+
+    expect((await patch({ reviewBonusYandexUrl: 'https://evil.example/x' })).status).toBe(400)
+    expect((await patch({ reviewBonusYandexUrl: 'http://yandex.ru/x' })).status).toBe(400)
+    expect((await patch({ reviewBonusYandexUrl: 'https://notyandex.ru/x' })).status).toBe(400)
+    const ok = await patch({ reviewBonusYandexUrl: 'https://reviews.yandex.ru/shop/x' })
+    expect(ok.status).toBe(200)
+    expect((await request(app).get('/api/public/settings')).body.data.reviewBonus).toEqual({
+      yandexUrl: 'https://reviews.yandex.ru/shop/x',
+      coins: 500,
+    })
+    expect((await patch({ reviewBonusYandexUrl: '' })).status).toBe(200)
+    expect((await request(app).get('/api/public/settings')).body.data.reviewBonus).toBeNull()
+  })
+
+  it('бонус за отзыв: редактор без прав админа получает 403', async () => {
+    const editor = await loginAsEditor(app)
+    const res = await request(app)
+      .patch('/api/admin/settings')
+      .set(authHeaders(editor))
+      .send({ reviewBonusEnabled: true })
     expect(res.status).toBe(403)
   })
 

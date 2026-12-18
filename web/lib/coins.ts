@@ -36,6 +36,8 @@ export function coinOperationLabel(kind: CoinTransactionKind, orderNumber: strin
       return `Отмена заказа${no}`
     case 'admin_adjust':
       return 'Корректировка'
+    case 'review_bonus':
+      return 'Отзыв в Яндексе'
   }
 }
 
