@@ -18,7 +18,7 @@ import { TelegramBot, TelegramConfigError } from '../telegram/bot.js'
 import { PAID_ORDER_STATUSES } from '@ximi4ka-shop/shared/types/order'
 import { normalizePromoCode } from '@ximi4ka-shop/shared/types/promo'
 import { partnerMonthTotals, partnerRewardRub } from '../partners/reward.js'
-import { partnerChatFor } from '../partners/telegram.js'
+import { partnerChatFor, partnerGroupCodes } from '../partners/telegram.js'
 import {
   allReagentsPerSet,
   managerAlertText,
@@ -258,8 +258,9 @@ async function deliverToPartner(
   const code = normalizePromoCode(order.promoCode)
   const [rewardRub, month] = await Promise.all([
     partnerRewardRub(order.id),
-    partnerMonthTotals(code, now),
+    partnerMonthTotals(code, now, partnerGroupCodes(chat.chatId)),
   ])
+  const { group, ...monthTotals } = month
   const text = partnerOrderText({
     paidAt: order.paidAt,
     displayCode: chat.displayCode,
@@ -268,7 +269,8 @@ async function deliverToPartner(
       .map((i) => ({ name: i.productSnapshot.name, quantity: i.quantity })),
     promoDiscountRub: order.promoDiscountRub,
     rewardRub,
-    month,
+    month: monthTotals,
+    group,
   })
   await channels.partner!(chat.chatId).sendMessage(text)
 }

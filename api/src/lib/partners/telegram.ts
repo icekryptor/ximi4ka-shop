@@ -36,6 +36,18 @@ export function partnerChatFor(promoCode: string | null | undefined): PartnerTel
 }
 
 /**
+ * Все действующие коды, заказы по которым уходят в эту группу (у партнёра их
+ * может быть несколько) — для общего итога месяца в сообщении. Сам код заказа
+ * тоже в списке.
+ */
+export function partnerGroupCodes(chatId: string): string[] {
+  return PARTNER_PROMO_CODES.filter(
+    (code) =>
+      Object.hasOwn(PARTNER_TELEGRAM_CHATS, code) && PARTNER_TELEGRAM_CHATS[code].chatId === chatId,
+  )
+}
+
+/**
  * Пробное сообщение в группу партнёра (scripts/partner-test-message.ts): тот же
  * формат, что у настоящего заказа, с пометкой «тест» и выдуманными цифрами — ни
  * БД, ни данных покупателей не касается.
@@ -54,6 +66,7 @@ export function partnerTestText(chat: PartnerTelegramChat, now: Date): string {
       promoDiscountRub: 200,
       rewardRub: 279,
       month: { label, rewardRub: 279, orders: 1 },
+      group: partnerGroupCodes(chat.chatId).length > 1 ? { rewardRub: 558, orders: 2 } : undefined,
     }),
   ].join('\n')
 }

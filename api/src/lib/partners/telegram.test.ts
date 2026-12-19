@@ -8,7 +8,7 @@ import { enqueuePartnerNotification, saveOrderWithStatusEvent } from '../notific
 import { partnerOrderText } from '../notifications/format.js'
 import { processDueNotifications, type NotificationChannels } from '../notifications/worker.js'
 import { savePartnerReward } from './reward.js'
-import { partnerChatFor, partnerTestText } from './telegram.js'
+import { partnerChatFor, partnerGroupCodes, partnerTestText } from './telegram.js'
 
 // Уведомления партнёру в его Telegram-группу (решение владельца 13.12.2026):
 // только оплаченные заказы с его кодом и без данных покупателя.
@@ -117,6 +117,11 @@ describe('partnerChatFor', () => {
     expect(partnerChatFor('MARKOVC')?.displayCode).toBe('MarkovC')
   })
 
+  it('коды одной группы: у Маркова — оба его кода', () => {
+    expect(partnerGroupCodes(PARTNER_CHAT)).toEqual(['MARKOVC', 'MARKOVO'])
+    expect(partnerGroupCodes('-100000')).toEqual([])
+  })
+
   it('другие коды и заказ без кода — никуда', () => {
     expect(partnerChatFor('RENATA2026')).toBeNull()
     expect(partnerChatFor('MARKOV')).toBeNull()
@@ -133,6 +138,8 @@ describe('partnerTestText', () => {
     expect(text).toContain('Оплачен заказ по промокоду MarkovO')
     expect(text).toContain('Заказ № 1 за декабрь')
     expect(text).toContain('Ваше вознаграждение: 279 ₽')
+    expect(text).toContain('За декабрь по коду MarkovO: 279 ₽ · заказов: 1')
+    expect(text).toContain('Всего за декабрь по всем вашим кодам: 558 ₽ · заказов: 2')
   })
 })
 
@@ -175,6 +182,23 @@ describe('partnerOrderText', () => {
     })
     expect(text).toContain('Набор &lt;b&gt;&amp;&lt;/b&gt; × 1')
     expect(text).not.toContain('Скидка покупателю')
+  })
+
+  it('у партнёра несколько кодов — итог по коду заказа и общий по всем кодам', () => {
+    const text = partnerOrderText({
+      paidAt: new Date('2026-12-13T11:05:00Z'),
+      displayCode: 'MarkovO',
+      items: [{ name: 'Химичка 3.0', quantity: 1 }],
+      promoDiscountRub: 200,
+      rewardRub: 279,
+      month: { label: 'декабрь', rewardRub: 279, orders: 1 },
+      group: { rewardRub: 1793, orders: 3 },
+    })
+    expect(text.split('\n').slice(-3)).toEqual([
+      '<b>Ваше вознаграждение: 279 ₽</b>',
+      'За декабрь по коду MarkovO: 279 ₽ · заказов: 1',
+      '<b>Всего за декабрь по всем вашим кодам: 1 793 ₽ · заказов: 3</b>',
+    ])
   })
 })
 
@@ -229,7 +253,8 @@ describe('уведомление партнёру об оплаченном за
     expect(text).toContain('• Химичка 3.0 × 1')
     expect(text).toContain('Скидка покупателю по коду: 200 ₽')
     expect(text).toContain('Ваше вознаграждение: 289 ₽')
-    expect(text).toContain('За декабрь: 289 ₽ · заказов: 1')
+    expect(text).toContain('За декабрь по коду MarkovC: 289 ₽ · заказов: 1')
+    expect(text).toContain('Всего за декабрь по всем вашим кодам: 289 ₽ · заказов: 1')
     expect(text).not.toContain(other.orderNumber)
     expect(text).not.toContain('Подарочная пробирка')
     for (const secret of [
@@ -248,6 +273,27 @@ describe('уведомление партнёру об оплаченном за
     expect(row.sentAt).not.toBeNull()
     // Рабочий чат получает свои карточки как раньше — партнёрский канал их не трогает.
     expect(channels.telegram!.sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('заказы по MarkovC и MarkovO: итог по каждому коду отдельно, общий — сумма', async () => {
+    const c = await seedOrder()
+    await pay(c)
+    const o = await seedOrder({ promoCode: 'MARKOVO' })
+    await pay(o)
+    const { channels, partner, sendMessage } = fakeChannels()
+
+    await processQueueAtNow(channels)
+
+    expect(partner).toHaveBeenCalledTimes(2)
+    expect(partner).toHaveBeenNthCalledWith(1, PARTNER_CHAT)
+    expect(partner).toHaveBeenNthCalledWith(2, PARTNER_CHAT)
+    const texts = sendMessage.mock.calls.map(([t]) => t as string)
+    const byCode = (code: string) => texts.find((t) => t.includes(`по промокоду ${code}<`))!
+    expect(byCode('MarkovC')).toContain('За декабрь по коду MarkovC: 289 ₽ · заказов: 1')
+    expect(byCode('MarkovO')).toContain('За декабрь по коду MarkovO: 289 ₽ · заказов: 1')
+    for (const t of texts) {
+      expect(t).toContain('Всего за декабрь по всем вашим кодам: 578 ₽ · заказов: 2')
+    }
   })
 
   it('запись партнёру у заказа без партнёрского кода не отправляется', async () => {

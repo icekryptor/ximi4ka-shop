@@ -536,6 +536,11 @@ export interface PartnerOrderNotice {
   rewardRub: number
   /** Итог по коду за текущий месяц по Москве, этот заказ включён. */
   month: { label: string; rewardRub: number; orders: number }
+  /**
+   * Итог месяца по всем кодам партнёра (у кого их несколько, решение владельца
+   * 19.12.2026): по коду считаем отдельно, общее — строкой ниже.
+   */
+  group?: { rewardRub: number; orders: number }
 }
 
 export function partnerOrderText(n: PartnerOrderNotice): string {
@@ -547,9 +552,14 @@ export function partnerOrderText(n: PartnerOrderNotice): string {
     '',
   ]
   if (n.promoDiscountRub > 0) lines.push(`Скидка покупателю по коду: ${rub(n.promoDiscountRub)}`)
-  lines.push(
-    `<b>Ваше вознаграждение: ${rub(n.rewardRub)}</b>`,
-    `За ${n.month.label}: ${rub(n.month.rewardRub)} · заказов: ${n.month.orders}`,
-  )
+  lines.push(`<b>Ваше вознаграждение: ${rub(n.rewardRub)}</b>`)
+  if (n.group) {
+    lines.push(
+      `За ${n.month.label} по коду ${escapeHtml(n.displayCode)}: ${rub(n.month.rewardRub)} · заказов: ${n.month.orders}`,
+      `<b>Всего за ${n.month.label} по всем вашим кодам: ${rub(n.group.rewardRub)} · заказов: ${n.group.orders}</b>`,
+    )
+  } else {
+    lines.push(`За ${n.month.label}: ${rub(n.month.rewardRub)} · заказов: ${n.month.orders}`)
+  }
   return lines.join('\n')
 }
