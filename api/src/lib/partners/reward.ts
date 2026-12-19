@@ -146,18 +146,36 @@ const MONTHS = [
   'декабрь',
 ]
 
-/** Итог по коду с начала текущего месяца по Москве до сегодня — для уведомления партнёру. */
+/**
+ * Итог по коду с начала текущего месяца по Москве до сегодня — для уведомления
+ * партнёру. groupCodes — все коды партнёра (partnerGroupCodes): если их больше
+ * одного, отдаём ещё и общий итог по ним (group).
+ */
 export async function partnerMonthTotals(
   code: string,
   now: Date,
-): Promise<{ label: string; rewardRub: number; orders: number }> {
+  groupCodes: readonly string[] = [code],
+): Promise<{
+  label: string
+  rewardRub: number
+  orders: number
+  group?: { rewardRub: number; orders: number }
+}> {
   // en-CA даёт YYYY-MM-DD — формат периода отчёта.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)
   const report = await getPartnerReport(`${today.slice(0, 8)}01`, today)
   const row = report.codes.find((c) => c.code === code)
+  const groupRows = report.codes.filter((c) => groupCodes.includes(c.code))
   return {
     label: MONTHS[Number(today.slice(5, 7)) - 1],
     rewardRub: row?.rewardRub ?? 0,
     orders: row?.orders.length ?? 0,
+    group:
+      groupCodes.length > 1
+        ? {
+            rewardRub: groupRows.reduce((sum, c) => sum + c.rewardRub, 0),
+            orders: groupRows.reduce((sum, c) => sum + c.orders.length, 0),
+          }
+        : undefined,
   }
 }
