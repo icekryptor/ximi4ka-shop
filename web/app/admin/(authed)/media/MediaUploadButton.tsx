@@ -1,12 +1,13 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { adminUploadImage, ApiError } from '@/lib/adminApi'
 
 // Hidden file input wired to a visible upload button. Posts through the
 // existing admin upload endpoint; on success refreshes the server component
-// so the new thumbnail appears in the grid.
+// so the new thumbnail appears in the grid. Файлы можно и перетащить на
+// страницу медиатеки целиком — ловим drop на window, пока кнопка на экране.
 export function MediaUploadButton() {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -31,6 +32,29 @@ export function MediaUploadButton() {
     }
   }
 
+  // Свежая handleFiles в слушателе window без переподписки на каждый рендер.
+  const handleFilesRef = useRef(handleFiles)
+  useEffect(() => {
+    handleFilesRef.current = handleFiles
+  })
+
+  useEffect(() => {
+    const onDrop = (e: DragEvent) => {
+      if (!Array.from(e.dataTransfer?.types ?? []).includes('Files')) return
+      e.preventDefault()
+      void handleFilesRef.current(e.dataTransfer?.files ?? null)
+    }
+    const onDragOver = (e: DragEvent) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault()
+    }
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [])
+
   return (
     <div className="flex flex-col items-end gap-1">
       <input
@@ -49,6 +73,7 @@ export function MediaUploadButton() {
       >
         {uploading ? 'Загрузка...' : 'Загрузить'}
       </button>
+      <div className="text-xs text-brand-text-secondary">или перетащите файлы на страницу</div>
       {error ? (
         <div role="alert" className="text-xs text-red-600">
           {error}

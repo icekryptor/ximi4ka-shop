@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within, createEvent } from '@testing-library/react'
 import { AdminShell } from './AdminShell'
 
 const mockPathname = vi.fn<() => string>(() => '/admin')
@@ -37,6 +37,26 @@ describe('AdminShell', () => {
     for (const cls of ['sticky', 'top-0', 'h-screen', 'self-start', 'overflow-y-auto']) {
       expect(aside.className.split(' ')).toContain(cls)
     }
+  })
+
+  it('файл, брошенный мимо зоны загрузки, браузер не открывает — форма не теряется', () => {
+    render(
+      <AdminShell admin={admin}>
+        <div data-testid="plain">content</div>
+      </AdminShell>,
+    )
+    const target = screen.getByTestId('plain')
+    const files = { files: [new File(['x'], 'a.png', { type: 'image/png' })], types: ['Files'] }
+    const over = createEvent.dragOver(target, { dataTransfer: files })
+    fireEvent(target, over)
+    expect(over.defaultPrevented).toBe(true)
+    const drop = createEvent.drop(target, { dataTransfer: files })
+    fireEvent(target, drop)
+    expect(drop.defaultPrevented).toBe(true)
+    // Перетаскивание текста внутри полей не трогаем.
+    const textDrop = createEvent.drop(target, { dataTransfer: { types: ['text/plain'] } })
+    fireEvent(target, textDrop)
+    expect(textDrop.defaultPrevented).toBe(false)
   })
 
   it('renders all 12 sidebar nav items with correct hrefs', () => {

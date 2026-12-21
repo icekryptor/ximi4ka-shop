@@ -10,7 +10,24 @@ import { kitCutout } from './kitCutouts'
  */
 export const REAGENT_STOCK_COMBO_SKUS: ReadonlySet<string> = new Set(['RRR', 'RRR1'])
 
-export function hasHolidayTag(product: { slug: string; sku?: string | null }): boolean {
-  if (kitCutout(product.slug)) return true
+/**
+ * Слаги тех же комбо. Артикул в админке меняют: на проде у «Запаса по 1 шт»
+ * он RR1, а не RRR1, и по одному артикулу комбо не узнавалось.
+ */
+export const REAGENT_STOCK_COMBO_SLUGS: ReadonlySet<string> = new Set([
+  'zapas-vseh-reaktivov',
+  'zapas-reaktivov-1',
+])
+
+/**
+ * Набор или комбо. По этому признаку карточка ставит фото «как набор» — без
+ * белой рамки, над карточкой (components/ProductCard.tsx), и вешает плашку.
+ */
+export function isKitOrCombo(product: { slug: string; sku?: string | null }): boolean {
+  if (kitCutout(product.slug) || REAGENT_STOCK_COMBO_SLUGS.has(product.slug)) return true
   return product.sku ? REAGENT_STOCK_COMBO_SKUS.has(product.sku) : false
+}
+
+export function hasHolidayTag(product: { slug: string; sku?: string | null }): boolean {
+  return isKitOrCombo(product)
 }
