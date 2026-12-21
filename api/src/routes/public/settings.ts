@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { REVIEW_BONUS_COINS } from '@ximi4ka-shop/shared/types/coins'
 import { getSettings } from '../../lib/settings.js'
 import {
   cloudPaymentsConfigFrom,
@@ -48,6 +49,11 @@ publicSettingsRouter.get('/', async (_req, res, next) => {
         // Химикоины: null при выключенной программе; наружу — только процент.
         // Новогодняя рулетка: только флаг выдачи новых спинов.
         rouletteEnabled: s.rouletteEnabled,
+        // Бонус за отзыв в Яндексе: null, пока выключен он сам или химикоины, либо пуста ссылка.
+        reviewBonus:
+          s.reviewBonusEnabled && s.coinsEnabled && s.reviewBonusYandexUrl
+            ? { yandexUrl: s.reviewBonusYandexUrl, coins: REVIEW_BONUS_COINS }
+            : null,
         coins: s.coinsEnabled ? { cashbackPercent: s.coinsCashbackPercent } : null,
       },
     })

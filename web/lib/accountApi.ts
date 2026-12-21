@@ -7,6 +7,7 @@ import type {
   TelegramLoginPoll,
   TelegramLoginStart,
 } from '@ximi4ka-shop/shared'
+import type { AccountReviewBonus } from '@ximi4ka-shop/shared/types/coins'
 import type { RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
 import { solveChallenge, type Challenge } from 'altcha-lib'
 import { deriveKey as pbkdf2DeriveKey } from 'altcha-lib/algorithms/web/pbkdf2'
@@ -110,6 +111,9 @@ export const getOrders = (cursor?: string | null) =>
     `/api/account/orders${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
   )
 export const getCoins = () => call<AccountCoins>('/api/account/coins')
+export const getReviewBonus = () => call<AccountReviewBonus>('/api/account/review-bonus')
+export const submitReviewBonus = (proof: string) =>
+  post<AccountReviewBonus>('/api/account/review-bonus', { proof })
 export const getMaterials = () => call<AccountMaterial[]>('/api/account/materials')
 
 export const startLinkEmail = (email: string) =>

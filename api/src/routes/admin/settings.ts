@@ -18,6 +18,20 @@ import { requireAdminAuth, requireCsrfToken, requireRole } from '../middleware/r
 // `url()` is a lightweight sanity check — we don't enforce a specific
 // scheme because ymlUrl may reasonably be https-only in prod, but allowing
 // any valid URL keeps local/dev workflows easy.
+/** Пусто или https-ссылка на yandex.ru (и его поддомены): иначе в кабинет уйдёт чужой адрес. */
+export function isYandexHttpsUrlOrEmpty(value: string): boolean {
+  if (value === '') return true
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      (url.hostname === 'yandex.ru' || url.hostname.endsWith('.yandex.ru'))
+    )
+  } catch {
+    return false
+  }
+}
+
 const UpdateSchema = z.object({
   metrikaId: z.string().trim().max(64).nullable().optional(),
   ga4Id: z.string().trim().max(64).nullable().optional(),
@@ -48,6 +62,9 @@ const UpdateSchema = z.object({
   // Химикоины: рубильник и процент кэшбека от суммы товаров, целые 0–50.
   coinsEnabled: z.boolean().optional(),
   rouletteEnabled: z.boolean().optional(),
+  // Бонус за отзыв в Яндексе: рубильник и ссылка на форму отзыва (пустая — блок скрыт).
+  reviewBonusEnabled: z.boolean().optional(),
+  reviewBonusYandexUrl: z.string().trim().max(500).refine(isYandexHttpsUrlOrEmpty).optional(),
   coinsCashbackPercent: z.number().int().min(0).max(50).optional(),
   // --- Marketing fields (homepage redesign) ---
   // Header promo strip text — null hides the strip in the header. 500 chars
