@@ -59,6 +59,12 @@ describe('DeliveryEtaChip', () => {
     expect(chip.querySelector('.sr-only')).toBeNull()
   })
 
+  it('товар ещё не поступил — срок сдвинут на delayDays', async () => {
+    saveCity(KAZAN)
+    render(<DeliveryEtaChip delayDays={2} />)
+    expect(await screen.findByTestId('delivery-eta-chip')).toHaveTextContent('17 ноября')
+  })
+
   it('без подписи (карточка каталога) — только чип, кнопок нет', async () => {
     render(<DeliveryEtaChip />)
     await screen.findByTestId('delivery-eta-chip')

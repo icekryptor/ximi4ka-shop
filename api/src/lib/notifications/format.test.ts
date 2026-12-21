@@ -187,6 +187,32 @@ describe('telegramCard', () => {
     )
   })
 
+  it('товар ещё не поступил — пометка в заголовке и в строке позиции', () => {
+    const card = telegramCard({
+      ...order,
+      items: [
+        {
+          productSnapshot: {
+            name: 'Электрохимичка',
+            sku: 'EL1',
+            priceRub: 3199,
+            restockOn: '2026-12-24',
+          },
+          quantity: 1,
+          unitPriceRub: 3199,
+        },
+        order.items[0]!,
+      ],
+    })
+    expect(card.split('\n')[0]).toContain('⏳ ЖДЁТ ПОСТУПЛЕНИЯ 24.12, отправка после')
+    expect(card).toContain('Электрохимичка · EL1 · 1 × 3 199 ₽ · ⏳ поступит 24.12')
+    expect(card).toContain('Серная кислота 7% · H2SO4 · 2 × 119 ₽\n')
+  })
+
+  it('без товаров «ждём поступления» пометки нет', () => {
+    expect(telegramCard(order)).not.toContain('⏳')
+  })
+
   it('оптовая скидка — отдельной частью итоговой строки', () => {
     const card = telegramCard({
       ...order,

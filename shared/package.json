@@ -25,6 +25,7 @@
     "./types/analytics": "./src/types/analytics.ts",
     "./types/traffic": "./src/types/traffic.ts",
     "./types/deliveryDates": "./src/types/deliveryDates.ts",
+    "./types/restock": "./src/types/restock.ts",
     "./content/kidsPositioning": "./src/content/kidsPositioning.ts",
     "./content/sourceTexts": "./src/content/sourceTexts.ts"
   },

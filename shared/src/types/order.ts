@@ -61,6 +61,8 @@ export interface OrderItemSnapshot {
   rouletteTier?: RouletteTier
   /** Нефизический приз рулетки (доступ к платформе): не едет в посылке, выдаёт менеджер. */
   digital?: true
+  /** Товар поступит на склад в эту дату (ГГГГ-ММ-ДД, shared/types/restock): отправка после неё. */
+  restockOn?: string
 }
 
 export interface OrderItem {
