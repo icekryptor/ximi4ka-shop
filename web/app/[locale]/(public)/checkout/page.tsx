@@ -32,6 +32,7 @@ import { CdekDelivery } from '@/components/checkout/CdekDelivery'
 import { CisDelivery } from '@/components/checkout/CisDelivery'
 import { PromoCodeField } from '@/components/checkout/PromoCodeField'
 import { CheckoutEtaChip } from '@/components/delivery/CheckoutEtaChip'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { PaymentMethodField } from '@/components/checkout/PaymentMethodField'
 import { CisPaymentMethodField } from '@/components/checkout/CisPaymentMethodField'
 import { loadPublicYandexPay, reloadPublicYandexPay } from '@/lib/yandexPay'
@@ -715,7 +716,12 @@ export default function CheckoutPage() {
                   </div>
                   {/* Срок — рядом с итогом, как в корзине. В ЕАЭС отправку оформляет
                       оператор: срока СДЭК там нет. */}
-                  {!isCis && <CheckoutEtaChip period={quote} />}
+                  {!isCis && (
+                    <CheckoutEtaChip
+                      period={quote}
+                      delayDays={restockDelayDays(items.map((i) => i.slug))}
+                    />
+                  )}
                 </div>
 
                 {/* Способ оплаты — прямо над кнопкой: внизу левой колонки его было не найти. */}

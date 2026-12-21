@@ -6,6 +6,7 @@ import type {
 } from '@ximi4ka-shop/shared'
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
 import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
+import { formatDayMonthShort } from '@ximi4ka-shop/shared/types/restock'
 import {
   ROULETTE_TIER_LABELS,
   type GiftSource,
@@ -47,6 +48,8 @@ export interface NotifiableOrder {
       rouletteTier?: RouletteTier
       /** Нефизический приз рулетки (доступ к платформе): выдаёт менеджер, не склад. */
       digital?: true
+      /** Товар поступит на склад в эту дату (ГГГГ-ММ-ДД): отправка после неё. */
+      restockOn?: string
     }
     quantity: number
     unitPriceRub: number
@@ -207,6 +210,8 @@ function itemLine(item: NotifiableItem): string {
       ? `${item.quantity} шт — ${rub(item.lineTotalRub!)}`
       : `${item.quantity} × ${rub(item.unitPriceRub)}`,
   )
+  const restockOn = item.productSnapshot.restockOn
+  if (restockOn) parts.push(`⏳ поступит ${formatDayMonthShort(restockOn)}`)
   return parts.join(' · ')
 }
 
@@ -294,7 +299,16 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
   const shipping =
     order.shippingRub === 0 ? 'доставка бесплатно' : `доставка ${rub(order.shippingRub)}`
 
-  const title = `Новый заказ ${escapeHtml(order.orderNumber)} · ${formatShortDateTime(order.createdAt)} - ${STATUS_LABELS[order.status]}`
+  // Ждём поступления — в заголовке: посылку собирают не сегодня, а после поступления.
+  const restockDates = order.items
+    .map((i) => i.productSnapshot.restockOn)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+  const restockOn = restockDates[restockDates.length - 1]
+  const restockTag = restockOn
+    ? ` · ⏳ ЖДЁТ ПОСТУПЛЕНИЯ ${formatDayMonthShort(restockOn)}, отправка после`
+    : ''
+  const title = `Новый заказ ${escapeHtml(order.orderNumber)} · ${formatShortDateTime(order.createdAt)} - ${STATUS_LABELS[order.status]}${restockTag}`
   const client = [
     'Клиент:',
     `Имя: ${escapeHtml(clip(order.customerName, CARD_NAME_LIMIT))}`,

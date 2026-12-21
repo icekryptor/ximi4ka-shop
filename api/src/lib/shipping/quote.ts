@@ -5,6 +5,7 @@ import type {
   ShippingPackage,
 } from '@ximi4ka-shop/shared'
 import { handoverDateTime } from '@ximi4ka-shop/shared/types/deliveryDates'
+import { delayPeriod } from '@ximi4ka-shop/shared/types/restock'
 import { CdekError } from '../cdek/client.js'
 import { SHIPPING_RULES } from './rates.js'
 
@@ -141,7 +142,13 @@ function isCdekRefusal(err: unknown): err is CdekError {
 // ответил, заказ не теряем: берём прежнюю фиксированную ставку. Если СДЭК
 // ответил, что так не везёт, — DeliveryUnavailableError, цены нет.
 export async function quoteDelivery(
-  input: { destination: QuoteDestination; subtotalRub: number; packages: ShippingPackage[] },
+  input: {
+    destination: QuoteDestination
+    subtotalRub: number
+    packages: ShippingPackage[]
+    /** Дней к сроку СДЭК: товар ещё не поступил на склад (shared/types/restock). */
+    delayDays?: number
+  },
   { cdek, config, now = () => new Date() }: QuoteDeps,
 ): Promise<DeliveryQuote> {
   const { destination, subtotalRub, packages } = input
@@ -170,7 +177,7 @@ export async function quoteDelivery(
       tariffCode,
       customerPriceRub: free ? 0 : cdekPriceRub,
       cdekPriceRub,
-      ...tariffPeriod(result),
+      ...delayPeriod(tariffPeriod(result), input.delayDays ?? 0),
       free,
       source: 'cdek',
     }

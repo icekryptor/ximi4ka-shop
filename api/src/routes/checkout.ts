@@ -19,6 +19,7 @@ import {
 import { GIFT_CARD_SLUG, normalizeGiftMessage } from '@ximi4ka-shop/shared/types/giftAddons'
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
 import { findPromo, promoAmounts } from '@ximi4ka-shop/shared/types/promo'
+import { restockDate } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../config/dataSource.js'
 import { promisedCashback } from '../lib/coins/cashback.js'
 import { getSettings } from '../lib/settings.js'
@@ -317,6 +318,8 @@ checkoutRouter.post('/', async (req, res, next) => {
             destination: delivery,
             subtotalRub: subtotalRub - discountRub,
             packages: quotePackages,
+            // Товар ещё не поступил — срок, который видит покупатель, сдвинут.
+            delayDays: cart.restockDelayDays,
           },
           { cdek: getCdekClient(), config: deliveryConfigFromEnv() },
         )
@@ -463,19 +466,26 @@ checkoutRouter.post('/', async (req, res, next) => {
         const itemRepo = em.getRepository(OrderItem)
         // items нужны провайдеру оплаты: из них собирается чек.
         created.items = await itemRepo.save(
-          lines.map(({ product: p, quantity, unitPriceRub, lineTotalRub }) =>
-            itemRepo.create({
+          lines.map(({ product: p, quantity, unitPriceRub, lineTotalRub }) => {
+            // Ждём поступления: дата в снимке — её видит менеджер в карточке заказа.
+            const restockOn = restockDate([p.slug])
+            return itemRepo.create({
               orderId: created.id,
               productId: p.id,
-              productSnapshot: { name: p.name, sku: p.sku, priceRub: p.priceRub },
+              productSnapshot: {
+                name: p.name,
+                sku: p.sku,
+                priceRub: p.priceRub,
+                ...(restockOn ? { restockOn } : {}),
+              },
               quantity,
               // Со скидкой: по ней СДЭК объявляет ценность, её видят бот и таблица.
               // Обычная цена остаётся в productSnapshot.priceRub.
               unitPriceRub,
               // Точная сумма строки: цена партии не делится на целые рубли за штуку.
               lineTotalRub,
-            }),
-          ),
+            })
+          }),
         )
         // Добавки: по одной штуке по обычной цене. isAddon в снимке — по нему чек Т-Кассы
         // и корзина Яндекса не распределяют на них промокод.

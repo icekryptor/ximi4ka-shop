@@ -58,6 +58,17 @@ describe('сроки доставки', () => {
       end_interval: { date: '2026-10-19' },
       time_zone: 3,
     })
+    // Товар ещё не поступил: +2 дня и к сроку СДЭК, и к ориентировочному.
+    expect(deliveryDateInterval({ periodMin: 2, periodMax: 4 }, now, 2)).toEqual({
+      start_interval: { date: '2026-10-16' },
+      end_interval: { date: '2026-10-18' },
+      time_zone: 3,
+    })
+    expect(deliveryDateInterval({ periodMin: null, periodMax: null }, now, 2)).toEqual({
+      start_interval: { date: '2026-10-17' },
+      end_interval: { date: '2026-10-21' },
+      time_zone: 3,
+    })
   })
 })
 

@@ -12,6 +12,7 @@ import { imageLoadingProps, type ImageLoading } from '@/lib/imageLoading'
 import { SplitInstallmentLine } from '@/components/payments/SplitInstallmentLine'
 import { WbPriceCompare } from '@/components/payments/WbPriceCompare'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { AddToCartButton } from '@/components/AddToCartButton'
 import { HolidayTag } from '@/components/decor/HolidayTag'
 import { hasHolidayTag } from '@/lib/holidayTag'
@@ -257,7 +258,9 @@ export function ProductCard({
             </div>
             {splitInstallments && <SplitInstallmentLine priceRub={product.priceRub} />}
             {/* Срок обещаем только тому, что можно отправить сейчас. */}
-            {product.stockStatus === 'in_stock' && <DeliveryEtaChip />}
+            {product.stockStatus === 'in_stock' && (
+              <DeliveryEtaChip delayDays={restockDelayDays([product.slug])} />
+            )}
           </div>
 
           {/* «В корзину» — 65% ширины, «Подробнее» — 35%. На узком стекле (четыре

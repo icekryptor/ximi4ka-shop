@@ -1,4 +1,5 @@
 import { In, IsNull } from 'typeorm'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { GIFT_ADDON_SLUGS } from '@ximi4ka-shop/shared/types/giftAddons'
 import { Product } from '../../entities/Product.js'
@@ -30,6 +31,8 @@ export interface LoadedCart {
   packLines: PackLine[]
   /** Места добавок: едут в посылке, но цену доставки не меняют. */
   addonPackLines: PackLine[]
+  /** Дней к сроку доставки: в корзине товар, который ещё не поступил (shared/types/restock). */
+  restockDelayDays: number
 }
 
 // Корзина, пересчитанная по базе: клиент присылает только id и количества.
@@ -127,5 +130,6 @@ export async function loadCart(
     addonsRub,
     packLines: lines.map(toPackLine),
     addonPackLines: addonLines.map(toPackLine),
+    restockDelayDays: restockDelayDays(lines.map((l) => l.product.slug)),
   }
 }

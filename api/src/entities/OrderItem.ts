@@ -36,6 +36,8 @@ export class OrderItem {
     rouletteTier?: RouletteTier
     // Нефизический приз рулетки (доступ к платформе): не едет в посылке и в СДЭК.
     digital?: true
+    // Товар поступит на склад в эту дату (ГГГГ-ММ-ДД): отправка после неё — видит менеджер.
+    restockOn?: string
   }
 
   @Column({ type: 'integer' })

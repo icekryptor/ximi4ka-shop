@@ -1,5 +1,6 @@
 import type { DeliveryMethod, DeliveryQuote } from '@ximi4ka-shop/shared'
 import { HANDOVER_DAYS, moscowDate } from '@ximi4ka-shop/shared/types/deliveryDates'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import type { CdekClient } from '../cdek/client.js'
 import { suggestCities } from '../cdek/locations.js'
 import { packCart } from '../shipping/pack.js'
@@ -120,12 +121,15 @@ export function parseYcpOptionId(
   }
 }
 
+// delayDays — товар ещё не поступил на склад (shared/types/restock): срок сдвигается
+// и у запасного интервала, когда СДЭК срок не назвал.
 export function deliveryDateInterval(
   quote: Pick<DeliveryQuote, 'periodMin' | 'periodMax'>,
   now: Date,
+  delayDays = 0,
 ): YcpDeliveryDateInterval {
-  const min = quote.periodMin ?? FALLBACK_PERIOD_DAYS.min
-  const max = Math.max(quote.periodMax ?? FALLBACK_PERIOD_DAYS.max, min)
+  const min = (quote.periodMin ?? FALLBACK_PERIOD_DAYS.min) + delayDays
+  const max = Math.max((quote.periodMax ?? FALLBACK_PERIOD_DAYS.max) + delayDays, min)
   return {
     start_interval: { date: moscowDate(now, HANDOVER_DAYS + min) },
     end_interval: { date: moscowDate(now, HANDOVER_DAYS + max) },
@@ -209,6 +213,13 @@ export async function ycpDeliveryOption(
   return {
     id: ycpOptionId(quote.method, quote.tariffCode, cityCode),
     cost: quote.customerPriceRub,
-    delivery_date_interval: deliveryDateInterval(quote, input.now),
+    delivery_date_interval: deliveryDateInterval(
+      quote,
+      input.now,
+      restockDelayDays(
+        input.lines.map((l) => l.product.slug),
+        input.now,
+      ),
+    ),
   }
 }

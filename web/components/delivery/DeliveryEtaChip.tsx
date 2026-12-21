@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { saveCity } from '@/lib/deliveryCity'
 import { etaDayLabel, useDeliveryEta } from '@/lib/deliveryEta'
+import { delayDates } from '@ximi4ka-shop/shared/types/restock'
 import { DeliveryCityDialog } from './DeliveryCityDialog'
 
 function TruckIcon() {
@@ -70,8 +71,16 @@ const CAPTION_BUTTON_CLASS =
 // caption — подпись под чипом и выбор города; в карточке каталога её нет.
 // Высота зарезервирована всегда — и пока срок считается, и когда СДЭК не
 // ответил: чип появляется после ответа api и не должен сдвигать страницу.
-export function DeliveryEtaChip({ caption = false }: { caption?: boolean }) {
-  const { city, eta, refreshing } = useDeliveryEta()
+// delayDays — товар ещё не поступил на склад (restockDelayDays): срок сдвигается.
+export function DeliveryEtaChip({
+  caption = false,
+  delayDays = 0,
+}: {
+  caption?: boolean
+  delayDays?: number
+}) {
+  const { city, eta: baseEta, refreshing } = useDeliveryEta()
+  const eta = baseEta ? delayDates(baseEta, delayDays) : baseEta
   const [picking, setPicking] = useState(false)
   const captionButton = useRef<HTMLButtonElement>(null)
   const wasPicking = useRef(false)

@@ -104,6 +104,15 @@ describe('quoteDelivery', () => {
     expect(quote).toMatchObject({ periodMin: 4, periodMax: 5 })
   })
 
+  it('товар ещё не поступил — срок сдвинут на delayDays, цена та же', async () => {
+    const cdek = cdekReturning({ total_sum: 400, calendar_min: 4, calendar_max: 5 })
+    const quote = await quoteDelivery(
+      { destination: pvz, subtotalRub: 100, packages, delayDays: 2 },
+      { cdek, config },
+    )
+    expect(quote).toMatchObject({ periodMin: 6, periodMax: 7, customerPriceRub: 400 })
+  })
+
   it('календарный срок назван наполовину — рабочие дни к нему не подмешиваем', async () => {
     const cdek = cdekReturning({ total_sum: 400, period_min: 2, period_max: 3, calendar_min: 4 })
     const quote = await quoteDelivery(

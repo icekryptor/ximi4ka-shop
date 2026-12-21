@@ -289,6 +289,33 @@ describe('POST /api/checkout', () => {
     })
   })
 
+  it('Электрохимичка до поступления: в снимке позиции дата поступления для менеджера', async () => {
+    // Подменяем только часы: 22 декабря 2026, полдень по Москве.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') })
+    try {
+      const electro = await seedProduct({ slug: 'elektrohimichka', name: 'Электрохимичка' })
+      const other = await seedProduct({ priceRub: 450 })
+      const res = await request(app)
+        .post('/api/checkout')
+        .send(
+          checkoutBody([
+            { productId: electro.id, quantity: 1 },
+            { productId: other.id, quantity: 1 },
+          ]),
+        )
+      expect(res.status).toBe(201)
+      const order = await AppDataSource.getRepository(Order).findOneOrFail({
+        where: { orderNumber: res.body.data.orderNumber },
+        relations: { items: true },
+      })
+      const byProduct = new Map(order.items.map((i) => [i.productId, i]))
+      expect(byProduct.get(electro.id)!.productSnapshot.restockOn).toBe('2026-12-24')
+      expect(byProduct.get(other.id)!.productSnapshot).not.toHaveProperty('restockOn')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('gives free ПВЗ shipping from 3000 ₽', async () => {
     const p = await seedProduct({ priceRub: 3000 })
     const res = await request(app)

@@ -9,6 +9,7 @@ import { pluralizeRu } from '@/lib/i18n'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { CartGifts } from '@/components/cart/CartGifts'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 export default function CartPage() {
@@ -105,7 +106,7 @@ export default function CartPage() {
                 <span data-testid="cart-total">{formatRub(totals.totalRub)}</span>
               </div>
               <SplitInstallmentLineAuto priceRub={totals.totalRub} />
-              <DeliveryEtaChip caption />
+              <DeliveryEtaChip caption delayDays={restockDelayDays(items.map((i) => i.slug))} />
             </div>
 
             <div className="flex justify-end">

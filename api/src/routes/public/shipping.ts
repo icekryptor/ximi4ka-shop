@@ -30,12 +30,17 @@ publicShippingRouter.post(
   async (req, res, next) => {
     try {
       const { items, destination } = QuoteSchema.parse(req.body)
-      const { subtotalRub, discountRub, packLines } = await loadCart(items)
+      const { subtotalRub, discountRub, packLines, restockDelayDays } = await loadCart(items)
       const packages = packCart(packLines)
       const config = deliveryConfigFromEnv()
       const quote = destination
         ? await quoteDelivery(
-            { destination, subtotalRub: subtotalRub - discountRub, packages },
+            {
+              destination,
+              subtotalRub: subtotalRub - discountRub,
+              packages,
+              delayDays: restockDelayDays,
+            },
             { cdek: getCdekClient(), config },
           )
         : null

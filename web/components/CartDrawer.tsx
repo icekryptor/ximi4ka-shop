@@ -11,6 +11,7 @@ import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
 import { afterNextPaint } from '@/lib/afterPaint'
 import { formatRub } from '@/lib/stockLabel'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
+import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 // Порог бесплатной доставки для прогресс-бара. Единый источник — правила
@@ -219,7 +220,7 @@ export function CartDrawer() {
               <CartGifts totalRub={totals.totalRub} />
 
               <CartSummaryWithCashback totals={totals} itemCount={itemCount} />
-              <DeliveryEtaChip caption />
+              <DeliveryEtaChip caption delayDays={restockDelayDays(items.map((i) => i.slug))} />
             </div>
           ) : null}
         </div>
