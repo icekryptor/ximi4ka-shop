@@ -1,5 +1,6 @@
 import { In, IsNull } from 'typeorm'
 import type { ProductShippingUnit } from '@ximi4ka-shop/shared'
+import { withPreorderPrice } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Product } from '../../entities/Product.js'
 import { wholesaleLineTotals } from '../pricing/wholesale.js'
@@ -58,7 +59,7 @@ export async function loadYcpLines(
   // типа (500), а за 5xx Яндекс ставит кнопку на паузу (client_5xx).
   const ids = [...qty.keys()].filter((id) => UUID_RE.test(id))
   if (ids.length === 0) return new Map()
-  const products = await AppDataSource.getRepository(Product).find({
+  const rows = await AppDataSource.getRepository(Product).find({
     where: {
       id: In(ids),
       isPublished: true,
@@ -68,6 +69,9 @@ export async function loadYcpLines(
     },
     relations: { categories: true, images: true },
   })
+  const regularPrice = new Map(rows.map((p) => [p.id, p.priceRub]))
+  // Предзаказ: скидка та же, что на сайте; обычная цена остаётся в regularPriceRub.
+  const products = rows.map((p) => withPreorderPrice(p))
   const byId = new Map(products.map((p) => [p.id, p]))
   const totals = wholesaleLineTotals(
     products.map((p) => ({
@@ -85,7 +89,7 @@ export async function loadYcpLines(
     lines.set(id, {
       product,
       quantity,
-      regularPriceRub: product.priceRub,
+      regularPriceRub: regularPrice.get(id)!,
       finalPriceRub: ycpUnitPrice(totals.get(product.slug)!, quantity),
       availableQuantity: product.stockStatus === 'in_stock' ? YCP_IN_STOCK_QUANTITY : 0,
       shipping: unitShipping(product),

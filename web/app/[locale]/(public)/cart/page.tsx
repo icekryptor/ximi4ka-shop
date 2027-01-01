@@ -1,5 +1,6 @@
 'use client'
 
+import { PreorderNote } from '@/components/preorder/PreorderNote'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useCart } from '@/lib/cart'
@@ -9,7 +10,7 @@ import { pluralizeRu } from '@/lib/i18n'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { CartGifts } from '@/components/cart/CartGifts'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
-import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
+import { activePreorder, restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 export default function CartPage() {
@@ -106,6 +107,7 @@ export default function CartPage() {
                 <span data-testid="cart-total">{formatRub(totals.totalRub)}</span>
               </div>
               <SplitInstallmentLineAuto priceRub={totals.totalRub} />
+              <PreorderNote />
               <DeliveryEtaChip caption delayDays={restockDelayDays(items.map((i) => i.slug))} />
             </div>
 
@@ -114,7 +116,7 @@ export default function CartPage() {
                 href="/checkout"
                 className="inline-flex items-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
               >
-                Оформить заказ →
+                {activePreorder() ? 'Оформить предзаказ →' : 'Оформить заказ →'}
               </Link>
             </div>
           </>

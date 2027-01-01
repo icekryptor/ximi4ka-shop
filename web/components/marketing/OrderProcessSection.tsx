@@ -1,3 +1,4 @@
+import { PreorderNote } from '@/components/preorder/PreorderNote'
 import Link from 'next/link'
 import { LabSection } from '@/components/ui/LabSection'
 import { ORDER_STEPS } from '@/lib/orderProcess'
@@ -21,6 +22,8 @@ export function OrderProcessSection({ href }: Props) {
         <h2 className="font-lj-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.92] tracking-[-0.045em] font-semibold">
           Заказ и <em className="text-[var(--color-lj-brand)]">доставка</em>
         </h2>
+
+        <PreorderNote className="max-w-[48rem]" />
 
         <ol
           aria-label="Шаги заказа"

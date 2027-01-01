@@ -6,7 +6,11 @@ import type {
 } from '@ximi4ka-shop/shared'
 import { CIS_TAX_ID, type CisCountry } from '@ximi4ka-shop/shared/types/cis'
 import { miniKitBySku } from '@ximi4ka-shop/shared/types/miniKits'
-import { formatDayMonthShort } from '@ximi4ka-shop/shared/types/restock'
+import {
+  formatDayMonth,
+  formatDayMonthShort,
+  moscowToday,
+} from '@ximi4ka-shop/shared/types/restock'
 import {
   ROULETTE_TIER_LABELS,
   type GiftSource,
@@ -50,6 +54,8 @@ export interface NotifiableOrder {
       digital?: true
       /** Товар поступит на склад в эту дату (ГГГГ-ММ-ДД): отправка после неё. */
       restockOn?: string
+      /** Предзаказ: дата отправки (ГГГГ-ММ-ДД). */
+      preorderShipOn?: string
     }
     quantity: number
     unitPriceRub: number
@@ -215,6 +221,12 @@ function itemLine(item: NotifiableItem): string {
   return parts.join(' · ')
 }
 
+function preorderShipOnOf(order: {
+  items?: Pick<NotifiableItem, 'productSnapshot'>[]
+}): string | undefined {
+  return order.items?.find((i) => i.productSnapshot.preorderShipOn)?.productSnapshot.preorderShipOn
+}
+
 function isPickupPoint(order: NotifiableOrder): boolean {
   return order.deliveryMethod === 'cdek_pvz'
 }
@@ -305,10 +317,14 @@ export function telegramCard(order: NotifiableOrder, reagentNames: string[] = []
     .filter((d): d is string => Boolean(d))
     .sort()
   const restockOn = restockDates[restockDates.length - 1]
+  const preorderShipOn = preorderShipOnOf(order)
+  const preorderTag = preorderShipOn
+    ? ` · 📦 ПРЕДЗАКАЗ, отправка ${formatDayMonthShort(preorderShipOn)}`
+    : ''
   const restockTag = restockOn
     ? ` · ⏳ ЖДЁТ ПОСТУПЛЕНИЯ ${formatDayMonthShort(restockOn)}, отправка после`
     : ''
-  const title = `Новый заказ ${escapeHtml(order.orderNumber)} · ${formatShortDateTime(order.createdAt)} - ${STATUS_LABELS[order.status]}${restockTag}`
+  const title = `Новый заказ ${escapeHtml(order.orderNumber)} · ${formatShortDateTime(order.createdAt)} - ${STATUS_LABELS[order.status]}${preorderTag}${restockTag}`
   const client = [
     'Клиент:',
     `Имя: ${escapeHtml(clip(order.customerName, CARD_NAME_LIMIT))}`,
@@ -472,6 +488,8 @@ export interface TrackEmailOrder {
   customerName: string
   customerEmail: string
   publicToken: string
+  /** Строки заказа — по ним видно предзаказ. */
+  items?: Pick<NotifiableItem, 'productSnapshot'>[]
 }
 
 export interface TrackEmail {
@@ -488,17 +506,25 @@ export function trackEmail(
   order: TrackEmailOrder,
   cdekNumber: string,
   { webOrigin, trackingUrl }: { webOrigin: string; trackingUrl: string },
+  now: Date = new Date(),
 ): TrackEmail {
   const origin = webOrigin.trim().replace(/\/+$/, '')
   const orderUrl = origin
     ? `${origin}/order/${encodeURIComponent(order.orderNumber)}#t=${encodeURIComponent(order.publicToken)}`
     : null
+  // Предзаказ: СДЭК выдаёт номер сразу после оплаты, но посылка поедет позже —
+  // «передан в СДЭК» было бы неправдой.
+  const preorderShipOn = preorderShipOnOf(order)
+  const status =
+    preorderShipOn && moscowToday(now) < preorderShipOn
+      ? `Предзаказ ${order.orderNumber} зарегистрирован в СДЭК. Отправим его ${formatDayMonth(preorderShipOn)}.`
+      : `Заказ ${order.orderNumber} передан в СДЭК.`
   const name = order.customerName.trim()
   const greeting = name ? `Здравствуйте, ${name}!` : 'Здравствуйте!'
   const text = [
     greeting,
     '',
-    `Заказ ${order.orderNumber} передан в СДЭК. Трек-номер: ${cdekNumber}.`,
+    `${status} Трек-номер: ${cdekNumber}.`,
     `Отследить посылку: ${trackingUrl}`,
     orderUrl ? `Страница заказа: ${orderUrl}` : '',
     '',
@@ -512,7 +538,7 @@ export function trackEmail(
     `<a href="${escapeAttr(href)}">${escapeHtml(label)}</a>`
   const html = [
     `<p>${escapeHtml(greeting)}</p>`,
-    `<p>Заказ ${escapeHtml(order.orderNumber)} передан в СДЭК.<br>Трек-номер: <b>${escapeHtml(cdekNumber)}</b></p>`,
+    `<p>${escapeHtml(status)}<br>Трек-номер: <b>${escapeHtml(cdekNumber)}</b></p>`,
     `<p>${link(trackingUrl, 'Отследить посылку на сайте СДЭК')}</p>`,
     orderUrl ? `<p>${link(orderUrl, 'Страница заказа')}</p>` : '',
     '<p>Когда посылка приедет, СДЭК пришлёт уведомление.</p>',

@@ -1,9 +1,10 @@
 'use client'
 
+import { PreorderNote } from '@/components/preorder/PreorderNote'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { OPEN_CART_EVENT, backfillCartCategories, useCart } from '@/lib/cart'
+import { OPEN_CART_EVENT, backfillCartCategories, refreshCartPrices, useCart } from '@/lib/cart'
 import { CartSummaryWithCashback } from '@/components/cart/CartSummaryWithCashback'
 import { CartGifts } from '@/components/cart/CartGifts'
 import { SHIPPING_RULES } from '@/lib/checkout'
@@ -11,7 +12,7 @@ import { METRIKA_GOALS, reachGoal } from '@/lib/metrika'
 import { afterNextPaint } from '@/lib/afterPaint'
 import { formatRub } from '@/lib/stockLabel'
 import { DeliveryEtaChip } from '@/components/delivery/DeliveryEtaChip'
-import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
+import { activePreorder, restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
 import { SplitInstallmentLineAuto } from '@/components/payments/SplitInstallmentLineAuto'
 
 // Порог бесплатной доставки для прогресс-бара. Единый источник — правила
@@ -30,6 +31,11 @@ export function CartDrawer() {
   useEffect(() => {
     if (items.some((i) => i.categories === undefined)) void backfillCartCategories()
   }, [items])
+
+  // Цены в корзине — на момент добавления; раз за загрузку сверяем их с каталогом.
+  useEffect(() => {
+    void refreshCartPrices()
+  }, [])
 
   useEffect(() => {
     function onOpen() {
@@ -237,12 +243,13 @@ export function CartDrawer() {
             </div>
             {/* Сплит — на сумму «Итого», поэтому рядом с ней (PR #128–130). */}
             <SplitInstallmentLineAuto priceRub={totals.totalRub} />
+            <PreorderNote />
             <Link
               href="/checkout"
               onClick={() => setOpen(false)}
               className="inline-flex items-center justify-center gap-3 px-7 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn"
             >
-              Оформить заказ →
+              {activePreorder() ? 'Оформить предзаказ →' : 'Оформить заказ →'}
             </Link>
             <Link
               href="/cart"

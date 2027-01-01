@@ -1,5 +1,5 @@
 import { In, IsNull } from 'typeorm'
-import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
+import { restockDelayDays, withPreorderPrice } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { GIFT_ADDON_SLUGS } from '@ximi4ka-shop/shared/types/giftAddons'
 import { Product } from '../../entities/Product.js'
@@ -48,10 +48,12 @@ export async function loadCart(
   }
   const productIds = [...qtyByProduct.keys()]
 
-  const products = await AppDataSource.getRepository(Product).find({
+  const rows = await AppDataSource.getRepository(Product).find({
     where: { id: In(productIds), deletedAt: IsNull() },
     relations: { categories: true },
   })
+  // Предзаказ: дальше везде действует цена со скидкой, опт и промокод — поверх неё.
+  const products = rows.map((p) => withPreorderPrice(p))
   const productById = new Map(products.map((p) => [p.id, p]))
 
   // Неизвестные, удалённые и неопубликованные товары заказать нельзя.

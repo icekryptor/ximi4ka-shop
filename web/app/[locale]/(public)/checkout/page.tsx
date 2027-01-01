@@ -14,7 +14,7 @@ import { findPromo, promoAmounts, type Promo } from '@ximi4ka-shop/shared/types/
 import { getMeOrNull } from '@/lib/accountApi'
 import { saveCheckoutAccountNotice } from '@/lib/checkoutAccountNotice'
 import { loadAttribution, safeLocalStorage } from '@/lib/attribution'
-import { useCart } from '@/lib/cart'
+import { refreshCartPrices, useCart } from '@/lib/cart'
 import { wholesaleLineTotals } from '@/lib/wholesale'
 import {
   giftRemainingRub,
@@ -32,7 +32,12 @@ import { CdekDelivery } from '@/components/checkout/CdekDelivery'
 import { CisDelivery } from '@/components/checkout/CisDelivery'
 import { PromoCodeField } from '@/components/checkout/PromoCodeField'
 import { CheckoutEtaChip } from '@/components/delivery/CheckoutEtaChip'
-import { restockDelayDays } from '@ximi4ka-shop/shared/types/restock'
+import {
+  activePreorder,
+  formatDayMonth,
+  type Preorder,
+  restockDelayDays,
+} from '@ximi4ka-shop/shared/types/restock'
 import { PaymentMethodField } from '@/components/checkout/PaymentMethodField'
 import { CisPaymentMethodField } from '@/components/checkout/CisPaymentMethodField'
 import { loadPublicYandexPay, reloadPublicYandexPay } from '@/lib/yandexPay'
@@ -114,6 +119,12 @@ export default function CheckoutPage() {
   const [fields, setFields] = useState<CheckoutFormFields>(INITIAL_FIELDS)
   const [errors, setErrors] = useState<CheckoutFormErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
+  // Предзаказ: оплата сейчас, отправка позже — покупатель подтверждает дату.
+  // Часы устройства могут врать: если сервер ответил, что предзаказ идёт, верим ему.
+  const [serverPreorder, setServerPreorder] = useState<Preorder | null>(null)
+  const preorder = serverPreorder ?? activePreorder()
+  const [preorderAccepted, setPreorderAccepted] = useState(false)
+  const [preorderError, setPreorderError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // Яндекс Пэй из публичных настроек: null — недоступен, блока выбора нет и чекаут как
   // раньше. По умолчанию — Т-Банк.
@@ -301,8 +312,10 @@ export default function CheckoutPage() {
           quoteStatus: delivery.quotes[delivery.method].status,
         })
     setErrors(validation)
+    const needsPreorderConsent = preorder !== null && !preorderAccepted
+    setPreorderError(needsPreorderConsent)
     const destination = isCis ? cis.destination : delivery.destination
-    if (Object.keys(validation).length > 0 || !destination) return
+    if (Object.keys(validation).length > 0 || !destination || needsPreorderConsent) return
 
     const email = fields.email.trim()
     const telegram = normalizeTelegramHandle(fields.telegram)
@@ -310,6 +323,8 @@ export default function CheckoutPage() {
     const attribution = loadAttribution(safeLocalStorage(), new Date())
     const payload: CheckoutRequest = {
       items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      goodsTotalRub: totals.totalRub,
+      ...(preorder ? { preorderAccepted: true } : {}),
       ...(gift ? { giftProductId: gift.productId, giftChoice: giftMode } : {}),
       ...(promo ? { promoCode: promo.code } : {}),
       ...(showPaymentChoice || showCisPaymentChoice ? { paymentMethod: selectedMethod } : {}),
@@ -403,6 +418,15 @@ export default function CheckoutPage() {
           if (err.code === 'delivery_unavailable') delivery.retryQuotes()
           // Список городов, правило про email или ответ СДЭК (тариф стал
           // недоступен после расчёта) разошлись с сервером: показываем его текст.
+          setServerError(`${err.message}.`)
+        } else if (err.code === 'price_changed') {
+          // Скидка закончилась или цена выросла: показываем новую сумму до повтора.
+          setServerError(`${err.message}.`)
+          void refreshCartPrices()
+          delivery.retryQuotes()
+        } else if (err.code === 'preorder_not_accepted') {
+          setServerPreorder(err.details as Preorder)
+          setPreorderAccepted(false)
           setServerError(`${err.message}.`)
         } else if (err.status === 409) {
           // Наличие/доступность товаров изменились между корзиной и сабмитом.
@@ -756,12 +780,45 @@ export default function CheckoutPage() {
                   </p>
                 )}
 
+                {preorder && (
+                  <div className="flex flex-col gap-2">
+                    <label className="flex cursor-pointer items-start gap-3 rounded-[12px] bg-[color-mix(in_oklch,var(--color-lj-brand)_12%,transparent)] px-4 py-3 font-lj-body text-[0.9375rem] leading-[1.4] text-[var(--color-lj-ink)]">
+                      <input
+                        type="checkbox"
+                        checked={preorderAccepted}
+                        aria-invalid={preorderError}
+                        aria-describedby={preorderError ? 'preorder-error' : undefined}
+                        onChange={(e) => {
+                          setPreorderAccepted(e.target.checked)
+                          setPreorderError(false)
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-lj-brand)]"
+                      />
+                      <span>
+                        Это предзаказ со скидкой {preorder.percent}%. Понимаю, что заказ отправят{' '}
+                        <strong className="font-semibold whitespace-nowrap">
+                          {formatDayMonth(preorder.shipOn)}
+                        </strong>
+                      </span>
+                    </label>
+                    {preorderError && (
+                      <p id="preorder-error" role="alert" className={ERROR_CLASS}>
+                        Подтвердите дату отправки
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={submitting || (!isCis && delivery.quoting)}
                   className="inline-flex items-center justify-center gap-3 px-8 py-4 font-lj-mono text-[0.8125rem] font-medium uppercase tracking-[0.08em] rounded-full lj-cta-bright x-btn disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {submitting ? 'Оформляем…' : 'Оформить заказ →'}
+                  {submitting
+                    ? 'Оформляем…'
+                    : preorder
+                      ? 'Оформить предзаказ →'
+                      : 'Оформить заказ →'}
                 </button>
 
                 <p className="font-lj-mono text-[length:var(--text-lj-mono-xs)] uppercase tracking-[0.06em] opacity-50 m-0">

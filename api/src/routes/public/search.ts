@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import type { SearchResult } from '@ximi4ka-shop/shared'
+import { withPreorderPrice } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Product } from '../../entities/Product.js'
 import { BlogPost } from '../../entities/BlogPost.js'
@@ -86,7 +87,7 @@ publicSearchRouter.get('/', async (req, res, next) => {
         id: p.id,
         slug: p.slug,
         name: p.name,
-        priceRub: p.priceRub,
+        priceRub: withPreorderPrice(p).priceRub,
         image: [...(p.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)[0]?.url ?? null,
         stockStatus: p.stockStatus,
         categories: (p.categories ?? []).map((c) => c.slug),

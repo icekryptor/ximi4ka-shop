@@ -1,3 +1,4 @@
+import { activePreorder } from '@ximi4ka-shop/shared/types/restock'
 import type { StockStatus } from '@ximi4ka-shop/shared'
 
 interface Props {
@@ -11,7 +12,11 @@ const CONFIG: Record<StockStatus, { label: string; dotClass: string }> = {
 }
 
 export function StockChip({ status }: Props) {
-  const cfg = CONFIG[status]
+  // Пока действует предзаказ, «в наличии» обещало бы отправку сразу.
+  const cfg =
+    status === 'in_stock' && activePreorder()
+      ? { ...CONFIG.preorder, label: 'Предзаказ' }
+      : CONFIG[status]
   return (
     <span className="inline-flex items-center gap-2 px-3 py-1.5 border-[0.5px] border-[var(--color-lj-ink)] rounded-full font-lj-mono text-[0.6875rem] leading-[1.5] lowercase text-[var(--color-lj-ink)] bg-transparent">
       <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />

@@ -209,6 +209,19 @@ describe('telegramCard', () => {
     expect(card).toContain('Серная кислота 7% · H2SO4 · 2 × 119 ₽\n')
   })
 
+  it('предзаказ — дата отправки в заголовке карточки', () => {
+    const [first, ...rest] = order.items
+    const card = telegramCard({
+      ...order,
+      items: [
+        { ...first!, productSnapshot: { ...first!.productSnapshot, preorderShipOn: '2027-01-14' } },
+        ...rest,
+      ],
+    })
+    expect(card.split('\n')[0]).toContain('📦 ПРЕДЗАКАЗ, отправка 14.01')
+    expect(telegramCard(order)).not.toContain('ПРЕДЗАКАЗ')
+  })
+
   it('без товаров «ждём поступления» пометки нет', () => {
     expect(telegramCard(order)).not.toContain('⏳')
   })

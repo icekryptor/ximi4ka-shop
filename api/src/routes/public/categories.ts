@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { withPreorderPrice } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { ProductCategory } from '../../entities/ProductCategory.js'
 import { Product } from '../../entities/Product.js'
@@ -58,7 +59,7 @@ publicCategoriesRouter.get('/:slug/products', async (req, res, next) => {
       .skip(offset)
       .take(limit)
       .getManyAndCount()
-    res.json({ data: items, pagination: { limit, offset, total } })
+    res.json({ data: items.map((p) => withPreorderPrice(p)), pagination: { limit, offset, total } })
   } catch (err) {
     next(err)
   }

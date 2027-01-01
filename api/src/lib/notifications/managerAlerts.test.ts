@@ -70,6 +70,35 @@ describe('сбой СДЭК и письмо с треком', () => {
     expect(text).not.toContain('СДЭК: ')
   })
 
+  it('письмо о предзаказе не обещает, что посылка уже в СДЭК, и называет дату', () => {
+    const preorderOrder = {
+      orderNumber: 'XM-2026-00042',
+      customerName: 'Анна',
+      customerEmail: 'buyer@example.com',
+      publicToken: 'tok',
+      items: [
+        {
+          productSnapshot: {
+            name: 'Набор',
+            sku: null,
+            priceRub: 1,
+            preorderShipOn: '2027-01-14',
+          },
+        },
+      ],
+    }
+    const urls = { webOrigin: '', trackingUrl: 'https://www.cdek.ru/' }
+    const mail = trackEmail(preorderOrder, '10325990882', urls, new Date('2027-01-13T20:59:59Z'))
+    // Оплатили уже после даты отправки — обещать прошедшее число нельзя.
+    const late = trackEmail(preorderOrder, '10325990882', urls, new Date('2027-01-13T21:00:00Z'))
+    expect(late.text).toContain('передан в СДЭК')
+    expect(late.text).not.toContain('14 января')
+    for (const body of [mail.text, mail.html]) {
+      expect(body).toContain('Отправим его 14 января')
+      expect(body).not.toContain('передан в СДЭК')
+    }
+  })
+
   it('письмо без WEB_ORIGIN — без ссылки на заказ, ссылка СДЭК на месте', () => {
     const mail = trackEmail(
       {

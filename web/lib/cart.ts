@@ -1,5 +1,6 @@
 'use client'
 
+import type { Product } from '@ximi4ka-shop/shared'
 import { useMemo, useSyncExternalStore } from 'react'
 import { wholesaleLineTotals } from './wholesale'
 import { getPublishedProduct } from './api'
@@ -207,6 +208,39 @@ export async function backfillCartCategories(): Promise<void> {
       }
     }),
   )
+}
+
+/**
+ * Обновляет цены позиций по каталогу: корзина хранит цену на момент добавления, а
+ * предзаказ и распродажи начинаются и заканчиваются. Нет сети или товар снят —
+ * позиция остаётся как есть, итог всё равно считает сервер.
+ */
+export async function refreshCartPrices(): Promise<void> {
+  const fresh = new Map<string, Product>()
+  await Promise.all(
+    loadCart().map(async (item) => {
+      try {
+        const product = await getPublishedProduct(item.slug)
+        if (typeof product?.priceRub === 'number') fresh.set(item.productId, product)
+      } catch {
+        // см. комментарий выше
+      }
+    }),
+  )
+  // Корзину перечитываем: пока шли запросы, покупатель мог её изменить.
+  const current = loadCart()
+  const next = current.map((item) => {
+    const product = fresh.get(item.productId)
+    if (!product) return item
+    return withCompareAt({
+      ...item,
+      priceRub: product.priceRub,
+      compareAtPriceRub: product.compareAtPriceRub,
+      // От категорий зависит оптовая скидка: старые дали бы сумму ниже серверной.
+      categories: product.categorySlugs ?? item.categories,
+    })
+  })
+  if (JSON.stringify(next) !== JSON.stringify(current)) saveCart(next)
 }
 
 export function calculateSubtotal(items: CartItem[]): number {

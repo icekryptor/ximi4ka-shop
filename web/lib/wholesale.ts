@@ -9,6 +9,8 @@
 // Зеркало — api/src/lib/pricing/wholesale.ts (API не импортирует рантайм из shared,
 // как и SHIPPING_RULES). Правишь здесь — поправь там; тесты с обеих сторон
 // проверяют одни и те же ступени.
+import { activePreorder, preorderPriceRub } from '@ximi4ka-shop/shared/types/restock'
+
 export interface WholesaleGroup {
   slugs: readonly string[]
   /** По убыванию порога: первая подходящая ступень выигрывает. */
@@ -109,6 +111,21 @@ export const BATCH_PRICING: ReadonlyMap<string, BatchPricing> = new Map<string, 
   ],
 ])
 
+/**
+ * Цена партий на сегодня. В таблице — готовые суммы, поэтому скидка предзаказа, уже
+ * снижающая цену за штуку, к ним применяется отдельно: она складывается с оптом.
+ */
+export function batchPricingFor(slug: string, now?: Date): BatchPricing | undefined {
+  const pricing = BATCH_PRICING.get(slug)
+  const preorder = activePreorder(now)
+  if (!pricing || !preorder) return pricing
+  const off = (rub: number) => preorderPriceRub(rub, preorder.percent)
+  return {
+    steps: pricing.steps.map((s) => ({ ...s, totalRub: off(s.totalRub) })),
+    extraUnitRub: off(pricing.extraUnitRub),
+  }
+}
+
 /** Сумма партии: на ступени и выше последней; на прочих количествах — null. */
 export function batchTotal(pricing: BatchPricing, quantity: number): number | null {
   const last = pricing.steps[pricing.steps.length - 1]
@@ -142,7 +159,7 @@ export function wholesaleLineTotals(lines: readonly WholesaleLine[]): Map<string
     const list = l.priceRub * l.quantity
     const floor = l.quantity
     let total = list - (unitOff.get(l.slug) ?? 0) * l.quantity
-    const batch = BATCH_PRICING.get(l.slug)
+    const batch = batchPricingFor(l.slug)
     if (batch) {
       const batchRub = batchTotal(batch, l.quantity)
       if (batchRub !== null && batchRub < list) total = Math.max(batchRub, floor)

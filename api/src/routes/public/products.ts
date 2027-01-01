@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { IsNull } from 'typeorm'
+import { withPreorderPrice } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../../config/dataSource.js'
 import { Product } from '../../entities/Product.js'
 import { PublicListQuerySchema } from '../admin/products.schemas.js'
@@ -32,7 +33,7 @@ publicProductsRouter.get('/', async (req, res, next) => {
     // фида (weight, dimensions), тот же packCart, что и доставка. Только у
     // товаров с реальным весом: расчётные значения в фид не выдумываем.
     const data = items.map((p) => ({
-      ...p,
+      ...withPreorderPrice(p),
       // Порядок фото — как в админке: карточка каталога берёт первое (и по нему
       // решает, ставить ли фото без фона). findAndCount relation не сортирует.
       images: [...(p.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -68,7 +69,9 @@ publicProductsRouter.get('/:slug', async (req, res, next) => {
     if (!product) throw notFound('product_not_found', 'Product not found')
     // Наружу — только слаги категорий: объекты категорий (SEO-блоки и т.д.) карточке не нужны.
     const { categories, ...rest } = product
-    res.json({ data: { ...rest, categorySlugs: (categories ?? []).map((c) => c.slug) } })
+    res.json({
+      data: { ...withPreorderPrice(rest), categorySlugs: (categories ?? []).map((c) => c.slug) },
+    })
   } catch (err) {
     next(err)
   }

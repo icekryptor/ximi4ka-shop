@@ -1,3 +1,4 @@
+import { PreorderOldPrice } from '@/components/preorder/PreorderOldPrice'
 import Image from 'next/image'
 import { kitCutout } from '@/lib/kitCutouts'
 import { Tilt } from '@/components/ui/Tilt'
@@ -254,6 +255,10 @@ export function ProductCard({
                 </span>
                 <span className="font-lj-mono text-base opacity-70">₽</span>
               </span>
+              <PreorderOldPrice
+                priceRub={product.priceRub}
+                compareAtPriceRub={product.compareAtPriceRub}
+              />
               <WbPriceCompare slug={product.slug} priceRub={product.priceRub} />
             </div>
             {splitInstallments && <SplitInstallmentLine priceRub={product.priceRub} />}

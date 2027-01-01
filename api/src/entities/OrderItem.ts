@@ -38,6 +38,8 @@ export class OrderItem {
     digital?: true
     // Товар поступит на склад в эту дату (ГГГГ-ММ-ДД): отправка после неё — видит менеджер.
     restockOn?: string
+    // Предзаказ: дата отправки, обещанная покупателю.
+    preorderShipOn?: string
   }
 
   @Column({ type: 'integer' })
