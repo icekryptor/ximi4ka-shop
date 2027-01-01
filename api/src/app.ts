@@ -142,10 +142,12 @@ export function createApp(): Express {
   app.use('/api/account', createAccountRouter())
   app.use('/api/telegram', createTelegramWebhookRouter())
   // Заказ анонимный и создаёт платёж в Т-Кассе: без лимита его можно засыпать
-  // фейковыми заказами. 20 в час с IP хватает школе или офису за одним NAT.
+  // фейковыми заказами. 60 в час с IP: за одним адресом мобильного оператора (CGNAT)
+  // сидит много покупателей, и при 20 в час их отсекало в распродажу (декабрь 2026).
+  // Считается каждая отправка формы, в том числе отклонённая проверкой.
   app.use(
     '/api/checkout',
-    guard('/', rateLimit({ limit: envLimit('CHECKOUT_RATE_LIMIT', 20), windowMs: 60 * 60 * 1000 })),
+    guard('/', rateLimit({ limit: envLimit('CHECKOUT_RATE_LIMIT', 60), windowMs: 60 * 60 * 1000 })),
   )
   app.use('/api/checkout', checkoutRouter)
   app.use('/api/public/material-leads', createMaterialLeadsRouter())

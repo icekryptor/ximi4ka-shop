@@ -29,8 +29,17 @@ export function rateLimit({
     }
     entry.count += 1
     if (entry.count > limit) {
-      res.setHeader('Retry-After', String(Math.ceil((entry.windowStart + windowMs - t) / 1000)))
-      res.status(429).json({ error: { code: 'rate_limited', message: 'Слишком много запросов' } })
+      const retryAfterSec = Math.max(1, Math.ceil((entry.windowStart + windowMs - t) / 1000))
+      res.setHeader('Retry-After', String(retryAfterSec))
+      // То же число и в теле: витрина зовёт api с другого origin, а Retry-After не входит
+      // в заголовки, которые браузер отдаёт скрипту без Access-Control-Expose-Headers.
+      res.status(429).json({
+        error: {
+          code: 'rate_limited',
+          message: 'Слишком много запросов',
+          details: { retryAfterSec },
+        },
+      })
       return
     }
     next()

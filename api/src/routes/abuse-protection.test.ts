@@ -69,11 +69,11 @@ describe('защита от ботов', () => {
       expect(blocked.body.error.code).toBe('rate_limited')
     })
 
-    it('без настройки лимит — 20 в час, 21-й запрос получает 429', async () => {
+    it('без настройки лимит — 60 в час, 61-й запрос получает 429', async () => {
       vi.stubEnv('CHECKOUT_RATE_LIMIT', '')
       const app = createApp()
 
-      for (let i = 0; i < 20; i += 1) {
+      for (let i = 0; i < 60; i += 1) {
         expect((await request(app).post('/api/checkout').send({})).status).toBe(400)
       }
       expect((await request(app).post('/api/checkout').send({})).status).toBe(429)
@@ -98,7 +98,7 @@ describe('защита от ботов', () => {
         vi.stubEnv('CHECKOUT_RATE_LIMIT', value)
         const app = createApp()
 
-        for (let i = 0; i < 20; i += 1) {
+        for (let i = 0; i < 60; i += 1) {
           expect((await request(app).post('/api/checkout').send({})).status).toBe(400)
         }
         expect((await request(app).post('/api/checkout').send({})).status).toBe(429)
