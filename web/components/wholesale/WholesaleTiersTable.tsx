@@ -1,4 +1,4 @@
-import { BATCH_PRICING, PERCENT_TIERS, WHOLESALE_GROUPS } from '@/lib/wholesale'
+import { batchPricingFor, PERCENT_TIERS, WHOLESALE_GROUPS } from '@/lib/wholesale'
 import { formatRub } from '@/lib/stockLabel'
 
 // Таблица читает ступени из того же движка, по которому считают корзина и
@@ -27,7 +27,7 @@ export function WholesaleTiersTable() {
   }
   const kitThresholds = [...scales[0].tiers].reverse().map((t) => t.minQty)
   const percentTiers = [...PERCENT_TIERS].reverse()
-  const batchSteps = BATCH_PRICING.get('probirka')!.steps.map((s) => s.qty)
+  const batchSteps = batchPricingFor('probirka')!.steps.map((s) => s.qty)
 
   return (
     <div className="flex flex-col gap-12">
@@ -101,7 +101,7 @@ export function WholesaleTiersTable() {
             ].map(([title, slug]) => (
               <tr key={slug}>
                 <td className={TD}>{title}</td>
-                {BATCH_PRICING.get(slug)!.steps.map((s) => (
+                {batchPricingFor(slug)!.steps.map((s) => (
                   <td key={s.qty} className={TD}>
                     {formatRub(s.totalRub)}
                   </td>
@@ -112,8 +112,8 @@ export function WholesaleTiersTable() {
         </table>
         <p className="mt-3 font-lj-body text-sm opacity-70">
           Цена указана за всю партию; сверх 20 шт. каждая следующая пробирка стоит{' '}
-          {formatRub(BATCH_PRICING.get('probirka')!.extraUnitRub)}, пипетка{' '}
-          {formatRub(BATCH_PRICING.get('pipetka-pastera')!.extraUnitRub)}. Партионная цена действует
+          {formatRub(batchPricingFor('probirka')!.extraUnitRub)}, пипетка{' '}
+          {formatRub(batchPricingFor('pipetka-pastera')!.extraUnitRub)}. Партионная цена действует
           при количествах 2, 5, 10, 20 и больше 20 шт.
         </p>
       </div>

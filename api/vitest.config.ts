@@ -17,6 +17,9 @@ export default defineConfig({
       CHECKOUT_RATE_LIMIT: '1000',
       PASSWORD_RATE_LIMIT: '1000',
       ALTCHA_COST: '1',
+      // Предзаказ включается по календарю: цены в тестах не должны зависеть от даты запуска.
+      // Тесты самого предзаказа включают его через vi.stubEnv и подменяют время.
+      PREORDER: 'off',
     },
   },
 })

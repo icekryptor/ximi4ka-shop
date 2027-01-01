@@ -6,6 +6,7 @@ vi.mock('./api', () => ({ getPublishedProduct: (slug: string) => getPublishedPro
 import {
   backfillCartCategories,
   loadCart,
+  refreshCartPrices,
   removeFromCart,
   resetCategoryCacheForTests,
   saveCart,
@@ -87,5 +88,45 @@ describe('backfillCartCategories', () => {
 
     expect(getPublishedProduct).toHaveBeenCalledTimes(2)
     expect(loadCart()[0].categories).toEqual(['equipment'])
+  })
+})
+
+describe('refreshCartPrices', () => {
+  it('ставит текущую цену и цену «до», количество и категории не трогает', async () => {
+    saveCart([item('kit', { categories: ['kits'] })])
+    getPublishedProduct.mockResolvedValue({ priceRub: 85, compareAtPriceRub: 100 })
+    await refreshCartPrices()
+    expect(loadCart()).toEqual([
+      item('kit', { categories: ['kits'], priceRub: 85, compareAtPriceRub: 100 }),
+    ])
+  })
+
+  it('категории обновляются: от них зависит оптовая скидка', async () => {
+    saveCart([item('kit', { categories: ['reagents'] })])
+    getPublishedProduct.mockResolvedValue({
+      priceRub: 100,
+      compareAtPriceRub: null,
+      categorySlugs: ['print'],
+    })
+    await refreshCartPrices()
+    expect(loadCart()[0]!.categories).toEqual(['print'])
+  })
+
+  it('скидка закончилась — обычная цена, зачёркнутой нет', async () => {
+    saveCart([item('kit', { priceRub: 85, compareAtPriceRub: 100 })])
+    getPublishedProduct.mockResolvedValue({ priceRub: 100, compareAtPriceRub: null })
+    await refreshCartPrices()
+    expect(loadCart()).toEqual([item('kit')])
+  })
+
+  it('удалённое за время запроса не возвращается; ошибка сети не портит корзину', async () => {
+    saveCart([item('gone'), item('offline')])
+    getPublishedProduct.mockImplementation(async (slug: string) => {
+      if (slug === 'offline') throw new Error('network')
+      saveCart(removeFromCart(loadCart(), 'id-gone'))
+      return { priceRub: 85, compareAtPriceRub: 100 }
+    })
+    await refreshCartPrices()
+    expect(loadCart()).toEqual([item('offline')])
   })
 })

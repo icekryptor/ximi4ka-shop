@@ -1,5 +1,6 @@
 'use client'
 
+import { PreorderOldPrice } from '@/components/preorder/PreorderOldPrice'
 import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -70,6 +71,11 @@ export function CompactProductCard({ product, images, imageLoading = 'lazy' }: P
               {formattedPrice}
             </span>
             <span className="font-lj-mono text-xs opacity-70">₽</span>
+            <PreorderOldPrice
+              small
+              priceRub={product.priceRub}
+              compareAtPriceRub={product.compareAtPriceRub}
+            />
           </span>
           {!outOfStock && (
             // Узкая карточка: группа «растворена» (contents) — степпер в ряду

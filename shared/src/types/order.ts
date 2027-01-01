@@ -63,6 +63,8 @@ export interface OrderItemSnapshot {
   digital?: true
   /** Товар поступит на склад в эту дату (ГГГГ-ММ-ДД, shared/types/restock): отправка после неё. */
   restockOn?: string
+  /** Предзаказ: дата отправки (ГГГГ-ММ-ДД), обещанная покупателю. */
+  preorderShipOn?: string
 }
 
 export interface OrderItem {
@@ -241,6 +243,10 @@ export interface CheckoutRequest {
   paymentMethod?: CheckoutPaymentMethod
   /** Галочка «Создать личный кабинет»: гостю с почтой сервер заведёт аккаунт и войдёт в него. */
   createAccount?: boolean
+  /** Галочка предзаказа: покупатель согласен с датой отправки. Без неё предзаказ — 409. */
+  preorderAccepted?: boolean
+  /** Сумма товаров, которую видел покупатель (до промокода). У сервера выше — 409 price_changed. */
+  goodsTotalRub?: number
   customer: { name: string; phone: string; email?: string; telegram?: string }
   // Куда везём — из виджета СДЭК (см. DeliveryDestination) + комментарий.
   delivery: CheckoutDelivery
@@ -292,6 +298,8 @@ export interface PublicOrderStatus {
   createdAt?: string
   /** Только при верном секрете заказа (?t=). */
   paidAt?: string | null
+  /** Только при верном секрете: предзаказ — дата отправки (ГГГГ-ММ-ДД). */
+  preorderShipOn?: string
   /**
    * Только при верном секрете заказа (?t=). null — заказ не уходит в СДЭК
    * (флаг выключен, не оплачен или доставка не СДЭК).

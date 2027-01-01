@@ -1,5 +1,6 @@
 'use client'
 
+import { formatDayMonth } from '@ximi4ka-shop/shared/types/restock'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { PaymentProvider, PublicOrderStatus } from '@ximi4ka-shop/shared'
@@ -431,6 +432,11 @@ export function OrderStatusView({
                 {order.paidAt && (
                   <MetaRow label="Оплачен" testId="order-paid-at">
                     {formatDate(order.paidAt)}
+                  </MetaRow>
+                )}
+                {order.preorderShipOn && (
+                  <MetaRow label="Предзаказ" testId="order-preorder">
+                    Отправим {formatDayMonth(order.preorderShipOn)}
                   </MetaRow>
                 )}
                 {order.shipment?.state === 'created' && order.shipment.trackingNumber && (

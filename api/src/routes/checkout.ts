@@ -19,7 +19,7 @@ import {
 import { GIFT_CARD_SLUG, normalizeGiftMessage } from '@ximi4ka-shop/shared/types/giftAddons'
 import { paymentSurchargeRub } from '@ximi4ka-shop/shared/types/payment'
 import { findPromo, promoAmounts } from '@ximi4ka-shop/shared/types/promo'
-import { restockDate } from '@ximi4ka-shop/shared/types/restock'
+import { activePreorder, formatDayMonth, restockDate } from '@ximi4ka-shop/shared/types/restock'
 import { AppDataSource } from '../config/dataSource.js'
 import { promisedCashback } from '../lib/coins/cashback.js'
 import { getSettings } from '../lib/settings.js'
@@ -60,7 +60,7 @@ import { findCustomerSession, startCustomerSession } from '../lib/account/sessio
 import { createUnverifiedCustomer, lookupEmailOwner } from '../lib/account/emailVerification.js'
 import { normalizeEmail } from '../lib/account/emailCodes.js'
 import { savePartnerReward } from '../lib/partners/reward.js'
-import { badRequest } from './errors.js'
+import { badRequest, conflict } from './errors.js'
 import { findAdminSession } from './middleware/requireAdminAuth.js'
 import { CheckoutSchema } from './checkout.schemas.js'
 
@@ -254,11 +254,27 @@ checkoutRouter.post('/', async (req, res, next) => {
       }
     }
 
+    // Предзаказ: деньги берём сейчас, отправим позже — без явного согласия с датой
+    // заказ не создаём (в том числе со страницы, открытой до начала предзаказа).
+    const preorder = activePreorder()
+    if (preorder && !parsed.preorderAccepted) {
+      throw conflict(
+        'preorder_not_accepted',
+        `Сейчас действует предзаказ: отправим ${formatDayMonth(preorder.shipOn)}. Подтвердите дату отправки и оформите заказ ещё раз`,
+        preorder,
+      )
+    }
+
     const cart = await loadCart(parsed.items)
     // Товары и добавки (открытка, упаковка) loadCart отдаёт раздельно. Порог подарка,
     // доставка, тариф ЕАЭС, промокод и кэшбек считаются только по товарам; в сумму
     // заказа (subtotal, total) и в вес посылки добавки входят.
     const { lines, addonLines, subtotalRub, discountRub, addonsRub } = cart
+    // Цены в корзине хранит браузер: предзаказ закончился или товар подорожал, пока
+    // страница была открыта, — не списываем больше, чем показали.
+    if (parsed.goodsTotalRub !== undefined && subtotalRub - discountRub > parsed.goodsTotalRub) {
+      throw conflict('price_changed', 'Цены изменились. Проверьте сумму и оформите заказ ещё раз')
+    }
     const { delivery } = parsed
     // Текст открытки сохраняем, только если открытка в заказе; пустой — null.
     const hasGiftCard = addonLines.some((l) => l.product.slug === GIFT_CARD_SLUG)
@@ -468,7 +484,7 @@ checkoutRouter.post('/', async (req, res, next) => {
         created.items = await itemRepo.save(
           lines.map(({ product: p, quantity, unitPriceRub, lineTotalRub }) => {
             // Ждём поступления: дата в снимке — её видит менеджер в карточке заказа.
-            const restockOn = restockDate([p.slug])
+            const restockOn = preorder ? null : restockDate([p.slug])
             return itemRepo.create({
               orderId: created.id,
               productId: p.id,
@@ -477,6 +493,7 @@ checkoutRouter.post('/', async (req, res, next) => {
                 sku: p.sku,
                 priceRub: p.priceRub,
                 ...(restockOn ? { restockOn } : {}),
+                ...(preorder ? { preorderShipOn: preorder.shipOn } : {}),
               },
               quantity,
               // Со скидкой: по ней СДЭК объявляет ценность, её видят бот и таблица.

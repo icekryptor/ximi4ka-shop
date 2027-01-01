@@ -135,6 +135,10 @@ export const CheckoutSchema = z.object({
   // Галочка «Создать личный кабинет»: только для гостя с почтой (роут сам решает,
   // заводить ли аккаунт — см. lib/account/emailVerification.ts).
   createAccount: z.boolean().optional(),
+  // Предзаказ: согласие с датой отправки (проверяет роут, пока предзаказ действует).
+  preorderAccepted: z.boolean().optional(),
+  // Сумма товаров на экране покупателя; роут не даст списать больше неё.
+  goodsTotalRub: z.number().int().nonnegative().optional().catch(undefined),
   customer: z.object({
     name: z.string().trim().min(1).max(255),
     phone: z.string().trim().min(5).max(64),

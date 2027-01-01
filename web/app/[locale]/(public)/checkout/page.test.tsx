@@ -660,6 +660,7 @@ describe('/checkout page', () => {
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
     expect(JSON.parse(init.body as string)).toEqual({
       items: ITEMS,
+      goodsTotalRub: 2000,
       customer: { name: 'Мария', phone: '+79123456789' },
       delivery: {
         method: 'cdek_pvz',
@@ -674,6 +675,78 @@ describe('/checkout page', () => {
     expect(loadCart()).toEqual([])
     // Секрет остаётся в браузере: старый возврат из банка на /success его не передаёт.
     expect(recallOrderToken('XM-2026-00042')).toBe('tok123')
+  })
+
+  describe('предзаказ', () => {
+    beforeEach(() => {
+      vi.stubEnv('PREORDER', '')
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-02T12:00:00+03:00') })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    })
+
+    const submitPreorder = () =>
+      fireEvent.click(screen.getByRole('button', { name: /оформить предзаказ/i }))
+
+    it('без подтверждения даты заказ не уходит, с подтверждением — уходит с согласием', async () => {
+      mapMock.available = false
+      const fetchMock = vi.fn(async () => okCheckoutResponse())
+      vi.stubGlobal('fetch', fetchMock)
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+
+      submitPreorder()
+      expect(await screen.findByText('Подтвердите дату отправки')).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: /заказ отправят 14 января/i }))
+      expect(screen.queryByText('Подтвердите дату отправки')).not.toBeInTheDocument()
+      submitPreorder()
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(JSON.parse(init.body as string)).toMatchObject({
+        preorderAccepted: true,
+        goodsTotalRub: 2000,
+      })
+    })
+
+    it('часы устройства врут: по ответу сервера галочка появляется, повтор проходит', async () => {
+      vi.setSystemTime(new Date('2027-02-01T12:00:00+03:00'))
+      mapMock.available = false
+      const conflict = {
+        error: {
+          code: 'preorder_not_accepted',
+          message: 'Сейчас действует предзаказ',
+          details: { percent: 10, shipOn: '2027-01-14' },
+        },
+      }
+      const fetchMock = vi
+        .fn(async () => okCheckoutResponse())
+        .mockImplementationOnce(async () => new Response(JSON.stringify(conflict), { status: 409 }))
+      vi.stubGlobal('fetch', fetchMock)
+      seedCart(seed)
+      render(<CheckoutPage />)
+      await fillValidForm()
+      submit()
+
+      fireEvent.click(await screen.findByRole('checkbox', { name: /скидкой 10%.*14 января/i }))
+      submitPreorder()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
+      expect(JSON.parse(init.body as string)).toMatchObject({ preorderAccepted: true })
+    })
+
+    it('с 14 января галочки нет, кнопка обычная', () => {
+      vi.setSystemTime(new Date('2027-01-14T00:00:00+03:00'))
+      seedCart(seed)
+      render(<CheckoutPage />)
+      expect(screen.queryByText(/это предзаказ/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /оформить заказ/i })).toBeInTheDocument()
+    })
   })
 
   describe('исход приза рулетки — для строки на странице заказа', () => {

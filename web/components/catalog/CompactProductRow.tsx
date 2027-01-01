@@ -1,5 +1,6 @@
 'use client'
 
+import { PreorderOldPrice } from '@/components/preorder/PreorderOldPrice'
 import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -78,6 +79,11 @@ export function CompactProductRow({ product, images }: Props) {
               {formattedPrice}
             </span>
             <span className="font-lj-mono text-xs opacity-70">₽</span>
+            <PreorderOldPrice
+              small
+              priceRub={product.priceRub}
+              compareAtPriceRub={product.compareAtPriceRub}
+            />
           </span>
         </div>
         {outOfStock ? (

@@ -1,3 +1,4 @@
+import { activePreorder } from '@ximi4ka-shop/shared/types/restock'
 import type { EntityManager, FindOptionsWhere } from 'typeorm'
 import type { OrderStatus } from '@ximi4ka-shop/shared'
 import { isPaidOrderStatus } from '@ximi4ka-shop/shared/types/order'
@@ -173,6 +174,7 @@ export async function createYcpOrder(
           statusHistory: [],
         }),
       )
+      const preorder = activePreorder()
       const itemRepo = em.getRepository(OrderItem)
       order.items = await itemRepo.save(
         lines.map((l) =>
@@ -183,6 +185,7 @@ export async function createYcpOrder(
               name: l.product.name,
               sku: l.product.sku,
               priceRub: l.product.priceRub,
+              ...(preorder ? { preorderShipOn: preorder.shipOn } : {}),
             },
             quantity: l.quantity,
             unitPriceRub: l.finalPriceRub,

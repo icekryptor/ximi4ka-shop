@@ -1,3 +1,4 @@
+import { PreorderNote } from '@/components/preorder/PreorderNote'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -64,6 +65,7 @@ export default async function OrderProcessPage({ params }: Props) {
               От корзины до посылки в руках: четыре шага, условия бесплатной доставки по странам и
               средние сроки СДЭК.
             </p>
+            <PreorderNote />
           </header>
 
           {ORDER_STEPS.map((step) => (

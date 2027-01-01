@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
+    // Предзаказ включается по календарю — в тестах выключен, см. components/preorder/preorder.test.tsx.
+    env: { PREORDER: 'off' },
     setupFiles: ['./vitest.setup.ts'],
     include: [
       'app/**/*.test.{ts,tsx}',

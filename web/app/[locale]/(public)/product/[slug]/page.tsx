@@ -1,3 +1,4 @@
+import { PreorderNote } from '@/components/preorder/PreorderNote'
 import type { Metadata } from 'next'
 import { PageAurora } from '@/components/ui/PageAurora'
 import { productTheme } from '@/lib/productThemes'
@@ -355,6 +356,7 @@ export default async function ProductPage({ params }: Props) {
                   <AddToCartWithQuantity product={product} />
                 </div>
                 {splitOn && <SplitInstallmentLine priceRub={product.priceRub} />}
+                {product.stockStatus === 'in_stock' && <PreorderNote className="mt-3" />}
                 {/* Срок обещаем только тому, что можно отправить сейчас. */}
                 {product.stockStatus === 'in_stock' && (
                   <DeliveryEtaChip caption delayDays={restockDelayDays([product.slug])} />

@@ -1,3 +1,4 @@
+import { PreorderBar } from '@/components/preorder/PreorderBar'
 import { Header } from '@/components/Header'
 import { PageAurora } from '@/components/ui/PageAurora'
 import { SignedInHintScript } from '@/components/SignedInHintScript'
@@ -28,6 +29,7 @@ export default async function PublicLayout({ children }: Readonly<{ children: Re
       {/* Статичный скрипт: до отрисовки шапки помечает html[data-signed-in] по cookie. */}
       <SignedInHintScript />
       <PageAurora />
+      <PreorderBar />
       <Header
         headerPromoText={settings?.headerPromoText ?? null}
         coinsEnabled={settings?.coins != null}

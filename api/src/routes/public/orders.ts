@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 import type { PublicOrderShipment } from '@ximi4ka-shop/shared'
 import type { RetryPaymentMethod } from '@ximi4ka-shop/shared/types/order'
+import { OrderItem } from '../../entities/OrderItem.js'
 import { AppDataSource } from '../../config/dataSource.js'
 import { CdekShipment } from '../../entities/CdekShipment.js'
 import { Order } from '../../entities/Order.js'
@@ -50,6 +51,12 @@ async function paymentOptionsFor(order: Order): Promise<RetryPaymentMethod[]> {
   return options
 }
 
+// Предзаказ: дата отправки из снимка строк — та, с которой согласился покупатель.
+async function preorderShipOnFor(orderId: string): Promise<string | undefined> {
+  const items = await AppDataSource.getRepository(OrderItem).findBy({ orderId })
+  return items.find((i) => i.productSnapshot.preorderShipOn)?.productSnapshot.preorderShipOn
+}
+
 async function shipmentFor(orderId: string): Promise<PublicOrderShipment | null> {
   const s = await AppDataSource.getRepository(CdekShipment).findOneBy({ orderId })
   if (!s) return null
@@ -95,6 +102,7 @@ publicOrdersRouter.get(
         order.status === 'pending' && order.paymentProvider === 'cloudpayments'
           ? order.paymentUrl
           : null
+      const preorderShipOn = await preorderShipOnFor(order.id)
       const retryable = isRetryProvider(order.paymentProvider)
       res.json({
         data: {
@@ -106,6 +114,7 @@ publicOrdersRouter.get(
           paymentProvider: order.paymentProvider,
           createdAt: order.createdAt,
           paidAt: order.paidAt,
+          ...(preorderShipOn ? { preorderShipOn } : {}),
           shipment: await shipmentFor(order.id),
           materials: await listOrderMaterials(order.id),
           ...(payLink ? { paymentUrl: payLink } : {}),
