@@ -41,6 +41,20 @@ function isValidUrlOrEmpty(value: string): boolean {
   }
 }
 
+// Та же проверка, что isYandexHttpsUrlOrEmpty в api: пусто или https на yandex.ru / *.yandex.ru.
+function isYandexHttpsUrlOrEmpty(value: string): boolean {
+  if (value === '') return true
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      (url.hostname === 'yandex.ru' || url.hostname.endsWith('.yandex.ru'))
+    )
+  } catch {
+    return false
+  }
+}
+
 export function SettingsForm({ initial }: Props) {
   const [metrikaId, setMetrikaId] = useState(initial.metrikaId ?? '')
   const [ga4Id, setGa4Id] = useState(initial.ga4Id ?? '')
@@ -85,6 +99,10 @@ export function SettingsForm({ initial }: Props) {
   const [coinsCashbackPercent, setCoinsCashbackPercent] = useState(
     String(initial.coinsCashbackPercent ?? 10),
   )
+  const [reviewBonusEnabled, setReviewBonusEnabled] = useState(initial.reviewBonusEnabled ?? false)
+  const [reviewBonusYandexUrl, setReviewBonusYandexUrl] = useState(
+    initial.reviewBonusYandexUrl ?? '',
+  )
   // Marketing fields. headerPromoText is a single nullable text blob; the
   // two list editors keep their state as plain arrays of objects, with
   // helpers below to add / update / remove rows.
@@ -127,6 +145,13 @@ export function SettingsForm({ initial }: Props) {
       return
     }
 
+    if (!isYandexHttpsUrlOrEmpty(reviewBonusYandexUrl.trim())) {
+      setFormError(
+        'Ссылка на отзывы — https-адрес на yandex.ru (например, https://yandex.ru/maps/...).',
+      )
+      return
+    }
+
     const patch: AdminSettingsPatch = {
       metrikaId: nullifyBlank(metrikaId),
       ga4Id: nullifyBlank(ga4Id),
@@ -147,6 +172,8 @@ export function SettingsForm({ initial }: Props) {
       coinsEnabled,
       rouletteEnabled,
       coinsCashbackPercent: Number(coinsCashbackPercent),
+      reviewBonusEnabled,
+      reviewBonusYandexUrl: reviewBonusYandexUrl.trim(),
       headerPromoText: nullifyBlank(headerPromoText),
       trustStripItems,
       testimonials,
@@ -451,6 +478,31 @@ export function SettingsForm({ initial }: Props) {
           />
           <p className="mt-1 text-xs text-brand-text-secondary">
             От суммы товаров, целое число от 0 до 50.
+          </p>
+        </Field>
+        <div className="flex items-center gap-3">
+          <input
+            id="review-bonus-enabled"
+            type="checkbox"
+            checked={reviewBonusEnabled}
+            onChange={(e) => setReviewBonusEnabled(e.target.checked)}
+          />
+          <label htmlFor="review-bonus-enabled" className="text-sm text-brand-text">
+            Бонус за отзыв в Яндексе (500 химикоинов)
+          </label>
+        </div>
+        <Field label="Ссылка на отзывы в Яндексе" htmlFor="review-bonus-url">
+          <input
+            id="review-bonus-url"
+            type="text"
+            inputMode="url"
+            value={reviewBonusYandexUrl}
+            onChange={(e) => setReviewBonusYandexUrl(e.target.value)}
+            placeholder="https://yandex.ru/maps/org/.../reviews"
+            className="input"
+          />
+          <p className="mt-1 text-xs text-brand-text-secondary">
+            Куда покупатель идёт оставить отзыв. Только https на yandex.ru.
           </p>
         </Field>
       </Section>

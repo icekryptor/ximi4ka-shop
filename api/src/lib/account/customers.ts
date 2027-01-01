@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm'
 import { Customer } from '../../entities/Customer.js'
 import { accrueCashbackForCustomer } from '../coins/cashback.js'
 import { lockRouletteCustomer, mergeRouletteSpins } from '../roulette/visitorSpins.js'
+import { mergeReviewBonusClaims } from '../reviewBonus/claims.js'
 
 export interface TelegramIdentity {
   id: number
@@ -85,6 +86,12 @@ export async function mergeCustomers(
   // входе берут замок аккаунта до того, как запись customer_id спину возьмёт KEY SHARE
   // строки покупателя; возьми мы их после FOR UPDATE покупателей — взаимная блокировка.
   for (const id of [keepId, dropId].sort()) await lockRouletteCustomer(em, id)
+  // Заявки на бонус за отзыв — до строк покупателей: подтверждение берёт заявку, потом
+  // покупателя; обратный порядок здесь дал бы взаимную блокировку.
+  await em.query(
+    'SELECT id FROM review_bonus_claims WHERE customer_id IN ($1, $2) ORDER BY id FOR UPDATE',
+    [keepId, dropId],
+  )
   // Порядок блокировок как у начисления/отзыва кэшбека: сначала строки заказов, потом
   // строки покупателей (по возрастанию id) — иначе взаимная блокировка с параллельной
   // сменой статуса заказа.
@@ -125,6 +132,8 @@ export async function mergeCustomers(
   ])
   // Один приз на аккаунт: из двух спинов выживает один (использованный > живой > спин keep).
   await mergeRouletteSpins(em, keepId, dropId)
+  // Одна заявка на бонус за отзыв на аккаунт; внешний ключ без каскада — до удаления.
+  await mergeReviewBonusClaims(em, keepId, dropId)
   // Сначала удаляем, потом заполняем keep — иначе уникальные email/telegram_id столкнутся.
   await repo.delete({ id: dropId })
   if (dropCoins > 0) {

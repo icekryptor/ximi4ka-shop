@@ -32,6 +32,7 @@ describe('coins helpers', () => {
 describe('coinOperationLabel', () => {
   it('подписи трёх видов операций', () => {
     expect(coinOperationLabel('order_cashback', 'XM-1')).toBe('Кэшбек за заказ №XM-1')
+    expect(coinOperationLabel('review_bonus', null)).toBe('Отзыв в Яндексе')
     expect(coinOperationLabel('order_cashback_revoke', 'XM-1')).toBe('Отмена заказа №XM-1')
     expect(coinOperationLabel('admin_adjust', null)).toBe('Корректировка')
     expect(coinOperationLabel('admin_adjust', 'XM-1')).toBe('Корректировка')

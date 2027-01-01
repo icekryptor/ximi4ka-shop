@@ -38,6 +38,8 @@ const baseSettings: SiteSettings = {
   coinsEnabled: false,
   coinsCashbackPercent: 10,
   rouletteEnabled: false,
+  reviewBonusEnabled: false,
+  reviewBonusYandexUrl: '',
   headerPromoText: null,
   trustStripItems: [],
   testimonials: [],
@@ -311,6 +313,49 @@ describe('SettingsForm', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(
           'Кэшбек — целое число процентов от 0 до 50.',
         )
+      })
+      expect(adminUpdateSettings).not.toHaveBeenCalled()
+    },
+  )
+
+  // --- Бонус за отзыв в Яндексе ---
+
+  it('Бонус за отзыв: рубильник и ссылка уходят в сохранение', async () => {
+    vi.mocked(adminUpdateSettings).mockResolvedValueOnce(baseSettings)
+    render(<SettingsForm initial={baseSettings} />)
+
+    fireEvent.click(screen.getByLabelText('Бонус за отзыв в Яндексе (500 химикоинов)'))
+    fireEvent.change(screen.getByLabelText('Ссылка на отзывы в Яндексе'), {
+      target: { value: ' https://yandex.ru/maps/org/x/reviews ' },
+    })
+    fireEvent.submit(screen.getByRole('form', { name: /Настройки сайта/ }))
+
+    await waitFor(() => {
+      expect(adminUpdateSettings).toHaveBeenCalledTimes(1)
+    })
+    expect(vi.mocked(adminUpdateSettings).mock.calls[0][0]).toMatchObject({
+      reviewBonusEnabled: true,
+      reviewBonusYandexUrl: 'https://yandex.ru/maps/org/x/reviews',
+    })
+  })
+
+  it('Бонус за отзыв: поле ссылки не type=url (нативный пузырь не глушит русскую ошибку)', () => {
+    render(<SettingsForm initial={baseSettings} />)
+    const input = screen.getByLabelText('Ссылка на отзывы в Яндексе')
+    expect(input).not.toHaveAttribute('type', 'url')
+    expect(input).toHaveAttribute('inputmode', 'url')
+  })
+
+  it.each(['https://evil.example', 'http://yandex.ru/x', 'https://notyandex.ru', 'не ссылка'])(
+    'Бонус за отзыв: ссылка «%s» — ошибка, сохранение не уходит',
+    async (value) => {
+      render(<SettingsForm initial={baseSettings} />)
+      fireEvent.change(screen.getByLabelText('Ссылка на отзывы в Яндексе'), {
+        target: { value },
+      })
+      fireEvent.submit(screen.getByRole('form', { name: /Настройки сайта/ }))
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/yandex\.ru/)
       })
       expect(adminUpdateSettings).not.toHaveBeenCalled()
     },

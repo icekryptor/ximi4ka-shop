@@ -18,7 +18,7 @@ import type {
 } from '@ximi4ka-shop/shared'
 import type { RetryPaymentMethod } from '@ximi4ka-shop/shared/types/order'
 import type { DeliveryDates } from '@ximi4ka-shop/shared/types/deliveryDates'
-import type { PublicCoins } from '@ximi4ka-shop/shared/types/coins'
+import type { PublicCoins, PublicReviewBonus } from '@ximi4ka-shop/shared/types/coins'
 import type { RouletteMe, RouletteSpinView } from '@ximi4ka-shop/shared/types/roulette'
 
 // Two audiences, two origins. The browser must use the public origin
@@ -364,6 +364,8 @@ export interface PublicSettings {
   cloudPayments?: PublicCloudPayments | null
   /** Химикоины: null — программа выключена. */
   coins?: PublicCoins | null
+  /** Бонус за отзыв в Яндексе: null — выключен. */
+  reviewBonus?: PublicReviewBonus | null
   rouletteEnabled?: boolean
 }
 

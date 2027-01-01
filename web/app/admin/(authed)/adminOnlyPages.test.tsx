@@ -5,6 +5,7 @@ import AdminOrderDetailPage from './orders/[id]/page'
 import AdminSettingsPage from './settings/page'
 import AdminCustomersPage from './customers/page'
 import AdminCustomerDetailPage from './customers/[id]/page'
+import AdminReviewBonusPage from './review-bonus/page'
 
 // Заказы и настройки закрыты для редактора проверкой внутри самой страницы:
 // layout и page рендерятся параллельно, поэтому защита в layout страницу не
@@ -44,6 +45,13 @@ describe('страницы только для admin', () => {
 
     expect(list.type).toBe(AdminOnly)
     expect(card.type).toBe(AdminOnly)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('очередь отзывов обёрнута в AdminOnly и сама ничего не запрашивает', async () => {
+    const tree = await AdminReviewBonusPage({ searchParams: Promise.resolve({}) })
+
+    expect(tree.type).toBe(AdminOnly)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

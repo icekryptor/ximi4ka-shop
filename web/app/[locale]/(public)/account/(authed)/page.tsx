@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import type { PublicReviewBonus } from '@ximi4ka-shop/shared/types/coins'
 import { getPublicSettings } from '@/lib/api'
 import { CoinsCard } from '../_components/CoinsCard'
 import { LearnBanner } from '../_components/LearnBanner'
 import { MaterialsLink } from '../_components/MaterialsLink'
 import { OrdersList } from '../_components/OrdersList'
 import { ProfileCard } from '../_components/ProfileCard'
+import { ReviewBonusCard } from '../_components/ReviewBonusCard'
 
 export const metadata: Metadata = {
   title: 'Личный кабинет — Химичка',
@@ -13,17 +15,24 @@ export const metadata: Metadata = {
 
 // Одна страница: сверху плашка с личными данными, под ней рядом химикоины и баннер
 // обучающей платформы, ниже история заказов.
-// Процент кэшбека; null — программа выключена или настройки не пришли.
-async function coinsCashbackPercent(): Promise<number | null> {
+// Настройки читаем один раз; null — программа выключена или настройки не пришли.
+async function accountSettings(): Promise<{
+  cashbackPercent: number | null
+  reviewBonus: PublicReviewBonus | null
+}> {
   try {
-    return (await getPublicSettings())?.coins?.cashbackPercent ?? null
+    const settings = await getPublicSettings()
+    return {
+      cashbackPercent: settings?.coins?.cashbackPercent ?? null,
+      reviewBonus: settings?.reviewBonus ?? null,
+    }
   } catch {
-    return null
+    return { cashbackPercent: null, reviewBonus: null }
   }
 }
 
 export default async function AccountPage() {
-  const cashbackPercent = await coinsCashbackPercent()
+  const { cashbackPercent, reviewBonus } = await accountSettings()
   return (
     <div className="flex flex-col gap-10">
       <ProfileCard />
@@ -33,6 +42,7 @@ export default async function AccountPage() {
         <CoinsCard cashbackPercent={cashbackPercent} />
         <LearnBanner />
       </div>
+      {reviewBonus && <ReviewBonusCard bonus={reviewBonus} />}
       <MaterialsLink />
       <section aria-labelledby="account-orders-heading" className="flex flex-col gap-4">
         <h2
